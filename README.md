@@ -25,7 +25,7 @@
 一份面向独立游戏开发者与 AI 编程助手的**全系统与 3D 动作游戏开发实战手册 + 15 联 Agent Skills 工具集**（与 [`game-ui-guide`](https://github.com/chaojijunquan/game-ui-guide)、[`game-hit-feel-guide`](https://github.com/chaojijunquan/game-hit-feel-guide) 共同构成 **22-Skill 全链路游戏开发三仓协同体系**）：
 
 - **1,730 条真实长期研发血泪 100% 零丢失沉淀（第一部 · 12 大系统）**：覆盖从立项设计原则到终局攻防与发布流水线的全生命周期，每条经验带 `[要求]` / `[否决]` / `[坑]` / `[做法]` / `[流程]` / `[默认]` 标签与版本出处，抽象为跨品类（RPG / 战棋 SRPG / 策略模拟 / 生存建造 / 肉鸽）通用工程法则
-- **Three.js 3D 三大动作战斗可玩实验室（第二部 · 3 大动作流派）**：完全离线内置 [`demo/vendor/three.min.js`](demo/vendor/three.min.js)（零外部 CDN），实机落地 **剑与魔法**（60fps 帧承诺/韧性削韧/盾反处决/魔武咏唱）、**东方武侠**（1f 弹反衰减/太极卸势/蓝霸体红振刀/破绽一闪）与 **修仙御剑**（36 剑 `InstancedMesh` 三阵/番天印/破威压/九重渡劫/法天象地），全线贯通 `game-hit-feel-guide` 七通道打击感护栏
+- **Three.js 3D 三大动作战斗可玩实验室（第二部 · 原生内聚七通道打击感）**：完全离线内置 [`demo/vendor/three.min.js`](demo/vendor/three.min.js)（零外部 CDN），三大动作指南 Skill（`game-action-fantasy` / `game-action-wuxia` / `game-action-xianxia`）均**原生内聚整合骨骼动作关键帧编排 + 攻防状态机 + 七通道打击感引擎与 `E1–E8` 自检**，可独立一站式驱动落地——含**中世纪双手大剑双骑士 7 套动画单播与 `0.35×` 慢放检视台**、**东方武侠 1f 弹反衰减/太极卸势/红振刀拼刀台**与**修仙 36 剑三阵/番天印/渡劫/法天象地神通台**
 - **7 页签全像素可玩微缩战棋·领地实验室**：基于离线程序化像素渲染引擎 [`demo/engine/gamedev_sim.js`](demo/engine/gamedev_sim.js)（内建 `Z0–Z9` 分层像素精灵与 Web Audio 合成音效），首屏即玩 12×8 像素战棋·领地微缩关卡，其余 6 页签实机对比核心系统工程法则
 - **11 个零外部依赖 Python 3 审计 / 模拟 CLI + 24 份 Godot 4 / Phaser / Unity 多引擎代码镜像**：一键扫描硬禁止与隐藏缩放、验证双流 RNG、跑 AI 蒙特卡洛、校验升级向导、查防套利环、验地图无缝接边、审事件节奏、按方案 A（4.5 分）判平台闸门，并覆盖三大动作流派的帧表/弹反博弈/万剑高频预算机检
 
@@ -36,38 +36,52 @@
 
 ## 动作游戏专题篇：Three.js 3D 可玩三联实验室 × 七通道打击感
 
-> 第二部（[第 13–15 章](游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱)）深度结合姊妹仓 [`game-hit-feel-guide`](https://github.com/chaojijunquan/game-hit-feel-guide) 的**七通道打击感（时间 / 视觉 / 镜头 / 物理 / 音频 / 输入 / UI）**，覆盖西幻、武侠、修仙三大主流动作战斗架构。点击下方任意实机动图即可直接进入对应 GitHub Pages 离线 Three.js 3D 交互实验室！
+> 第二部（[第 13–15 章](游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱)）三大动作指南 Skill（`game-action-fantasy`、`game-action-wuxia`、`game-action-xianxia`）均**原生内聚整合骨骼动作关键帧编排 + 攻防状态机 + 七通道打击感引擎（时间 / 视觉 / 镜头 / 物理 / 音频 / 输入 / UI）与 `E1–E8` 自检标准**，无需拼凑外部技能即可独立一站式落地。点击下方任意实机动图直达对应 GitHub Pages 离线 Three.js 3D 实验室！
 
 <table>
   <tr>
     <td width="33.3%" valign="top">
-      <b>🗡️ 剑与魔法 3D 动作台</b><br>
-      <sub>60fps 帧承诺 · 战锤削韧 · 6f+12f 盾反处决 · 三阶魔武咏唱</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-3d.html"><img src="images/gif08-action-fantasy-3d.gif" alt="Three.js 3D 剑与魔法动作实验室实机演示" width="100%"></a><br>
+      <b>🗡️ 剑与魔法 3D 大剑动作台（7 动作单播 + 0.35× 慢放）</b><br>
+      <sub>双手大剑 Zweihänder 二骨 IK · 斜劈三连/蓄力重劈/垫步翻滚/半剑格挡滑退/45°偏斜/360°防反/两段贯穿</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-3d.html"><img src="images/gif08-action-fantasy-3d.gif" alt="Three.js 3D 中世纪双骑士双手大剑 7 套动作实机演示" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-3d.html">▶ 在线试玩</a> · <a href="demo/action-fantasy-3d.html">源码</a> · <a href="游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱">第 13 章</a></sub>
     </td>
     <td width="33.3%" valign="top">
       <b>🎋 东方武侠 3D 拼刀台</b><br>
-      <sub>1f 弹反 12f→6f→3f 衰减 · 太极卸势 · 蓝霸体/红振刀 · 识破</sub><br><br>
+      <sub>1f 弹反 12f→6f→3f 衰减 · 太极卸势引偏 · 蓝霸体/红振刀 · 8f 识破</sub><br><br>
       <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-3d.html"><img src="images/gif09-action-wuxia-3d.gif" alt="Three.js 3D 东方武侠拼刀实验室实机演示" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-3d.html">▶ 在线试玩</a> · <a href="demo/action-wuxia-3d.html">源码</a> · <a href="游戏开发实战指南.md#第-14-章--东方武侠动作系统1f-弹反衰减太极卸势蓝霸体振刀三角克制与破绽一闪">第 14 章</a></sub>
     </td>
     <td width="33.3%" valign="top">
       <b>☯️ 修仙御剑 3D 神通台</b><br>
-      <sub>36 剑三阵切换 · 番天印破罡 · 完美闪避破威压 · 渡劫与法相</sub><br><br>
+      <sub>36 剑三阵切换 · 番天印破罡 · 完美闪避破威压 · 九重渡劫与法天象地</sub><br><br>
       <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-3d.html"><img src="images/gif10-action-xianxia-3d.gif" alt="Three.js 3D 修仙御剑神通实验室实机演示" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-3d.html">▶ 在线试玩</a> · <a href="demo/action-xianxia-3d.html">源码</a> · <a href="游戏开发实战指南.md#第-15-章--修仙御剑神通动作系统36-剑阵列本命法宝破境界威压九重渡劫与法天象地高频打击感护栏">第 15 章</a></sub>
     </td>
   </tr>
 </table>
 
-### 三大动作流派 × 七通道打击感参数速查表
+### 中世纪双手大剑（Zweihänder + 左手实时二骨 IK）5 大类 / 7 套动作动画对照表
 
-| 动作流派 | 核心战斗机制 | 顿帧节奏（`≤300ms/s`） | 视觉与镜头护栏 | 音频与输入通道 |
+> [`demo/action-fantasy-3d.html`](demo/action-fantasy-3d.html) 内置 **7 动作一键单播检视栏、`0.35×` 慢放开关、360° 环绕镜头** 与自由对决按键（`J`/`K`/`Shift`/`Space`/`L`/`F`/`R`），可逐帧检视银钢骑士 vs 黑铁骑士的屈膝弓步、双手 IK 持剑与格挡/偏斜差异化物理反馈：
+
+| # | 动作动画 | 姿态与关键帧核心（@60fps） | 顿帧 / 物理 / 音效反馈 |
+|---:|---|---|---|
+| **1** | **大剑斜劈三连击**（`Zornhau` / `Unterhau` / `Wechselhau`） | 腰胯先于双肩拧转 `3–4f`，双手 IK 斜劈 → 逆撩 → 横扫 | 轻 **`2–3f`** 顿帧 · 剑风与斩肉脆响 |
+| **2** | **蓄力霸体过顶重劈** | 高举过顶蓄力霸体抗轻击，砸地重劈 | **`7f`** 顿帧 · 顿后首帧击退 · `50Hz` 重低频 + 压 BGM 35% |
+| **3** | **垫步侧滑（`11f`）与团身翻滚（`13f`）** | 压重心 Quickstep / 收颚曲膝斜肩 Tucked Roll（`4f` 起效，禁木板空翻） | `0f` 顿帧 · 脚步错地与披风扬尘 |
+| **4** | **持续半剑横架格挡（Block）** | 右手握柄 + 左手铁手甲托剑脊 Ricasso 横架胸前 | **`4f`** 闷响顿帧 · 双肘后缩 + **擦火星滑退 `0.45m`** · 减伤 85% / 开 `18f` 防反窗 |
+| **5** | **45° 斜剑精准偏斜（Deflect）** | `4f` 起手 + `11f` 精准窗；迎刃 45° 荡开敌剑令敌旋身露胸失衡 | **`6f`** 顿帧 · 高亢**龙吟金属滑擦音** · **零耐力损耗** + 巨额削韧 |
+| **6** | **360° 格挡防御反击（Guard Counter）** | `18f` 防反窗内蹬地 360° 回旋满月大斩 | **`7f`** 重顿帧 · 宽弧斩轨 + 压 BGM 35% |
+| **7** | **两段式半剑贯穿拔剑反击（Riposte）** | 偏斜/破韧致命反击：半剑贯胸定格 → 抽剑横甩爆血 | 两段 **`4f + 10f`** 顿帧 · 贯胸闷刺 + 拔剑轰鸣留白 |
+
+### 三大动作流派 × 原生内聚七通道打击感参数速查表
+
+| 动作流派（独立闭环 Skill） | 核心骨骼动作与战斗机制 | 顿帧节奏（`≤300ms/s`） | 视觉与镜头护栏 | 音频与输入通道 |
 |---|---|---|---|---|
-| **剑与魔法**（[`game-action-fantasy`](skills/game-action-fantasy/)） | Startup/Active/Recovery 帧承诺 · `4f+13f` 翻滚无敌 · 4.5s 回韧 · `6f+12f` 小圆盾弹反与防反 | 轻剑 `2f` · 战锤 `7f` · 盾反处决 `10f`（**顿后首帧再击退**） | 3D 仅 Pitch/Yaw `trauma²` 旋转震屏；大怪用侧光提亮禁整只死白 | `50Hz` 重击低频 + 压 BGM 35% + `120ms` 真实时间缓冲 |
-| **东方武侠**（[`game-action-wuxia`](skills/game-action-wuxia/)） | `1f` 弹反 `0.4s` 连按衰减 `12f→6f→3f` · 太极卸势引偏 · 白普攻/蓝霸体/红振刀三角 · `8f` 识破 · 血量耦合架势 | 高频拼刀严控 **`2–3f`** 保丝滑；破架势/振刀/识破爆发 **`8–10f`** | 水墨飞白刀轨 + 切线金铁火花 + 3D 旋转微震 | 连弹金铁泛音递增 **`+40 cents/次`** + 破防留白 + `120ms` 缓冲 |
-| **修仙御剑**（[`game-action-xianxia`](skills/game-action-xianxia/)） | `1→36` 剑 `InstancedMesh` 三阵 · 番天印/太极图与八卦阵眼 · 完美闪避残影破威压 · 九重天劫 · `2.6–3.0×` 法天象地 | 万剑齐射**仅首剑主目标 `2f`、余 35 剑 `0f`**；番天印 `6–7f`；法相巨掌 `8f` | 天劫采用天空压暗 + 紫金边缘光，严守 WCAG 全屏闪光 **`≤3 次/s`** | **五声音阶**递增剑鸣防爆音；法相巨掌配 `40–70Hz` 低频与 BGM 瞬压 35% |
+| **剑与魔法**（[`game-action-fantasy`](skills/game-action-fantasy/)） | 双手大剑 Zweihänder 二骨 IK 7 套动作 · `11f` 垫步 / `13f` 团身翻滚 · 半剑格挡滑退 · `4f+11f` 45° 偏斜 · 360° 防反 / 两段贯穿 | 轻 `2–3f` · 格挡 `4f` · 偏斜 `6f` · 重劈/防反 `7f` · 贯穿 `4f+10f`（**顿后首帧击退/滑退**） | 3D 仅 Pitch/Yaw `trauma²` 旋转震屏；大怪用侧光提亮禁整只死白 | 斩肉/架挡闷响/偏斜龙吟/拔剑轰鸣 + 压 BGM 35% + `120ms` 缓冲 |
+| **东方武侠**（[`game-action-wuxia`](skills/game-action-wuxia/)） | 沉肩拧腰身法关键帧 · `1f` 弹反 `0.4s` 衰减 `12f→6f→3f` · 太极卸势引偏 · 白/蓝/红振刀三角 · `8f` 识破 · 血量耦合架势 | 高频拼刀严控 **`2–3f`** 保丝滑；破架势/振刀/识破爆发 **`8–10f`** | 水墨飞白刀轨 + 切线金铁火花 + 3D 仅 Pitch/Yaw 旋转微震 | 连弹金铁泛音递增 **`+40 cents/次`** + 破防留白 + `120ms` 缓冲 |
+| **修仙御剑**（[`game-action-xianxia`](skills/game-action-xianxia/)） | 掐诀剑指/宽袖动势 · `1→36` 剑 `InstancedMesh` 三阵 · 番天印/八卦阵眼 · 完美闪避残影破威压 · 九重天劫 · `2.6–3.0×` 法天象地 | 万剑齐射**仅首剑主目标 `2f`、余 35 剑 `0f`**；番天印 `6–7f`；法相巨掌 `8f` | 天劫采用天空压暗 + 紫金边缘光，严守 WCAG 全屏闪光 **`≤3 次/s`** | **五声音阶**递增剑鸣防爆音；法相巨掌配 `40–70Hz` 低频与 BGM 瞬压 35% |
 
 <table>
   <tr>
@@ -242,9 +256,9 @@
 | **10** | **`game-building-domain`** | RimWorld 实地施工、世界时钟同源后台产出、离屏逐回合真打、逐格墙块、人口职能抽样 | 84 条 | 墙块与同源推演规约 | [`skills/game-building-domain/`](skills/game-building-domain/) |
 | **11** | **`game-quests-narrative`** | 四阶段战役、随机事件日限 1 次/12h 冷却、选项后果 `EV_HINT`、奖励描述审计、失败改世界 | 88 条 | [`event_pacing_auditor.py`](skills/game-quests-narrative/scripts/event_pacing_auditor.py) | [`skills/game-quests-narrative/`](skills/game-quests-narrative/) |
 | **12** | **`game-dev-process`** | 7 步版本流水线、热修快照、回归非零退出、两部制现行 GDD、D1–D12 方案 A 4.5 分门禁 | 243 条 | [`gamedev_audit.py`](skills/game-dev-process/scripts/gamedev_audit.py) | [`skills/game-dev-process/`](skills/game-dev-process/) |
-| **13** | **`game-action-fantasy`** | 西幻动作 60fps 帧承诺、13f 翻滚无敌、韧性削韧、6f+12f 盾反处决、三阶魔武咏唱 | 动作专题 | [`action_frame_poise_auditor.py`](skills/game-action-fantasy/scripts/action_frame_poise_auditor.py) | [`skills/game-action-fantasy/`](skills/game-action-fantasy/) |
-| **14** | **`game-action-wuxia`** | 武侠 1f 弹反衰减、太极卸势引偏、白/蓝/红振刀三角、8f 识破、气血耦合架势与高频拼刀 | 动作专题 | [`wuxia_parry_duel_sim.py`](skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py) | [`skills/game-action-wuxia/`](skills/game-action-wuxia/) |
-| **15** | **`game-action-xianxia`** | 修仙 36 剑三阵、番天印/太极图、破威压残影、九重天劫、法天象地与万剑高频打击感护栏 | 动作专题 | [`xianxia_array_hitfeel_budget.py`](skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py) | [`skills/game-action-xianxia/`](skills/game-action-xianxia/) |
+| **13** | **`game-action-fantasy`** | 西幻动作一站式闭环：中世纪双手大剑 7 动作骨骼 IK、垫步/团身翻滚、半剑格挡滑退、45° 偏斜、360° 防反/贯穿与原生七通道打击感及 E1–E8 自检 | 动作内聚闭环 | [`action_frame_poise_auditor.py`](skills/game-action-fantasy/scripts/action_frame_poise_auditor.py) | [`skills/game-action-fantasy/`](skills/game-action-fantasy/) |
+| **14** | **`game-action-wuxia`** | 武侠动作一站式闭环：沉肩拧腰身法关键帧、1f 弹反衰减、太极卸势、蓝霸体/红振刀、8f 识破与原生水墨金铁七通道打击感及 E1–E8 自检 | 动作内聚闭环 | [`wuxia_parry_duel_sim.py`](skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py) | [`skills/game-action-wuxia/`](skills/game-action-wuxia/) |
+| **15** | **`game-action-xianxia`** | 修仙动作一站式闭环：御剑掐诀姿态、36 剑三阵、番天印/八卦阵眼、破威压残影、九重渡劫、法天象地与原生万剑高频七通道打击感及 E1–E8 自检 | 动作内聚闭环 | [`xianxia_array_hitfeel_budget.py`](skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py) | [`skills/game-action-xianxia/`](skills/game-action-xianxia/) |
 
 ### 三仓 22-Skill 全链路协同路由表
 

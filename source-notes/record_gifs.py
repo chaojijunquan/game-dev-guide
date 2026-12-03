@@ -41,9 +41,10 @@ TARGETS_3D = {
     "fantasy3d": {
         "html": ROOT / "demo" / "action-fantasy-3d.html",
         "out": "gif08-action-fantasy-3d.gif",
-        "frames": 75,
+        "frames": 96,
         "fps": 15,
         "dt": 1.0 / 15.0,
+        "scale_w": 640,
     },
     "wuxia3d": {
         "html": ROOT / "demo" / "action-wuxia-3d.html",
@@ -51,6 +52,7 @@ TARGETS_3D = {
         "frames": 75,
         "fps": 15,
         "dt": 1.0 / 15.0,
+        "scale_w": 680,
     },
     "xianxia3d": {
         "html": ROOT / "demo" / "action-xianxia-3d.html",
@@ -58,6 +60,7 @@ TARGETS_3D = {
         "frames": 75,
         "fps": 15,
         "dt": 1.0 / 15.0,
+        "scale_w": 680,
     },
 }
 
@@ -178,9 +181,11 @@ def record_3d_scene(browser, ffmpeg: str, key: str) -> None:
                 target_loc = loc.first
                 break
 
-    frames = int(cfg["frames"])
     fps = int(cfg["fps"])
     dt = float(cfg["dt"])
+    loop_sec = page.evaluate("Number(window.ACTION_DEMO && window.ACTION_DEMO.loopSec) || 0")
+    frames = max(60, int(round(loop_sec * fps))) if loop_sec and loop_sec > 0 else int(cfg["frames"])
+    scale_w = int(cfg.get("scale_w", 680))
     out = OUT / cfg["out"]
     with tempfile.TemporaryDirectory() as tmp:
         tmpd = Path(tmp)
@@ -190,7 +195,7 @@ def record_3d_scene(browser, ffmpeg: str, key: str) -> None:
                 target_loc.screenshot(path=str(tmpd / f"f{i:04d}.png"))
             else:
                 page.screenshot(path=str(tmpd / f"f{i:04d}.png"))
-        encode_gif(ffmpeg, tmpd, fps, out, scale_w=680, is_3d=True)
+        encode_gif(ffmpeg, tmpd, fps, out, scale_w=scale_w, is_3d=True)
         if os.environ.get("KEEP_FRAMES"):
             keep = ROOT / "source-notes" / "_frames" / key
             keep.mkdir(parents=True, exist_ok=True)

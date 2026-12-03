@@ -732,67 +732,89 @@
 
     /* ==================== FIG 13 ==================== */
     fig13() {
-      let s = `<svg viewBox="0 0 908 388">`;
-      // Top Band: 60fps 3-Phase Frame Commitment Timeline + I-Frame / Parry Windows
-      s += `<rect x="10" y="10" width="888" height="142" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
-      s += `<text x="26" y="34" fill="${C.gold}" font-size="14.5" font-weight="900">60fps 三段帧承诺（Startup / Active / Recovery / Cancel）与盾反·翻滚窗口</text>`;
+      let s = `<svg viewBox="0 0 908 402">`;
+      // Top Band: Native Cohesive Architecture (18-Joint Skeleton + 2-Bone IK + FSM + 7-Channel Hit-Feel)
+      s += `<rect x="10" y="10" width="888" height="114" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="34" fill="${C.gold}" font-size="14.5" font-weight="900">动作指南原生内聚架构：18 关节骨骼 + 左手二骨 IK + 60fps 帧承诺 + 七通道打击感引擎</text>`;
 
-      // Attack Frame Timeline
       const segs = [
-        { x: 26, w: 224, col: C.cyan, bg: C.cyanBg, t: 'Startup 前摇 (8–22f)', sub: '蓄力/快慢刀加速前兆 ≥3–5f' },
-        { x: 254, w: 132, col: C.red, bg: C.redBg, t: 'Active 判定 (4–7f)', sub: '命中盒生效/削韧' },
-        { x: 390, w: 230, col: C.orange, bg: C.orangeBg, t: 'Recovery 后摇 (14–28f)', sub: '动作承诺硬直，禁随意取消' },
-        { x: 624, w: 258, col: C.green, bg: C.greenBg, t: 'Cancel / 120ms 缓冲窗', sub: '最后 6–10f 允许接派生/翻滚' },
+        { x: 24, w: 206, col: C.cyan, bg: C.cyanBg, t: '18 关节骨骼 + 左手二骨 IK', sub: '腰胸分离扭转 · 屈膝弓步 · 双手紧握大剑' },
+        { x: 240, w: 206, col: C.gold, bg: C.goldBg, t: '60fps 四段帧承诺 FSM', sub: 'Startup / Active / Recovery / Cancel' },
+        { x: 456, w: 206, col: C.red, bg: C.redBg, t: '内聚七通道打击感引擎', sub: '分级顿帧/击退/Pitch-Yaw震屏/分层音' },
+        { x: 672, w: 212, col: C.green, bg: C.greenBg, t: '护栏与 E1–E8 内置自检', sub: '120ms缓冲 · 顿帧≤300ms/s · 闪光≤3/s' },
       ];
-      segs.forEach((g) => {
-        s += `<rect x="${g.x}" y="46" width="${g.w}" height="44" rx="6" fill="${g.bg}" stroke="${g.col}" stroke-width="1.6"/>`;
-        s += `<text x="${g.x + g.w / 2}" y="65" text-anchor="middle" fill="${g.col}" font-size="11.5" font-weight="900">${g.t}</text>`;
-        s += `<text x="${g.x + g.w / 2}" y="82" text-anchor="middle" fill="${C.text}" font-size="10.2">${g.sub}</text>`;
+      segs.forEach((g, idx) => {
+        s += `<rect x="${g.x}" y="46" width="${g.w}" height="64" rx="7" fill="${g.bg}" stroke="${g.col}" stroke-width="1.6"/>`;
+        s += `<text x="${g.x + g.w / 2}" y="70" text-anchor="middle" fill="${g.col}" font-size="11.5" font-weight="900">${g.t}</text>`;
+        s += `<text x="${g.x + g.w / 2}" y="93" text-anchor="middle" fill="${C.text}" font-size="10">${g.sub}</text>`;
+        if (idx < 3) s += arrow(g.x + g.w + 1, 78, segs[idx + 1].x - 2, 78, C.text, 1.8);
       });
 
-      // Dodge & Buckler Parry bars
-      s += `<rect x="26" y="100" width="416" height="40" rx="6" fill="${C.card2}" stroke="${C.cyan}" stroke-width="1.4"/>`;
-      s += `<text x="38" y="117" fill="${C.cyan}" font-size="11.5" font-weight="900">翻滚无敌帧（I-Frames）：第 4f 起效 · 持续 13f 无敌</text>`;
-      s += `<text x="38" y="133" fill="${C.muted}" font-size="10.5">前 3f 易伤防盲按 · 结合 120ms 真实时间输入缓冲杜绝吞键</text>`;
+      // Bottom Band: Medieval Zweihander 5-State Animations x 7-Channel Differentiated Matrix
+      s += `<rect x="10" y="138" width="888" height="252" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="26" y="162" fill="${C.cyan}" font-size="14.5" font-weight="900">中世纪双手大剑（Zweihänder）五态动作动画 × 七通道差异化反馈矩阵</text>`;
 
-      s += `<rect x="456" y="100" width="426" height="40" rx="6" fill="${C.card2}" stroke="${C.gold}" stroke-width="1.4"/>`;
-      s += `<text x="468" y="117" fill="${C.gold}" font-size="11.5" font-weight="900">小圆盾弹反：6f 前摇 + 12f 有效弹反窗 → 10f 顿帧处决</text>`;
-      s += `<text x="468" y="133" fill="${C.muted}" font-size="10.5">格挡后防反（Guard Counter）超高削韧 · 4.5s 断连触发 Boss 回韧</text>`;
-
-      // Bottom Left: Poise & Spellblade Loop
-      s += `<rect x="10" y="166" width="442" height="210" rx="10" fill="${C.card}" stroke="${C.purple}" stroke-width="2"/>`;
-      s += `<text x="26" y="191" fill="${C.purple}" font-size="14" font-weight="900">削韧处决闭环 × 三阶咏唱魔武附魔</text>`;
-
-      const sb = [
-        ['1. 韧性条与断连回韧', '轻剑 12 削韧 / 重锤 34 削韧；4.5s 未命中后韧性回涨，逼迫持续压制', C.gold, C.goldBg],
-        ['2. 膝跪硬直与致命处决', '削韧清零触发膝跪 2.8s 破防窗 + 处决 10f 顿帧后首帧击退', C.red, C.redBg],
-        ['3. 三阶咏唱魔武连携', '瞬发附魔(0.4s) → 中阶法球(1.1s) → 终阶陨星(2.0s 霸体)，火/冰/雷附魔触发元素破甲', C.purple, C.purpleBg],
+      // Table Header
+      const hy = 174;
+      s += `<rect x="24" y="${hy}" width="860" height="26" rx="5" fill="${C.card2}" stroke="${C.line}" stroke-width="1.2"/>`;
+      const cols = [
+        [34, '动作类别（7 套实机动画）'],
+        [226, '60fps 关键帧与骨骼姿态'],
+        [484, '顿帧 / 音效 / 火星 / 位移反馈'],
+        [724, '战术定位与核心护栏'],
       ];
-      sb.forEach(([h, d, col, bg], i) => {
-        const y = 204 + i * 54;
-        s += `<rect x="24" y="${y}" width="414" height="46" rx="7" fill="${bg}" stroke="${col}" stroke-width="1.5"/>`;
-        s += `<text x="36" y="${y + 19}" fill="${col}" font-size="12" font-weight="900">${h}</text>`;
-        s += `<text x="36" y="${y + 37}" fill="${C.text}" font-size="10.6">${d}</text>`;
+      cols.forEach(([x, lbl]) => {
+        s += `<text x="${x}" y="${hy + 17}" fill="${C.gold}" font-size="11" font-weight="900">${lbl}</text>`;
       });
 
-      // Bottom Right: 7-Channel 3D Hit-Feel Guardrails (game-hit-feel-guide bridge)
-      s += `<rect x="466" y="166" width="432" height="210" rx="10" fill="${C.card}" stroke="${C.red}" stroke-width="2"/>`;
-      s += `<text x="482" y="191" fill="${C.red}" font-size="14" font-weight="900">联动 game-hit-feel-guide · 3D 七通道打击感护栏</text>`;
-
-      const hf = [
-        ['分档顿帧预算', '轻剑 2f · 重锤 7f · 盾反/处决 10f（1s 累计 ≤300ms）', C.gold],
-        ['3D 相机只转不移', '仅做 Pitch/Yaw trauma² 旋转微震，禁平移防 3D 眩晕', C.cyan],
-        ['大怪边缘侧光', 'Boss 受击仅打 Fresnel 边缘高光，禁全屏爆白刺眼', C.purple],
-        ['顿帧解耦击退', '顿帧内冻结动作，解冻首帧施加击退；闪光 ≤3/s', C.green],
+      const rows = [
+        [
+          '① 攻击：三连斩 & 过顶重劈',
+          'Zornhau(14/5/18)→逆撩→横扫；过顶(24/6/28)霸体',
+          '3f/4f/5f 递进 · 重劈 7f + 裂纹碎石 + 压 BGM',
+          '连招压制 & 高削韧破防',
+          C.gold, C.goldBg,
+        ],
+        [
+          '② 闪避：垫步 & 团身翻滚',
+          '垫步(3f起+11f)伏低侧滑；翻滚(4f起+13f)贴地抱剑',
+          '冷银运动残影 · 零顿帧丝滑脱战 · 120ms 缓冲',
+          '近身绕背 & 穿越大范围重砸',
+          C.cyan, C.cyanBg,
+        ],
+        [
+          '③ 格挡：持续半剑横架',
+          '按住 L 深蹲沉重心 · 左手 IK 紧握剑脊 Ricasso',
+          '4f 闷顿 + 钢铁闷响 + 橙黄火花 + 双靴滑退 0.45m',
+          '免伤 85% · 亮 18f 防反窗',
+          C.orange, C.orangeBg,
+        ],
+        [
+          '④ 偏斜：45° 斜剑荡刃',
+          '4f 起 + 11f 精准窗 · 不退反进 45° 斜迎撞敌刃',
+          '6f 脆顿 + 长剑龙吟滑擦 + 金白长束火花荡飞敌剑',
+          '零耗耐 + 巨削韧 + 敌踉跄',
+          C.purple, C.purpleBg,
+        ],
+        [
+          '⑤ 反击：360° 防反 & 贯穿',
+          '格挡后 360° 旋身重斩；偏斜/跪地半剑两段贯穿拔剑',
+          '防反 7f 金红光轮；贯穿 4f 定格 + 10f 拔剑低频轰鸣',
+          '高收益终结 · 相机特写只转不移',
+          C.red, C.redBg,
+        ],
       ];
-      hf.forEach(([k, v, col], i) => {
-        const y = 206 + i * 39;
-        s += `<rect x="480" y="${y}" width="404" height="32" rx="6" fill="${C.card2}" stroke="${col}" stroke-width="1.3"/>`;
-        s += `<text x="490" y="${y + 20}" fill="${col}" font-size="11" font-weight="900">${k}</text>`;
-        s += `<text x="588" y="${y + 20}" fill="${C.text}" font-size="10">${v}</text>`;
+      rows.forEach(([c1, c2, c3, c4, col, bg], i) => {
+        const y = 206 + i * 35;
+        s += `<rect x="24" y="${y}" width="860" height="30" rx="5" fill="${bg}" stroke="${col}" stroke-width="1.2"/>`;
+        s += `<text x="34" y="${y + 19}" fill="${col}" font-size="10.8" font-weight="900">${c1}</text>`;
+        s += `<text x="226" y="${y + 19}" fill="${C.text}" font-size="10">${c2}</text>`;
+        s += `<text x="484" y="${y + 19}" fill="${C.text}" font-size="10">${c3}</text>`;
+        s += `<text x="724" y="${y + 19}" fill="${col}" font-size="10" font-weight="800">${c4}</text>`;
       });
+
       s += `</svg>`;
-      return header('图 13 · 剑与魔法动作系统：60fps 帧承诺、削韧盾反与魔武七通道护栏', '融合 60fps 帧数据、4.5s 韧性数学、三阶魔武咏唱与 3D 七通道只转不移打击感（对应 game-action-fantasy）') + s;
+      return header('图 13 · 剑与魔法动作系统：双手大剑 18 关节五态动画 × 原生内聚七通道矩阵', '由 game-action-fantasy 一站式内聚骨骼关键帧、左手二骨 IK、60fps 帧承诺与七通道差异化打击感') + s;
     },
 
     /* ==================== FIG 14 ==================== */

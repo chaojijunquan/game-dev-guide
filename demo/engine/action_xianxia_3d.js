@@ -1,7 +1,7 @@
 /* ============================================================================
- * 修仙御剑神通 Three.js 3D 云海浮空仙台动作实验室（第五阶段 Wave 2 真蒙皮骨骼版）
- * 标杆：《鬼谷八荒》《诛仙》《黑神话·法天象地》 × game-hit-feel-guide 七通道防崩护栏
- * 零外部 CDN：全部资产来自 ./vendor/ 与 ./assets/models/ (CC0 GLB)
+ * 修仙御剑神通 Three.js 3D 云海浮空仙台动作实验室（第六阶段 Wave 2 Capcom 魔剑士流畅度版）
+ * 标杆：《鬼谷八荒》《诛仙》《黑神话·法天象地》 × Capcom 魔剑士高速魔武编织 × 七通道防崩护栏
+ * 零外部 CDN：全部资产来自 ./vendor/ 与 ./assets/models/ (85剪辑 CC0 GLB + RootMotion)
  * ============================================================================ */
 import * as THREE from '../vendor/three.module.min.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
@@ -9,6 +9,7 @@ import {
   loadCombatAssets,
   createStudioEnvMap,
   spawnFighter,
+  sampleRootMotionDelta,
   SwordTrailRibbon,
   GhostAfterimagePool,
   showFileProtocolNotice,
@@ -21,7 +22,7 @@ const FRAME_SEC = 1 / 60;
 const HITSTOP_BUDGET_MS = 300;
 const FLASH_LIMIT_PER_SEC = 3;
 const INPUT_BUFFER_MS = 120;
-const AUTOSCENE_LOOP_SEC = 5.0;
+const AUTOSCENE_LOOP_SEC = 5.5;
 
 const FORMATIONS = [
   { id: 0, name: '☯️ 两仪护体阵', short: '两仪护体', tip: '36剑阴阳双环护主 · 自动截击魔弹反刺', color: 0x5ce6df },
@@ -1004,6 +1005,8 @@ async function main() {
 
   const mSkinnedStatEl = document.getElementById('mSkinnedStat');
   const mCurrentClipEl = document.getElementById('mCurrentClip');
+  const mInertialStatEl = document.getElementById('mInertialStat');
+  const mRootMotionStatEl = document.getElementById('mRootMotionStat');
   const mHitstopBudgetEl = document.getElementById('mHitstopBudget');
   const hitstopBudgetBarEl = document.getElementById('hitstopBudgetBar');
   const hitstopRuleTagEl = document.getElementById('hitstopRuleTag');
@@ -1314,6 +1317,7 @@ async function main() {
     capeColor: 0x5c3bc4,
     scale: 1.05,
     initialClip: 'Sword_Idle',
+    twoHandMode: 'off',
   });
   scene.add(playerFighter.root);
   const playerDecor = decorateImmortalCultivator(playerFighter);
@@ -1344,6 +1348,7 @@ async function main() {
     capeColor: 0x45124d,
     scale: 1.32,
     initialClip: 'Sword_Idle',
+    twoHandMode: 'pommel',
   });
   scene.add(bossFighter.root);
   const bossDecor = decorateDemonBoss(bossFighter, scene);
@@ -1746,7 +1751,8 @@ async function main() {
     scriptCursor: 0,
     burstSerial: 0,
 
-    playerPos: new THREE.Vector3(-3.3, 0, 1.9),
+    playerPos: new THREE.Vector3(-3.1, 0, 1.8),
+    playerPrevPos: new THREE.Vector3(-3.1, 0, 1.8),
     playerRotY: 1.0,
     playerHp: 1000,
     playerMaxHp: 1000,
@@ -1755,13 +1761,20 @@ async function main() {
     formation: 0,
     playerAction: 'idle', // idle | move | cast | slash | dodge | titan_enter | titan_cleave
     playerActionTimer: 0,
+    playerTwoHand: 'off',
+    playerMoveClip: 'Sword_Idle',
     slashCooldown: 0,
     slashCombo: 0,
+    slashLungeVel: new THREE.Vector3(),
     dodgeCooldown: 0,
     dodgeTimer: 0,
     dodgeGhostTick: 0,
-    dodgeDir: new THREE.Vector3(1, 0, 0),
+    dodgeIndex: 0,
+    dodgeExtraVel: new THREE.Vector3(),
     daoDoubleTimer: 0,
+    rootMotionUsed: 0,
+    maxFrameStep: 0,
+    lastHitDir: { x: 1, z: 0 },
 
     titanTimer: 0,
     titanScale: 1.05,
@@ -1775,7 +1788,8 @@ async function main() {
     arrayTimer: 0,
     arrayPos: new THREE.Vector3(),
 
-    bossPos: new THREE.Vector3(2.9, 0, -1.7),
+    bossPos: new THREE.Vector3(2.8, 0, -1.6),
+    bossPrevPos: new THREE.Vector3(2.8, 0, -1.6),
     bossRotY: -2.1,
     bossHp: 4200,
     bossMaxHp: 4200,
@@ -1794,6 +1808,11 @@ async function main() {
     pressureMaxRadius: 11.2,
     pressureHitChecked: false,
   };
+
+  function setPlayerTwoHand(mode, blendSpeed = 14) {
+    state.playerTwoHand = mode;
+    playerFighter.setTwoHandMode(mode, blendSpeed);
+  }
 
   function setSlowMo(on) {
     state.slowMoScale = on ? 0.35 : 1.0;
@@ -1835,20 +1854,27 @@ async function main() {
     state.scriptCursor = 0;
     if (typeof keepAutoPlay === 'boolean') state.autoPlay = keepAutoPlay;
 
-    state.playerPos.set(-3.3, 0, 1.9);
-    state.playerRotY = Math.atan2(2.9 - (-3.3), -1.7 - 1.9);
+    state.playerPos.set(-3.1, 0, 1.8);
+    state.playerPrevPos.copy(state.playerPos);
+    state.playerRotY = Math.atan2(2.8 - (-3.1), -1.6 - 1.8);
     state.playerHp = state.playerMaxHp;
     state.playerQi = 100;
     state.playerDao = 68;
     state.formation = 0;
     state.playerAction = 'idle';
     state.playerActionTimer = 0;
+    state.playerMoveClip = 'Sword_Idle';
     state.slashCooldown = 0;
     state.slashCombo = 0;
+    state.slashLungeVel.set(0, 0, 0);
     state.dodgeCooldown = 0;
     state.dodgeTimer = 0;
     state.dodgeGhostTick = 0;
+    state.dodgeIndex = 0;
+    state.dodgeExtraVel.set(0, 0, 0);
     state.daoDoubleTimer = 0;
+    state.rootMotionUsed = 0;
+    state.maxFrameStep = 0;
     state.titanTimer = 0;
     state.titanScale = 1.05;
 
@@ -1862,8 +1888,9 @@ async function main() {
     state.arrayTimer = 0;
     ninePalaceGroup.visible = false;
 
-    state.bossPos.set(2.9, 0, -1.7);
-    state.bossRotY = Math.atan2(-3.3 - 2.9, 1.9 - (-1.7));
+    state.bossPos.set(2.8, 0, -1.6);
+    state.bossPrevPos.copy(state.bossPos);
+    state.bossRotY = Math.atan2(-3.1 - 2.8, 1.8 - (-1.6));
     state.bossHp = state.bossMaxHp;
     state.bossHpLag = state.bossMaxHp;
     state.bossShield = state.bossMaxShield;
@@ -1881,11 +1908,13 @@ async function main() {
     skySwordCircleGroup.visible = false;
 
     playerFighter.setScale(1.05);
+    setPlayerTwoHand('off', 20);
     playerFighter.runner.setHitstop(false);
     playerFighter.runner.play('Sword_Idle', { fade: 0, loop: true, forceRestart: true });
     playerFighter.runner.update(0.016);
     playerFighter.setRimFlash(0x000000, 0);
 
+    bossFighter.setTwoHandMode('pommel', 20);
     bossFighter.runner.setHitstop(false);
     bossFighter.runner.play('Sword_Idle', { fade: 0, loop: true, forceRestart: true });
     bossFighter.runner.update(0.016);
@@ -1930,7 +1959,9 @@ async function main() {
 
     feedback.bossRimFlash = 1.0;
 
-    const kbVec = state.bossPos.clone().sub(state.playerPos).setY(0).normalize().multiplyScalar(opts.knockback || 1.0);
+    const kbDir = state.bossPos.clone().sub(state.playerPos).setY(0).normalize();
+    state.lastHitDir = { x: kbDir.x, z: kbDir.z };
+    const kbVec = kbDir.clone().multiplyScalar(opts.knockback || 0.8);
     const hitPos = state.bossPos.clone().add(new THREE.Vector3(0, 2.0, 0));
 
     feedback.requestHitstop(opts.hitstopFrames || 0, opts.label || '命中', {
@@ -1943,17 +1974,19 @@ async function main() {
           spawnParticles(hitPos, 0xd480ff, 26, 8.6, 0.2);
           spawnParticles(hitPos, 0xffd75e, 14, 7.0, 0.16);
           feedback.triggerEdgeFlash(true, 0.42);
-          bossFighter.runner.play('Idle_Shield_Break', { fade: 0.06, loop: false, timeScale: 1.1, forceRestart: true });
-          state.bossActionTimer = 0.85;
+          bossFighter.setTwoHandMode('off', 14);
+          bossFighter.runner.play('Idle_Shield_Break', { fade: 0.08, loop: false, clamp: true, timeScale: 1.05, forceRestart: true });
+          state.bossActionTimer = 0.92;
           showBanner('🔱 灵罡护盾碎裂 · 幽冥魔尊破防！', 1.45);
           pushLog('紫金灵罡护盾碎裂，魔尊触发 Idle_Shield_Break 大硬直！', 'gold');
           spawnFloatText(hitPos.clone().add(new THREE.Vector3(0, 0.9, 0)), '灵罡破盾！', '#f5cc66', 1.35);
         } else if (opts.heavyHit && state.bossActionTimer <= 0.15) {
-          bossFighter.runner.play('Hit_Knockback', { fade: 0.05, loop: false, timeScale: 1.15, forceRestart: true });
-          state.bossActionTimer = 0.65;
+          bossFighter.setTwoHandMode('off', 14);
+          bossFighter.runner.play('Hit_Knockback', { fade: 0.07, loop: false, clamp: true, timeScale: 1.10, forceRestart: true });
+          state.bossActionTimer = 0.72;
         } else if (!opts.silentHitAnim && state.bossActionTimer <= 0) {
-          bossFighter.runner.play('Hit_Chest', { fade: 0.05, loop: false, timeScale: 1.3, forceRestart: true });
-          state.bossActionTimer = 0.35;
+          bossFighter.runner.play('Hit_Chest', { fade: 0.06, loop: false, clamp: true, timeScale: 1.20, forceRestart: true });
+          state.bossActionTimer = 0.34;
         }
       },
     });
@@ -1975,36 +2008,51 @@ async function main() {
     return toBoss;
   }
 
-  // ① Q：掐诀剑指引阵（Spell_Simple_Enter / Shoot + 召引 6 剑青金齐射）
+  // ① Q：双手结印掐诀御剑（Spell_Double_Enter -> Spell_Double_Shoot_Loop + celestial_flow + 召引 6 剑青金齐射）
   function triggerCastArray() {
     if (feedback.hitstopRemaining > 0) {
-      feedback.bufferInput('cast', '掐诀引阵');
+      feedback.bufferInput('cast', '双手结印');
       return;
     }
     faceBoss();
+    setPlayerTwoHand('off', 16);
+    playerTrail.setActive(false);
     state.playerAction = 'cast';
-    state.playerActionTimer = 0.62;
-    playerFighter.runner.play('Spell_Simple_Shoot', { fade: 0.08, loop: false, timeScale: 1.25, forceRestart: true });
+    state.playerActionTimer = 0.82;
+    playerFighter.runner.playStrikeWithRecovery('Spell_Double_Enter', 'Spell_Double_Shoot_Loop', {
+      fade: 0.09,
+      recFade: 0.08,
+      idleFade: 0.14,
+      idleClip: 'Sword_Idle',
+      timeScale: 1.25,
+      recTimeScale: 1.05,
+      weightProfile: 'celestial_flow',
+      onComplete: () => {
+        if (state.playerAction === 'cast') state.playerAction = 'idle';
+      },
+    });
     audio.playSwordChime(0);
-    triggerSixSwordFollowUp(0x5ce6df, '掐诀引阵六剑');
-    showBanner('🖐️ 掐诀剑指 · 御剑灵芒穿刺！', 1.1);
-    pushLog('掐诀剑指（Spell_Simple_Shoot）：召引 6 柄真飞剑青金穿刺！');
+    triggerSixSwordFollowUp(0x5ce6df, '双手结印六剑');
+    showBanner('🖐️ 双手结印·掐诀引阵（Spell_Double · celestial_flow）', 1.15);
+    pushLog('双手结印（Spell_Double_Enter ➔ Shoot_Loop）：召引 6 柄真飞剑青金穿刺！');
   }
 
-  // ② J：御剑近身连斩（Sword_Regular_A / B / C + 玉青/炽金刀光丝带；法天象地时播 Sword_Heavy_Combo 一剑劈碎紫电劫雷！）
+  // ② J：御剑近身连斩（Sword_Light_A/_Rec ➔ Sword_Light_B/_Rec ➔ Sword_Aerial_B；法天象地时播 Sword_GroundPound heavy_arc 劈碎劫雷！）
   function triggerSlash() {
     if (state.slashCooldown > 0 || feedback.hitstopRemaining > 0) {
       feedback.bufferInput('slash', '灵剑连斩');
       return;
     }
     const isTitan = state.titanTimer > 0;
-    state.slashCooldown = isTitan ? 0.36 : 0.28;
-    state.slashCombo = (state.slashCombo + 1) % 3;
+    state.slashCooldown = isTitan ? 0.45 : 0.32;
 
     const toBoss = faceBoss();
     const dist = toBoss.length();
-    if (dist > 2.3) {
-      state.playerPos.addScaledVector(toBoss.clone().normalize(), Math.min(1.5, dist - 2.1));
+    // 绝不瞬移！通过平滑前踏步速 + Root Motion 真实迫近
+    if (dist > 2.6) {
+      state.slashLungeVel.copy(toBoss).normalize().multiplyScalar(Math.min(4.2, (dist - 2.2) * 1.4));
+    } else {
+      state.slashLungeVel.set(0, 0, 0);
     }
 
     state.playerQi = clamp(state.playerQi + 10, 0, 100);
@@ -2012,21 +2060,31 @@ async function main() {
 
     if (isTitan) {
       state.playerAction = 'titan_cleave';
-      state.playerActionTimer = 0.72;
-      playerFighter.runner.play('Sword_Heavy_Combo', {
-        fade: 0.06,
-        loop: false,
-        timeScale: 1.35,
-        startAt: 0.12,
-        forceRestart: true,
+      state.playerActionTimer = 1.25;
+      setPlayerTwoHand('pommel', 14);
+      playerFighter.runner.playStrikeWithRecovery('Sword_GroundPound', 'Sword_Light_B_Rec', {
+        fade: 0.09,
+        recFade: 0.12,
+        idleFade: 0.16,
+        idleClip: 'Sword_Idle',
+        timeScale: 1.18,
+        recTimeScale: 1.0,
+        weightProfile: 'heavy_arc',
+        onRecoveryStart: () => {
+          playerTrail.setActive(false);
+          setPlayerTwoHand('off', 10);
+        },
+        onComplete: () => {
+          if (state.playerAction === 'titan_cleave') state.playerAction = 'idle';
+        },
       });
       playerTrail.setActive(true, 0xffc842, 0xfff8d4);
 
-      // 硬撼劈碎九霄紫电劫雷柱（仅劈碎已落雷或近身雷柱，合并飘字零重叠！）
+      // 硬撼劈碎九霄紫电劫雷柱（合并飘字零重叠！）
       let cleavedCount = 0;
       let cleavePos = null;
       for (const b of thunderBolts) {
-        if (!b.cleaved && b.timer >= b.warnDur * 0.55) {
+        if (!b.cleaved && b.timer >= b.warnDur * 0.48) {
           b.cleaved = true;
           b.struck = true;
           b.boltGroup.visible = false;
@@ -2043,12 +2101,12 @@ async function main() {
         audio.playThunder(true);
         feedback.triggerEdgeFlash(true, 0.58);
         feedback.requestHitstop(9, '法相劈雷', {
-          onRelease: () => feedback.addTrauma(0.7),
+          onRelease: () => feedback.addTrauma(0.68),
         });
         const txt = cleavedCount > 1 ? `⚡ 法相一剑劈碎 ${cleavedCount} 重天劫！` : '⚡ 法相劈碎天劫！';
         spawnFloatText(cleavePos, txt, '#ffe680', 1.38);
-        showBanner('👑 法天象地 · Sword_Heavy_Combo 一剑劈碎九霄紫电劫雷！', 1.55);
-        pushLog(`2.6× 紫金巨神挥出 Sword_Heavy_Combo 劈碎 ${cleavedCount} 道九霄劫雷！`, 'gold');
+        showBanner('👑 法天象地 · Sword_GroundPound 一剑劈碎九霄紫电劫雷！', 1.55);
+        pushLog(`2.6× 紫金巨神挥出 Sword_GroundPound（heavy_arc）劈碎 ${cleavedCount} 道九霄劫雷！`, 'gold');
         damageBoss(520, 1.5, { hitstopFrames: 0, heavyHit: true, crit: true, floatColor: '#ffe07a', sparkColor: 0xd080ff, sparkCount: 16 });
         return;
       }
@@ -2059,7 +2117,7 @@ async function main() {
           label: '法相重斩',
           heavyHit: true,
           trauma: 0.45,
-          knockback: 2.2,
+          knockback: 1.8,
           crit: true,
           sparkColor: 0xffe07a,
           sparkCount: 16,
@@ -2068,59 +2126,97 @@ async function main() {
       return;
     }
 
-    // 常态三段真骨骼剑招连斩
-    const comboClips = ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'];
-    const clip = comboClips[state.slashCombo];
+    // 常态三段真骨骼轻剑连斩 + 专属 _Rec 自动卸力收势（celestial_flow）
+    const comboSpec = [
+      { strike: 'Sword_Light_A', rec: 'Sword_Light_A_Rec', ts: 1.15, twoHand: 'pommel', dur: 0.78 },
+      { strike: 'Sword_Light_B', rec: 'Sword_Light_B_Rec', ts: 1.15, twoHand: 'pommel', dur: 0.88 },
+      { strike: 'Sword_Aerial_B', rec: 'Sword_Light_B_Rec', ts: 1.12, twoHand: 'off', dur: 0.96 },
+    ];
+    const spec = comboSpec[state.slashCombo];
+    const curCombo = state.slashCombo;
+    state.slashCombo = (state.slashCombo + 1) % 3;
+
     state.playerAction = 'slash';
-    state.playerActionTimer = 0.48;
-    playerFighter.runner.play(clip, { fade: 0.06, loop: false, timeScale: 1.35, forceRestart: true });
+    state.playerActionTimer = spec.dur;
+    setPlayerTwoHand(spec.twoHand, 14);
+    playerFighter.runner.playStrikeWithRecovery(spec.strike, spec.rec, {
+      fade: 0.08,
+      recFade: 0.09,
+      idleFade: 0.14,
+      idleClip: 'Sword_Idle',
+      timeScale: spec.ts,
+      recTimeScale: 1.05,
+      weightProfile: 'celestial_flow',
+      onRecoveryStart: () => {
+        playerTrail.setActive(false);
+        setPlayerTwoHand('off', 12);
+      },
+      onComplete: () => {
+        if (state.playerAction === 'slash') state.playerAction = 'idle';
+      },
+    });
     playerTrail.setActive(true, 0x5ce6df, 0xffffff);
 
-    if (dist <= 4.8) {
-      damageBoss(130 + state.slashCombo * 32, 0.95, {
+    if (dist <= 5.2) {
+      damageBoss(135 + curCombo * 34, 0.95, {
         hitstopFrames: 2,
-        label: '灵剑连斩',
+        label: spec.strike,
         trauma: 0.18,
-        knockback: 0.65,
-        crit: state.slashCombo === 2,
+        knockback: 0.55,
+        crit: curCombo === 2,
         sparkColor: 0x6ef7ff,
         sparkCount: 9,
       });
     }
   }
 
-  // ③ Space：缩地成寸完美闪避（Slide_Start / NinjaJump_Start + GhostAfterimagePool 真蒙皮金色法身残影破威压）
-  function triggerDodge() {
+  // ③ Space：缩地成寸完美闪避（Dodge_Left / BackFlip / Dodge_Right + Root Motion + GhostAfterimagePool 金色法身残影破威压）
+  function triggerDodge(forceClip = null) {
     if (state.dodgeCooldown > 0 || feedback.hitstopRemaining > 0) {
       feedback.bufferInput('dodge', '缩地成寸');
       return;
     }
-    state.dodgeCooldown = 0.52;
-    state.dodgeTimer = 0.30;
+    const dodgeCycle = ['Dodge_Left', 'BackFlip', 'Dodge_Right'];
+    const dodgeClip = forceClip || dodgeCycle[state.dodgeIndex % dodgeCycle.length];
+    state.dodgeIndex++;
+
+    faceBoss();
+    setPlayerTwoHand('off', 16);
+    playerTrail.setActive(false);
+
+    state.dodgeCooldown = 0.55;
+    state.dodgeTimer = dodgeClip === 'BackFlip' ? 0.52 : 0.46;
     state.dodgeGhostTick = 0;
     state.playerAction = 'dodge';
-    state.playerActionTimer = 0.42;
+    state.playerActionTimer = dodgeClip === 'BackFlip' ? 0.72 : 0.64;
 
-    const toBoss = state.bossPos.clone().sub(state.playerPos).setY(0).normalize();
-    // 朝仙台内侧弧步闪避，保证人物与 3 尊金色法身残影均稳稳居中入镜
-    const perp = new THREE.Vector3(toBoss.z, 0, -toBoss.x);
-    state.dodgeDir.copy(perp).addScaledVector(toBoss, 0.22).normalize();
-    state.playerRotY = Math.atan2(state.dodgeDir.x, state.dodgeDir.z);
+    // BackFlip 补充柔和后撤速率，Dodge_Left/Right 完全由 ual_root_motion.json 真实 2.01m 步幅驱动！
+    if (dodgeClip === 'BackFlip') {
+      const away = state.playerPos.clone().sub(state.bossPos).setY(0).normalize();
+      state.dodgeExtraVel.copy(away).multiplyScalar(3.4);
+    } else {
+      state.dodgeExtraVel.set(0, 0, 0);
+    }
 
-    // 播放真实滑步/闪身骨骼动作并在起手原地烘焙第 1 尊真 3D 蒙皮流金色法身残影！
-    const dodgeClip = (state.slashCombo % 2 === 0) ? 'Slide_Start' : 'NinjaJump_Start';
-    playerFighter.runner.play(dodgeClip, { fade: 0.04, loop: false, timeScale: 1.35, forceRestart: true });
-    playerFighter.runner.update(0.02);
+    playerFighter.runner.play(dodgeClip, {
+      fade: 0.07,
+      loop: false,
+      clamp: true,
+      timeScale: dodgeClip === 'BackFlip' ? 1.55 : 1.48,
+      weightProfile: 'celestial_flow',
+      forceRestart: true,
+    });
+    playerFighter.runner.update(0.016);
     ghostPool.spawn(playerFighter, { color: 0xffb01f, opacity: 0.62, duration: 1.25 });
     spawnDodgeRipple(state.playerPos);
     spawnParticles(state.playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)), 0xffe27a, 14, 4.8, 0.13);
     audio.playDodge();
 
     const distToBoss = state.playerPos.distanceTo(state.bossPos);
-    const nearPressureWave = state.pressureActive && Math.abs(state.pressureRadius - distToBoss) < 5.5;
+    const nearPressureWave = state.pressureActive && Math.abs(state.pressureRadius - distToBoss) < 6.0;
     let nearThunder = false;
     for (const b of thunderBolts) {
-      if (!b.cleaved && Math.hypot(b.x - state.playerPos.x, b.z - state.playerPos.z) < 3.4) {
+      if (!b.cleaved && Math.hypot(b.x - state.playerPos.x, b.z - state.playerPos.z) < 3.6) {
         nearThunder = true;
         break;
       }
@@ -2137,13 +2233,13 @@ async function main() {
 
       feedback.triggerEdgeFlash(true, 0.24);
       feedback.requestHitstop(4, '缩地成寸', {
-        onRelease: () => feedback.addTrauma(0.3),
+        onRelease: () => feedback.addTrauma(0.28),
       });
-      showBanner('✨ 缩地成寸 · 真蒙皮金色法身残影破除化神威压！（道心×2）', 1.55);
-      pushLog('缩地成寸触发真 3D 蒙皮金色残影，破除化神威压并获双倍道心！', 'gold');
+      showBanner(`✨ 缩地成寸（${dodgeClip}）· 金色法身残影破除化神威压！（道心×2）`, 1.55);
+      pushLog(`缩地成寸（${dodgeClip}）靠 Root Motion 弧闪留金色法身残影，破除化神威压！`, 'gold');
       spawnFloatText(state.playerPos.clone().add(new THREE.Vector3(0, 2.3, 0)), '破威压 · 道心×2！', '#ffe680', 1.32);
     } else {
-      spawnFloatText(state.playerPos.clone().add(new THREE.Vector3(0, 2.0, 0)), '缩地成寸', '#7ef8f0', 1.05);
+      spawnFloatText(state.playerPos.clone().add(new THREE.Vector3(0, 2.0, 0)), `缩地成寸·${dodgeClip === 'BackFlip' ? '翻腾' : '侧闪'}`, '#7ef8f0', 1.05);
     }
   }
 
@@ -2170,8 +2266,15 @@ async function main() {
 
     if (state.playerAction === 'idle' || state.playerAction === 'move') {
       state.playerAction = 'cast';
-      state.playerActionTimer = 0.46;
-      playerFighter.runner.play('Spell_Simple_Enter', { fade: 0.08, loop: false, timeScale: 1.4, forceRestart: true });
+      state.playerActionTimer = 0.55;
+      setPlayerTwoHand('off', 14);
+      playerFighter.runner.playStrikeWithRecovery('Spell_Double_Enter', 'Spell_Double_Shoot_Loop', {
+        fade: 0.09,
+        recFade: 0.08,
+        idleClip: 'Sword_Idle',
+        timeScale: 1.35,
+        weightProfile: 'celestial_flow',
+      });
     }
 
     syncFormationUI();
@@ -2189,16 +2292,24 @@ async function main() {
     }
   }
 
-  // ⑤ 1：祭出本命法宝番天印（7f 重顿帧 + 6 剑追击）
+  // ⑤ 1：祭出本命法宝番天印（Spell_Double_Shoot_Loop + 7f 活体顿帧 + 6 剑追击）
   function triggerPantianSeal() {
     if (state.sealActive || feedback.hitstopRemaining > 0) {
       feedback.bufferInput('seal', '番天印');
       return;
     }
     faceBoss();
+    setPlayerTwoHand('off', 14);
     state.playerAction = 'cast';
-    state.playerActionTimer = 0.55;
-    playerFighter.runner.play('Spell_Simple_Shoot', { fade: 0.06, loop: false, timeScale: 1.2, forceRestart: true });
+    state.playerActionTimer = 0.62;
+    playerFighter.runner.playStrikeWithRecovery('Spell_Double_Shoot_Loop', 'Spell_Double_Exit', {
+      fade: 0.08,
+      recFade: 0.09,
+      idleClip: 'Sword_Idle',
+      timeScale: 1.15,
+      recTimeScale: 1.2,
+      weightProfile: 'celestial_flow',
+    });
 
     state.sealActive = true;
     state.sealPhase = 'rise';
@@ -2208,8 +2319,8 @@ async function main() {
     sealGroup.scale.setScalar(0.65);
     sealGroup.visible = true;
     state.playerQi = clamp(state.playerQi - 18, 0, 100);
-    showBanner('🔱 本命法宝 · 番天印镇压九天！（7f 重顿帧 + 6 剑追击）', 1.45);
-    pushLog('祭出本命法宝【番天印】：九天降印镇压幽冥魔尊灵罡护盾！', 'gold');
+    showBanner('🔱 本命法宝 · 番天印镇压九天！（7f 活体顿帧 + 6 剑追击）', 1.45);
+    pushLog('祭出本命法宝【番天印】：双手结印降印镇压幽冥魔尊灵罡护盾！', 'gold');
   }
 
   // ⑥ 2：九宫聚灵/困仙阵
@@ -2232,31 +2343,40 @@ async function main() {
     pushLog('刻画【九宫困仙阵】：青金阵纹困锁魔尊并持续回复真元。');
   }
 
-  // ⑦ R：终极神通法天象地（Spell_Simple_Enter 蓄势变身 2.6× 紫金巨神法相 + 引落九霄紫电劫雷）
+  // ⑦ R：终极神通法天象地（MonsterTransformation 2.23s 咆哮升格 2.6× 紫金巨神法相 + 九霄紫电劫雷）
   function triggerTitanMode() {
     if (feedback.hitstopRemaining > 0) {
       feedback.bufferInput('titan', '法天象地');
       return;
     }
     faceBoss();
+    setPlayerTwoHand('off', 14);
+    playerTrail.setActive(false);
     state.titanTimer = 5.6;
     state.playerDao = 100;
     state.playerAction = 'titan_enter';
-    state.playerActionTimer = 0.52;
-    playerFighter.runner.play('Spell_Simple_Enter', { fade: 0.08, loop: false, timeScale: 1.15, forceRestart: true });
+    state.playerActionTimer = 1.15;
+    playerFighter.runner.play('MonsterTransformation', {
+      fade: 0.10,
+      loop: false,
+      clamp: true,
+      timeScale: 1.48,
+      weightProfile: 'celestial_flow',
+      forceRestart: true,
+    });
 
     feedback.triggerEdgeFlash(true, 0.52);
-    feedback.addTrauma(0.52);
+    feedback.addTrauma(0.5);
     audio.playSealImpact();
     spawnParticles(state.playerPos.clone().add(new THREE.Vector3(0, 2.2, 0)), 0xffe27a, 28, 7.6, 0.2);
-    showBanner('👑 终极神通 · 法天象地！（2.6× 紫金巨神法相降临，挥剑劈碎劫雷）', 1.75);
-    pushLog('开启【法天象地】：Spell_Simple_Enter 蓄势暴涨至 2.6× 紫金巨神法相！', 'gold');
+    showBanner('👑 终极神通 · 法天象地！（MonsterTransformation 暴涨 2.6× 紫金巨神）', 1.75);
+    pushLog('开启【法天象地】：MonsterTransformation 咆哮升格至 2.6× 紫金巨神法相！', 'gold');
 
     const midX = lerp(state.playerPos.x, state.bossPos.x, 0.52);
     const midZ = lerp(state.playerPos.z, state.bossPos.z, 0.52);
-    spawnThunderBolt(midX, midZ, 0.34);
-    spawnThunderBolt(midX + 1.8, midZ - 1.3, 0.62);
-    spawnThunderBolt(midX - 1.5, midZ + 1.1, 0.92);
+    spawnThunderBolt(midX, midZ, 0.48);
+    spawnThunderBolt(midX + 1.8, midZ - 1.3, 0.72);
+    spawnThunderBolt(midX - 1.5, midZ + 1.1, 0.96);
   }
 
   function syncFormationUI() {
@@ -2499,82 +2619,84 @@ async function main() {
     if (swordTrailInstanced.instanceColor) swordTrailInstanced.instanceColor.needsUpdate = true;
   }
 
-  // -------------------- 5 秒高光剧本（两仪护体 → 诛仙剑雨 + 番天印 → 缩地成寸金身残影 → 法天象地劈劫雷） --------------------
+  // -------------------- 一镜到底 5.5 秒 Capcom 魔剑士演武剧本（零 pos.set 瞬移！） --------------------
+  // 两仪护体双手结印掐诀 ➔ 近身 Sword_Light_A/B 连斩接 _Rec ➔ 诛仙剑雨 + 番天印破盾
+  // ➔ Dodge_Left / BackFlip 缩地成寸金色法身残影破威压 ➔ MonsterTransformation 暴涨 2.6× 接 Sword_GroundPound 劈劫雷
   const SCRIPT_EVENTS = [
     {
-      t: 0.08,
+      t: 0.06,
       run: () => {
-        // 两仪护体 + 掐诀引阵 + 铺开九宫阵
         triggerCastArray();
         triggerNinePalaceArray();
       },
     },
     {
-      t: 0.62,
+      t: 0.72,
       run: () => {
-        // 御剑近身连斩（玉青丝滑刀光）
+        // 近身灵剑轻连斩第 1 式（Sword_Light_A）
         triggerSlash();
       },
     },
     {
-      t: 1.15,
+      t: 1.08,
+      run: () => {
+        // C2 惯性取消接轻连斩第 2 式（Sword_Light_B ➔ 自动衔接 Sword_Light_B_Rec 卸力收剑）
+        triggerSlash();
+      },
+    },
+    {
+      t: 1.78,
       run: () => {
         // 切换 36 柄真 3D 飞剑「诛仙剑雨阵」倾泻
         setFormation(1);
       },
     },
     {
-      t: 1.68,
+      t: 2.08,
       run: () => {
-        // 祭出本命法宝番天印轰碎灵罡盾 + 6 剑追击
+        // 双手结印祭出本命法宝番天印轰碎灵罡盾（7f 活体顿帧 + 6 剑追击）
         triggerPantianSeal();
       },
     },
     {
-      t: 2.38,
+      t: 2.74,
       run: () => {
-        // 魔尊反扑释放化神威压紫环
-        bossFighter.runner.play('Spell_Simple_Shoot', { fade: 0.08, loop: false, timeScale: 1.3, forceRestart: true });
+        // 魔尊反扑释放化神威压紫环（双手施法 Spell_Double_Shoot_Loop）
+        bossFighter.setTwoHandMode('off', 14);
+        bossFighter.runner.play('Spell_Double_Shoot_Loop', { fade: 0.08, loop: false, clamp: true, timeScale: 1.15, forceRestart: true });
         state.bossActionTimer = 0.55;
         state.pressureActive = true;
-        state.pressureRadius = Math.max(1.8, state.playerPos.distanceTo(state.bossPos) - 1.2);
+        state.pressureRadius = Math.max(1.8, state.playerPos.distanceTo(state.bossPos) - 1.1);
         state.pressureHitChecked = false;
         bossDecor.pressureWave.position.set(state.bossPos.x, 0.22, state.bossPos.z);
         bossDecor.pressureWall.position.set(state.bossPos.x, 0.6, state.bossPos.z);
       },
     },
     {
-      t: 2.55,
+      t: 2.86,
       run: () => {
-        // 缩地成寸完美闪避，留下真 3D 蒙皮金色法身残影破除威压！
-        triggerDodge();
+        // 真 Dodge_Left 缩地成寸（Root Motion 真实侧闪 + 3 尊金色法身残影破除威压！）
+        triggerDodge('Dodge_Left');
       },
     },
     {
-      t: 3.12,
+      t: 3.50,
       run: () => {
-        // 开启终极神通法天象地（2.6× 紫金巨神法相降临 + 天劫紫雷劈落）
+        // 开启终极神通法天象地（真 MonsterTransformation 咆哮升格暴涨至 2.6× 紫金巨神 + 天劫紫雷）
         triggerTitanMode();
       },
     },
     {
-      t: 3.72,
+      t: 4.38,
       run: () => {
-        // 2.6× 紫金巨神挥出 Sword_Heavy_Combo 劈碎九霄紫电劫雷！
+        // 2.6× 紫金巨神双手挥出真 Sword_GroundPound（heavy_arc）一剑劈碎九霄紫电劫雷！
         triggerSlash();
       },
     },
     {
-      t: 4.32,
+      t: 4.88,
       run: () => {
         setFormation(2);
-        spawnThunderBolt(lerp(state.playerPos.x, state.bossPos.x, 0.5), lerp(state.playerPos.z, state.bossPos.z, 0.5), 0.16);
-      },
-    },
-    {
-      t: 4.52,
-      run: () => {
-        triggerSlash();
       },
     },
   ];
@@ -2590,16 +2712,45 @@ async function main() {
     }
   }
 
-  // -------------------- 主仿真步进 --------------------
+  // -------------------- 主仿真步进（Capcom 6 支柱全接入 + 逐帧零瞬移保护） --------------------
+  function clampStepDisplacement(prevPos, currPos, maxStep) {
+    const dx = currPos.x - prevPos.x;
+    const dz = currPos.z - prevPos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > maxStep && d > 1e-6) {
+      const ratio = maxStep / d;
+      currPos.x = prevPos.x + dx * ratio;
+      currPos.z = prevPos.z + dz * ratio;
+      return maxStep;
+    }
+    return d;
+  }
+
+  function pickFocusWalkClip(mx, mz, facingYaw) {
+    const fx = Math.sin(facingYaw);
+    const fz = Math.cos(facingYaw);
+    const rx = Math.cos(facingYaw);
+    const rz = -Math.sin(facingYaw);
+    const fwdDot = mx * fx + mz * fz;
+    const sideDot = mx * rx + mz * rz;
+    if (Math.abs(fwdDot) >= Math.abs(sideDot)) {
+      return fwdDot >= 0 ? 'Walk_Loop' : 'Walk_Bwd_Loop';
+    }
+    return sideDot >= 0 ? 'Walk_R_Loop' : 'Walk_L_Loop';
+  }
+
   function stepSimulation(rawDt) {
     const dtClamped = clamp(rawDt, 0.001, 0.05);
-    const hitstopNow = feedback.hitstopRemaining > 0;
     const realSimDt = feedback.stepRealTime(dtClamped);
+    const hitstopNow = feedback.hitstopRemaining > 0;
     const simDt = realSimDt * state.slowMoScale;
 
-    // 同步骨骼顶点级真实顿帧（mixer.timeScale = 0.02）
-    playerFighter.runner.setHitstop(feedback.hitstopRemaining > 0);
-    bossFighter.runner.setHitstop(feedback.hitstopRemaining > 0);
+    state.playerPrevPos.copy(state.playerPos);
+    state.bossPrevPos.copy(state.bossPos);
+
+    // 同步骨骼顶点级活体顿帧（attacker 48Hz / victim 55Hz）
+    playerFighter.runner.setHitstop(hitstopNow, { role: 'attacker', hitDir: state.lastHitDir });
+    bossFighter.runner.setHitstop(hitstopNow, { role: 'victim', hitDir: state.lastHitDir });
 
     if (bannerTimer > 0) {
       bannerTimer -= dtClamped;
@@ -2624,396 +2775,486 @@ async function main() {
       }
     }
 
-    // 推进真实骨骼动画混合器（顿帧时以 0.02 极慢微颤保持张力）
-    playerFighter.runner.update(dtClamped);
-    bossFighter.runner.update(dtClamped);
+    // 推进真实骨骼动画混合器并获取本帧归一化进度用于 Root Motion 采样
+    const pAnim = playerFighter.runner.update(dtClamped);
+    const bAnim = bossFighter.runner.update(dtClamped);
 
+    let loopJustReset = false;
     if (simDt > 0) {
+      const prevScriptTime = state.scriptTime;
       state.simTime += simDt;
-      if (state.autoPlay) updateAutoScript(simDt);
-
-      state.slashCooldown = Math.max(0, state.slashCooldown - simDt);
-      state.dodgeCooldown = Math.max(0, state.dodgeCooldown - simDt);
-      state.daoDoubleTimer = Math.max(0, state.daoDoubleTimer - simDt);
-      state.bossPressureBrokenTimer = Math.max(0, state.bossPressureBrokenTimer - simDt);
-      state.playerQi = clamp(state.playerQi + (state.arrayTimer > 0 ? 15 : 5.5) * simDt, 0, 100);
-
-      // 法天象地 2.6× 平滑变身
-      if (state.titanTimer > 0) {
-        state.titanTimer = Math.max(0, state.titanTimer - simDt);
-        state.titanScale = damp(state.titanScale, 2.6, 5.2, simDt);
-      } else {
-        state.titanScale = damp(state.titanScale, 1.05, 5.2, simDt);
+      if (state.autoPlay) {
+        updateAutoScript(simDt);
+        if (state.scriptTime < prevScriptTime) loopJustReset = true;
       }
 
-      // 玩家动作计时回落到 Sword_Idle
-      if (state.playerActionTimer > 0) {
-        state.playerActionTimer -= simDt;
-        if (state.playerActionTimer <= 0) {
-          state.playerAction = 'idle';
-          playerTrail.setActive(false);
-          playerFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
+      if (!loopJustReset) {
+        // 支柱 4：采样真实动捕 Root Motion 步幅（驱动出招、Dodge_Left/Right、受击击退真实蹬地步幅！）
+        const pRm = sampleRootMotionDelta(
+          assets.rootMotion,
+          pAnim.currentName,
+          pAnim.prevNormalizedTime,
+          pAnim.normalizedTime,
+          state.playerRotY
+        );
+        const pRmScale = state.titanScale > 1.3 ? 1.15 : 1.05;
+        const pRmMag = Math.hypot(pRm.dx, pRm.dz) * pRmScale;
+        if (pRmMag > 1e-5 && (state.playerAction === 'dodge' || state.playerAction === 'slash' || state.playerAction === 'titan_cleave')) {
+          state.playerPos.x += pRm.dx * pRmScale;
+          state.playerPos.z += pRm.dz * pRmScale;
+          state.rootMotionUsed += pRmMag;
         }
-      }
 
-      // 玩家移动与缩地成寸多段金色残影烘焙
-      let moving = false;
-      if (state.dodgeTimer > 0) {
-        state.dodgeTimer = Math.max(0, state.dodgeTimer - simDt);
-        state.dodgeGhostTick += simDt;
-        state.playerPos.addScaledVector(state.dodgeDir, 13.5 * simDt);
-        if (state.dodgeGhostTick >= 0.095) {
-          state.dodgeGhostTick = 0;
-          ghostPool.spawn(playerFighter, { color: 0xffb01f, opacity: 0.52, duration: 1.05 });
+        const bRm = sampleRootMotionDelta(
+          assets.rootMotion,
+          bAnim.currentName,
+          bAnim.prevNormalizedTime,
+          bAnim.normalizedTime,
+          state.bossRotY
+        );
+        const bRmMag = Math.hypot(bRm.dx, bRm.dz);
+        if (bRmMag > 1e-5 && (bAnim.currentName === 'Hit_Knockback' || bAnim.currentName === 'Sword_Heavy_A')) {
+          state.bossPos.x += bRm.dx * 0.72;
+          state.bossPos.z += bRm.dz * 0.72;
+          state.rootMotionUsed += bRmMag * 0.72;
         }
-      } else if (!state.autoPlay) {
-        let mx = 0;
-        let mz = 0;
-        if (keys.KeyW || keys.ArrowUp) mz -= 1;
-        if (keys.KeyS || keys.ArrowDown) mz += 1;
-        if (keys.KeyA || keys.ArrowLeft) mx -= 1;
-        if (keys.KeyD || keys.ArrowRight) mx += 1;
-        if (mx !== 0 || mz !== 0) {
-          moving = true;
-          const len = Math.hypot(mx, mz);
-          const spd = state.bossPressureBrokenTimer > 0 ? 7.2 : 5.8;
-          state.playerPos.x += (mx / len) * spd * simDt;
-          state.playerPos.z += (mz / len) * spd * simDt;
-          state.playerRotY = Math.atan2(mx, mz);
+
+        state.slashCooldown = Math.max(0, state.slashCooldown - simDt);
+        state.dodgeCooldown = Math.max(0, state.dodgeCooldown - simDt);
+        state.daoDoubleTimer = Math.max(0, state.daoDoubleTimer - simDt);
+        state.bossPressureBrokenTimer = Math.max(0, state.bossPressureBrokenTimer - simDt);
+        state.playerQi = clamp(state.playerQi + (state.arrayTimer > 0 ? 15 : 5.5) * simDt, 0, 100);
+
+        // 法天象地 2.6× 平滑变身
+        if (state.titanTimer > 0) {
+          state.titanTimer = Math.max(0, state.titanTimer - simDt);
+          state.titanScale = damp(state.titanScale, 2.6, 4.6, simDt);
+        } else {
+          state.titanScale = damp(state.titanScale, 1.05, 5.0, simDt);
         }
-      } else {
-        // autoscene 下保持电影级最佳对决站位
-        const orbitA = 2.52 + Math.sin(state.scriptTime * 0.85) * 0.34;
-        const targetX = Math.cos(orbitA) * 4.1;
-        const targetZ = Math.sin(orbitA) * 3.8;
-        state.playerPos.x = damp(state.playerPos.x, targetX, 2.2, simDt);
-        state.playerPos.z = damp(state.playerPos.z, targetZ, 2.2, simDt);
-        state.playerRotY = Math.atan2(state.bossPos.x - state.playerPos.x, state.bossPos.z - state.playerPos.z);
-      }
 
-      if (state.playerAction === 'idle' && moving) {
-        state.playerAction = 'move';
-        playerFighter.runner.play('Jog_Fwd_Loop', { fade: 0.1, loop: true });
-      } else if (state.playerAction === 'move' && !moving) {
-        state.playerAction = 'idle';
-        playerFighter.runner.play('Sword_Idle', { fade: 0.12, loop: true });
-      }
-
-      const pDist = Math.hypot(state.playerPos.x, state.playerPos.z);
-      if (pDist > ARENA_RADIUS - 1.1) {
-        state.playerPos.multiplyScalar((ARENA_RADIUS - 1.1) / pDist);
-      }
-
-      // 魔尊动作回落与自由 AI
-      if (state.bossActionTimer > 0) {
-        state.bossActionTimer -= simDt;
-        if (state.bossActionTimer <= 0) {
-          bossFighter.runner.play('Sword_Idle', { fade: 0.16, loop: true });
+        // 平滑前踏步速衰减
+        if (state.slashLungeVel.lengthSq() > 1e-4) {
+          state.playerPos.addScaledVector(state.slashLungeVel, simDt);
+          state.slashLungeVel.multiplyScalar(Math.exp(-8.5 * simDt));
         }
-      }
-      if (state.bossAttackTrailTimer > 0) {
-        state.bossAttackTrailTimer -= simDt;
-        bossTrail.setActive(true, 0xa84dff, 0xffd1f0);
-      } else {
-        bossTrail.setActive(false);
-      }
 
-      const inArray = state.arrayTimer > 0 && state.bossPos.distanceTo(state.arrayPos) < 4.2;
-      const bossSlow = inArray ? 0.55 : 1.0;
-      state.bossPos.addScaledVector(state.bossKnockback, simDt * 3.6);
-      state.bossKnockback.multiplyScalar(Math.exp(-7.5 * simDt));
-      const bDist = Math.hypot(state.bossPos.x, state.bossPos.z);
-      if (bDist > ARENA_RADIUS - 1.6) {
-        state.bossPos.multiplyScalar((ARENA_RADIUS - 1.6) / bDist);
-      }
-      state.bossRotY = Math.atan2(state.playerPos.x - state.bossPos.x, state.playerPos.z - state.bossPos.z);
-      state.bossHpLag = damp(state.bossHpLag, state.bossHp, 3.5, simDt);
-
-      if (state.bossShield <= 0) {
-        state.bossShieldRegenDelay -= simDt;
-        if (state.bossShieldRegenDelay <= 0 && !state.autoPlay) {
-          state.bossShield = state.bossMaxShield;
-          pushLog('幽冥魔尊重新凝结紫金灵罡护盾！', 'violet');
-        }
-      }
-
-      if (!state.autoPlay) {
-        state.bossAiTimer -= simDt * bossSlow;
-        if (state.bossAiTimer <= 0) {
-          state.bossAiTimer = 3.1;
-          const roll = Math.floor(state.simTime) % 3;
-          if (roll === 0) {
-            bossFighter.runner.play('Spell_Simple_Shoot', { fade: 0.08, loop: false, timeScale: 1.25, forceRestart: true });
-            state.bossActionTimer = 0.65;
-            state.pressureActive = true;
-            state.pressureRadius = 1.6;
-            state.pressureHitChecked = false;
-            bossDecor.pressureWave.position.set(state.bossPos.x, 0.22, state.bossPos.z);
-            bossDecor.pressureWall.position.set(state.bossPos.x, 0.6, state.bossPos.z);
-            pushLog('幽冥魔尊释放化神威压紫环！按 Space 缩地成寸可完美破除！', 'violet');
-          } else if (roll === 1) {
-            bossFighter.runner.play('Spell_Simple_Enter', { fade: 0.08, loop: false, timeScale: 1.2, forceRestart: true });
-            state.bossActionTimer = 0.65;
-            for (let k = 0; k < 2; k++) {
-              spawnThunderBolt(
-                state.playerPos.x + (k === 0 ? 0.5 : -1.8),
-                state.playerPos.z + (k === 0 ? -0.4 : 1.5),
-                0.65 + k * 0.22
-              );
-            }
-            pushLog('幽冥魔尊召引九霄紫电劫雷！', 'violet');
-          } else {
-            bossFighter.runner.play('Sword_Heavy_Combo', { fade: 0.08, loop: false, timeScale: 1.2, forceRestart: true });
-            state.bossActionTimer = 0.72;
-            state.bossAttackTrailTimer = 0.45;
-            const origin = state.bossPos.clone().add(new THREE.Vector3(0, 2.2, 0));
-            spawnBossProjectile(origin, state.playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)));
+        // 动作保底回收（playStrikeWithRecovery 会在 _Rec 播完自动回 Sword_Idle，此处兜底单段剪辑如 Dodge/MonsterTransformation）
+        if (state.playerActionTimer > 0) {
+          state.playerActionTimer -= simDt;
+          if (state.playerActionTimer <= 0 && !playerFighter.runner._recoveryChain) {
+            state.playerAction = 'idle';
+            playerTrail.setActive(false);
+            setPlayerTwoHand('off', 12);
+            playerFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
           }
         }
-      }
 
-      // 威压波更新
-      if (state.pressureActive) {
-        state.pressureRadius += 7.0 * simDt * bossSlow;
-        bossDecor.pressureWave.scale.setScalar(state.pressureRadius);
-        bossDecor.pressureWall.scale.set(state.pressureRadius, 1, state.pressureRadius);
-        const fade = clamp(1 - state.pressureRadius / state.pressureMaxRadius, 0, 1);
-        bossDecor.pressureWaveMat.opacity = fade * 0.85;
-        bossDecor.pressureWallMat.opacity = fade * 0.36;
-
-        const dToPlayer = state.playerPos.distanceTo(state.bossPos);
-        if (!state.pressureHitChecked && Math.abs(state.pressureRadius - dToPlayer) < 0.7 && state.dodgeTimer <= 0 && !state.autoPlay) {
-          state.pressureHitChecked = true;
-          state.playerHp = Math.max(200, state.playerHp - 55);
-          feedback.addTrauma(0.28);
-          spawnFloatText(state.playerPos.clone().add(new THREE.Vector3(0, 2.1, 0)), '威压震荡 -55', '#ff7b93', 1.05);
-        }
-        if (state.pressureRadius >= state.pressureMaxRadius) {
-          state.pressureActive = false;
-          bossDecor.pressureWaveMat.opacity = 0;
-          bossDecor.pressureWallMat.opacity = 0;
-        }
-      }
-
-      // 番天印下落与镇压
-      if (state.sealActive) {
-        state.sealTimer += simDt;
-        if (state.sealPhase === 'rise') {
-          const p = clamp(state.sealTimer / 0.24, 0, 1);
-          state.sealPos.set(state.bossPos.x, lerp(7.0, 5.2, p), state.bossPos.z);
-          sealGroup.position.copy(state.sealPos);
-          sealGroup.scale.setScalar(lerp(0.6, 1.15, p));
-          sealGroup.rotation.y = state.simTime * 1.4;
-          if (p >= 1) {
-            state.sealPhase = 'slam';
-            state.sealTimer = 0;
+        // 玩家移动、四向集中模式走位 & 缩地成寸多段金色法身残影烘焙
+        let moving = false;
+        let desiredWalkClip = 'Walk_Loop';
+        if (state.dodgeTimer > 0) {
+          state.dodgeTimer = Math.max(0, state.dodgeTimer - simDt);
+          state.dodgeGhostTick += simDt;
+          if (state.dodgeExtraVel.lengthSq() > 1e-4) {
+            state.playerPos.addScaledVector(state.dodgeExtraVel, simDt);
+            state.dodgeExtraVel.multiplyScalar(Math.exp(-4.0 * simDt));
           }
-        } else if (state.sealPhase === 'slam') {
-          const p = clamp(state.sealTimer / 0.13, 0, 1);
-          state.sealPos.set(state.bossPos.x, lerp(5.2, 1.35, p * p), state.bossPos.z);
-          sealGroup.position.copy(state.sealPos);
-          sealGroup.scale.setScalar(1.22);
-          if (p >= 1) {
-            state.sealPhase = 'fade';
-            state.sealTimer = 0;
-            state.sealShockTimer = 0.65;
-            sealShockRing.position.set(state.bossPos.x, 0.16, state.bossPos.z);
-            audio.playSealImpact();
-            feedback.triggerEdgeFlash(true, 0.38);
-            damageBoss(720, 2.2, {
-              hitstopFrames: 7,
-              label: '番天印镇压',
-              heavyHit: true,
-              trauma: 0.68,
-              knockback: 2.0,
-              crit: true,
-              floatColor: '#ffe066',
-              sparkColor: 0xffd15c,
-              sparkCount: 22,
-            });
-            triggerSixSwordFollowUp(0xffe066, '番天印词条联动');
+          if (state.dodgeGhostTick >= 0.12) {
+            state.dodgeGhostTick = 0;
+            ghostPool.spawn(playerFighter, { color: 0xffb01f, opacity: 0.52, duration: 1.05 });
+          }
+        } else if (!state.autoPlay) {
+          let mx = 0;
+          let mz = 0;
+          if (keys.KeyW || keys.ArrowUp) mz -= 1;
+          if (keys.KeyS || keys.ArrowDown) mz += 1;
+          if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+          if (keys.KeyD || keys.ArrowRight) mx += 1;
+          if (mx !== 0 || mz !== 0) {
+            moving = true;
+            const len = Math.hypot(mx, mz);
+            const spd = state.bossPressureBrokenTimer > 0 ? 5.6 : 4.6;
+            const nx = mx / len;
+            const nz = mz / len;
+            state.playerPos.x += nx * spd * simDt;
+            state.playerPos.z += nz * spd * simDt;
+            // 集中模式面向魔尊 + 四向真实步法切换
+            faceBoss();
+            desiredWalkClip = pickFocusWalkClip(nx, nz, state.playerRotY);
           }
         } else {
-          const p = clamp(state.sealTimer / 0.58, 0, 1);
-          sealGroup.position.y = 1.35 + p * 0.85;
-          sealSideMat.opacity = (1 - p) * 0.88;
-          sealBotMat.opacity = (1 - p) * 0.92;
-          if (p >= 1) {
-            state.sealActive = false;
-            sealGroup.visible = false;
-            sealSideMat.opacity = 0.92;
-            sealBotMat.opacity = 0.96;
+          // autoscene 一镜到底柔和步法控制对决距离（零瞬移，单帧位移平顺）
+          const distNow = state.playerPos.distanceTo(state.bossPos);
+          const wantDist = (state.scriptTime >= 0.55 && state.scriptTime < 1.55) ? 2.85 : 4.6;
+          if (state.playerAction === 'idle' && Math.abs(distNow - wantDist) > 0.35) {
+            const dir = state.bossPos.clone().sub(state.playerPos).setY(0).normalize();
+            const sign = distNow > wantDist ? 1 : -1;
+            const stepSpd = 2.6;
+            state.playerPos.addScaledVector(dir, sign * stepSpd * simDt);
+            moving = true;
+            desiredWalkClip = sign > 0 ? 'Walk_Loop' : 'Walk_Bwd_Loop';
           }
-        }
-      }
-
-      if (state.sealShockTimer > 0) {
-        state.sealShockTimer = Math.max(0, state.sealShockTimer - simDt);
-        const p = 1 - state.sealShockTimer / 0.65;
-        sealShockRing.scale.setScalar(1 + p * 5.0);
-        sealShockRing.material.opacity = (1 - p) * 0.9;
-      } else {
-        sealShockRing.material.opacity = 0;
-      }
-
-      // 九宫困仙阵
-      if (state.arrayTimer > 0) {
-        state.arrayTimer = Math.max(0, state.arrayTimer - simDt);
-        ninePalaceDisc.rotation.z = state.simTime * 0.65;
-        ninePalaceWall.rotation.y = -state.simTime * 0.9;
-        const fade = clamp(state.arrayTimer / 0.8, 0, 1);
-        ninePalaceDisc.material.opacity = 0.88 * fade;
-        ninePalaceWall.material.opacity = 0.24 * fade;
-        if (state.arrayTimer <= 0) ninePalaceGroup.visible = false;
-      }
-
-      // 九霄紫电劫雷柱
-      let activeThunderGlow = 0;
-      for (let i = thunderBolts.length - 1; i >= 0; i--) {
-        const b = thunderBolts[i];
-        b.timer += simDt;
-        b.warnRing.rotation.z = state.simTime * 3.5;
-
-        if (!b.struck && b.timer >= b.warnDur) {
-          b.struck = true;
-          if (!b.cleaved) {
-            b.boltGroup.visible = true;
-            audio.playThunder(false);
-            feedback.triggerEdgeFlash(false, 0.5);
-            feedback.addTrauma(0.36);
-            spawnParticles(new THREE.Vector3(b.x, 0.6, b.z), 0xc97cff, 16, 7.0, 0.16);
-          }
+          const toBossYaw = Math.atan2(state.bossPos.x - state.playerPos.x, state.bossPos.z - state.playerPos.z);
+          state.playerRotY = lerp(state.playerRotY, toBossYaw, Math.min(1, simDt * 8));
         }
 
-        if (b.struck && !b.cleaved) {
-          const strikeProgress = (b.timer - b.warnDur) / b.strikeDur;
-          activeThunderGlow = Math.max(activeThunderGlow, (1 - strikeProgress) * 3.2);
-          b.impactRing.scale.setScalar(1 + strikeProgress * 3.6);
-          b.impactRing.material.opacity = Math.max(0, (1 - strikeProgress) * 0.95);
-          for (let k = 0; k < b.zigLines.length; k++) {
-            b.zigLines[k].rotation.y += simDt * (18 + k * 7);
+        if ((state.playerAction === 'idle' || state.playerAction === 'move') && moving) {
+          state.playerAction = 'move';
+          if (state.playerMoveClip !== desiredWalkClip) {
+            state.playerMoveClip = desiredWalkClip;
+            playerFighter.runner.play(desiredWalkClip, { fade: 0.12, loop: true });
           }
-          if (strikeProgress >= 1) {
+        } else if (state.playerAction === 'move' && !moving) {
+          state.playerAction = 'idle';
+          state.playerMoveClip = 'Sword_Idle';
+          playerFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
+        }
+
+        const pDist = Math.hypot(state.playerPos.x, state.playerPos.z);
+        if (pDist > ARENA_RADIUS - 1.1) {
+          state.playerPos.multiplyScalar((ARENA_RADIUS - 1.1) / pDist);
+        }
+
+        // 魔尊动作回落与自由 AI
+        if (state.bossActionTimer > 0) {
+          state.bossActionTimer -= simDt;
+          if (state.bossActionTimer <= 0 && !bossFighter.runner._recoveryChain) {
+            bossFighter.setTwoHandMode('pommel', 12);
+            bossFighter.runner.play('Sword_Idle', { fade: 0.16, loop: true });
+          }
+        }
+        if (state.bossAttackTrailTimer > 0) {
+          state.bossAttackTrailTimer -= simDt;
+          bossTrail.setActive(true, 0xa84dff, 0xffd1f0);
+        } else {
+          bossTrail.setActive(false);
+        }
+
+        const inArray = state.arrayTimer > 0 && state.bossPos.distanceTo(state.arrayPos) < 4.2;
+        const bossSlow = inArray ? 0.55 : 1.0;
+        state.bossPos.addScaledVector(state.bossKnockback, simDt * 2.8);
+        state.bossKnockback.multiplyScalar(Math.exp(-8.0 * simDt));
+        const bDist = Math.hypot(state.bossPos.x, state.bossPos.z);
+        if (bDist > ARENA_RADIUS - 1.6) {
+          state.bossPos.multiplyScalar((ARENA_RADIUS - 1.6) / bDist);
+        }
+        state.bossRotY = Math.atan2(state.playerPos.x - state.bossPos.x, state.playerPos.z - state.bossPos.z);
+        state.bossHpLag = damp(state.bossHpLag, state.bossHp, 3.5, simDt);
+
+        if (state.bossShield <= 0) {
+          state.bossShieldRegenDelay -= simDt;
+          if (state.bossShieldRegenDelay <= 0 && !state.autoPlay) {
+            state.bossShield = state.bossMaxShield;
+            pushLog('幽冥魔尊重新凝结紫金灵罡护盾！', 'violet');
+          }
+        }
+
+        if (!state.autoPlay) {
+          state.bossAiTimer -= simDt * bossSlow;
+          if (state.bossAiTimer <= 0) {
+            state.bossAiTimer = 3.1;
+            const roll = Math.floor(state.simTime) % 3;
+            if (roll === 0) {
+              bossFighter.setTwoHandMode('off', 14);
+              bossFighter.runner.play('Spell_Double_Shoot_Loop', { fade: 0.08, loop: false, clamp: true, timeScale: 1.15, forceRestart: true });
+              state.bossActionTimer = 0.65;
+              state.pressureActive = true;
+              state.pressureRadius = 1.6;
+              state.pressureHitChecked = false;
+              bossDecor.pressureWave.position.set(state.bossPos.x, 0.22, state.bossPos.z);
+              bossDecor.pressureWall.position.set(state.bossPos.x, 0.6, state.bossPos.z);
+              pushLog('幽冥魔尊释放化神威压紫环！按 Space 缩地成寸可完美破除！', 'violet');
+            } else if (roll === 1) {
+              bossFighter.setTwoHandMode('off', 14);
+              bossFighter.runner.play('Spell_Double_Enter', { fade: 0.08, loop: false, clamp: true, timeScale: 1.2, forceRestart: true });
+              state.bossActionTimer = 0.68;
+              for (let k = 0; k < 2; k++) {
+                spawnThunderBolt(
+                  state.playerPos.x + (k === 0 ? 0.5 : -1.8),
+                  state.playerPos.z + (k === 0 ? -0.4 : 1.5),
+                  0.65 + k * 0.22
+                );
+              }
+              pushLog('幽冥魔尊召引九霄紫电劫雷！', 'violet');
+            } else {
+              bossFighter.setTwoHandMode('pommel', 14);
+              bossFighter.runner.playStrikeWithRecovery('Sword_Heavy_A', 'Sword_Heavy_A_Rec', {
+                fade: 0.09,
+                recFade: 0.10,
+                idleClip: 'Sword_Idle',
+                timeScale: 1.05,
+                weightProfile: 'heavy_arc',
+              });
+              state.bossActionTimer = 0.95;
+              state.bossAttackTrailTimer = 0.45;
+              const origin = state.bossPos.clone().add(new THREE.Vector3(0, 2.2, 0));
+              spawnBossProjectile(origin, state.playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)));
+            }
+          }
+        }
+
+        // 单帧最大位移硬保护（杜绝任何瞬移跳变，严格 < 0.45m！）
+        const pStep = clampStepDisplacement(state.playerPrevPos, state.playerPos, 0.30);
+        const bStep = clampStepDisplacement(state.bossPrevPos, state.bossPos, 0.30);
+        state.maxFrameStep = Math.max(state.maxFrameStep, pStep, bStep);
+
+        // 支柱 5：集中模式上半身锁敌 + 加减速重心倾侧
+        const pvx = (state.playerPos.x - state.playerPrevPos.x) / Math.max(simDt, 0.004);
+        const pvz = (state.playerPos.z - state.playerPrevPos.z) / Math.max(simDt, 0.004);
+        const bvx = (state.bossPos.x - state.bossPrevPos.x) / Math.max(simDt, 0.004);
+        const bvz = (state.bossPos.z - state.bossPrevPos.z) / Math.max(simDt, 0.004);
+        playerFighter.applyMomentumLean(pvx, pvz, simDt);
+        bossFighter.applyMomentumLean(bvx, bvz, simDt);
+        playerFighter.setFocusTarget(state.bossPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0.58);
+        bossFighter.setFocusTarget(state.playerPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0.52);
+
+        // 威压波更新
+        if (state.pressureActive) {
+          state.pressureRadius += 7.0 * simDt * bossSlow;
+          bossDecor.pressureWave.scale.setScalar(state.pressureRadius);
+          bossDecor.pressureWall.scale.set(state.pressureRadius, 1, state.pressureRadius);
+          const fade = clamp(1 - state.pressureRadius / state.pressureMaxRadius, 0, 1);
+          bossDecor.pressureWaveMat.opacity = fade * 0.85;
+          bossDecor.pressureWallMat.opacity = fade * 0.36;
+
+          const dToPlayer = state.playerPos.distanceTo(state.bossPos);
+          if (!state.pressureHitChecked && Math.abs(state.pressureRadius - dToPlayer) < 0.7 && state.dodgeTimer <= 0 && !state.autoPlay) {
+            state.pressureHitChecked = true;
+            state.playerHp = Math.max(200, state.playerHp - 55);
+            feedback.addTrauma(0.28);
+            spawnFloatText(state.playerPos.clone().add(new THREE.Vector3(0, 2.1, 0)), '威压震荡 -55', '#ff7b93', 1.05);
+          }
+          if (state.pressureRadius >= state.pressureMaxRadius) {
+            state.pressureActive = false;
+            bossDecor.pressureWaveMat.opacity = 0;
+            bossDecor.pressureWallMat.opacity = 0;
+          }
+        }
+
+        // 番天印下落与镇压
+        if (state.sealActive) {
+          state.sealTimer += simDt;
+          if (state.sealPhase === 'rise') {
+            const p = clamp(state.sealTimer / 0.24, 0, 1);
+            state.sealPos.set(state.bossPos.x, lerp(7.0, 5.2, p), state.bossPos.z);
+            sealGroup.position.copy(state.sealPos);
+            sealGroup.scale.setScalar(lerp(0.6, 1.15, p));
+            sealGroup.rotation.y = state.simTime * 1.4;
+            if (p >= 1) {
+              state.sealPhase = 'slam';
+              state.sealTimer = 0;
+            }
+          } else if (state.sealPhase === 'slam') {
+            const p = clamp(state.sealTimer / 0.13, 0, 1);
+            state.sealPos.set(state.bossPos.x, lerp(5.2, 1.35, p * p), state.bossPos.z);
+            sealGroup.position.copy(state.sealPos);
+            sealGroup.scale.setScalar(1.22);
+            if (p >= 1) {
+              state.sealPhase = 'fade';
+              state.sealTimer = 0;
+              state.sealShockTimer = 0.65;
+              sealShockRing.position.set(state.bossPos.x, 0.16, state.bossPos.z);
+              audio.playSealImpact();
+              feedback.triggerEdgeFlash(true, 0.38);
+              damageBoss(720, 2.2, {
+                hitstopFrames: 7,
+                label: '番天印镇压',
+                heavyHit: true,
+                trauma: 0.68,
+                knockback: 1.6,
+                crit: true,
+                floatColor: '#ffe066',
+                sparkColor: 0xffd15c,
+                sparkCount: 22,
+              });
+              triggerSixSwordFollowUp(0xffe066, '番天印词条联动');
+            }
+          } else {
+            const p = clamp(state.sealTimer / 0.58, 0, 1);
+            sealGroup.position.y = 1.35 + p * 0.85;
+            sealSideMat.opacity = (1 - p) * 0.88;
+            sealBotMat.opacity = (1 - p) * 0.92;
+            if (p >= 1) {
+              state.sealActive = false;
+              sealGroup.visible = false;
+              sealSideMat.opacity = 0.92;
+              sealBotMat.opacity = 0.96;
+            }
+          }
+        }
+
+        if (state.sealShockTimer > 0) {
+          state.sealShockTimer = Math.max(0, state.sealShockTimer - simDt);
+          const p = 1 - state.sealShockTimer / 0.65;
+          sealShockRing.scale.setScalar(1 + p * 5.0);
+          sealShockRing.material.opacity = (1 - p) * 0.9;
+        } else {
+          sealShockRing.material.opacity = 0;
+        }
+
+        // 九宫困仙阵
+        if (state.arrayTimer > 0) {
+          state.arrayTimer = Math.max(0, state.arrayTimer - simDt);
+          ninePalaceDisc.rotation.z = state.simTime * 0.65;
+          ninePalaceWall.rotation.y = -state.simTime * 0.9;
+          const fade = clamp(state.arrayTimer / 0.8, 0, 1);
+          ninePalaceDisc.material.opacity = 0.88 * fade;
+          ninePalaceWall.material.opacity = 0.24 * fade;
+          if (state.arrayTimer <= 0) ninePalaceGroup.visible = false;
+        }
+
+        // 九霄紫电劫雷柱
+        let activeThunderGlow = 0;
+        for (let i = thunderBolts.length - 1; i >= 0; i--) {
+          const b = thunderBolts[i];
+          b.timer += simDt;
+          b.warnRing.rotation.z = state.simTime * 3.5;
+
+          if (!b.struck && b.timer >= b.warnDur) {
+            b.struck = true;
+            if (!b.cleaved) {
+              b.boltGroup.visible = true;
+              audio.playThunder(false);
+              feedback.triggerEdgeFlash(false, 0.5);
+              feedback.addTrauma(0.36);
+              spawnParticles(new THREE.Vector3(b.x, 0.6, b.z), 0xc97cff, 16, 7.0, 0.16);
+            }
+          }
+
+          if (b.struck && !b.cleaved) {
+            const strikeProgress = (b.timer - b.warnDur) / b.strikeDur;
+            activeThunderGlow = Math.max(activeThunderGlow, (1 - strikeProgress) * 3.2);
+            b.impactRing.scale.setScalar(1 + strikeProgress * 3.6);
+            b.impactRing.material.opacity = Math.max(0, (1 - strikeProgress) * 0.95);
+            for (let k = 0; k < b.zigLines.length; k++) {
+              b.zigLines[k].rotation.y += simDt * (18 + k * 7);
+            }
+            if (strikeProgress >= 1) {
+              scene.remove(b.group);
+              thunderBolts.splice(i, 1);
+            }
+          } else if (b.cleaved && b.timer > b.warnDur + 0.25) {
             scene.remove(b.group);
             thunderBolts.splice(i, 1);
           }
-        } else if (b.cleaved && b.timer > b.warnDur + 0.25) {
-          scene.remove(b.group);
-          thunderBolts.splice(i, 1);
         }
-      }
-      thunderPointLight.intensity = damp(thunderPointLight.intensity, activeThunderGlow, 10, simDt);
+        thunderPointLight.intensity = damp(thunderPointLight.intensity, activeThunderGlow, 10, simDt);
 
-      // 魔弹与空间涟漪
-      for (let i = bossProjectiles.length - 1; i >= 0; i--) {
-        const p = bossProjectiles[i];
-        p.life -= simDt;
-        p.pos.addScaledVector(p.vel, simDt);
-        p.mesh.position.copy(p.pos);
-        p.mesh.rotation.x += simDt * 8;
-        p.mesh.rotation.y += simDt * 6;
-        if (p.life <= 0 || p.pos.distanceTo(state.playerPos) < 1.1) {
-          scene.remove(p.mesh);
-          bossProjectiles.splice(i, 1);
+        // 魔弹与空间涟漪
+        for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+          const p = bossProjectiles[i];
+          p.life -= simDt;
+          p.pos.addScaledVector(p.vel, simDt);
+          p.mesh.position.copy(p.pos);
+          p.mesh.rotation.x += simDt * 8;
+          p.mesh.rotation.y += simDt * 6;
+          if (p.life <= 0 || p.pos.distanceTo(state.playerPos) < 1.1) {
+            scene.remove(p.mesh);
+            bossProjectiles.splice(i, 1);
+          }
         }
-      }
 
-      for (let i = dodgeRipples.length - 1; i >= 0; i--) {
-        const r = dodgeRipples[i];
-        r.life -= simDt;
-        const ratio = clamp(r.life / r.maxLife, 0, 1);
-        r.mesh.scale.setScalar(1 + (1 - ratio) * 2.5);
-        r.mat.opacity = ratio * 0.85;
-        if (r.life <= 0) {
-          scene.remove(r.mesh);
-          r.mesh.geometry.dispose();
-          r.mat.dispose();
-          dodgeRipples.splice(i, 1);
+        for (let i = dodgeRipples.length - 1; i >= 0; i--) {
+          const r = dodgeRipples[i];
+          r.life -= simDt;
+          const ratio = clamp(r.life / r.maxLife, 0, 1);
+          r.mesh.scale.setScalar(1 + (1 - ratio) * 2.5);
+          r.mat.opacity = ratio * 0.85;
+          if (r.life <= 0) {
+            scene.remove(r.mesh);
+            r.mesh.geometry.dispose();
+            r.mat.dispose();
+            dodgeRipples.splice(i, 1);
+          }
         }
-      }
 
-      for (let i = burstParticles.length - 1; i >= 0; i--) {
-        const pt = burstParticles[i];
-        pt.life -= simDt;
-        pt.vel.y -= 11.5 * simDt;
-        pt.mesh.position.addScaledVector(pt.vel, simDt);
-        pt.mesh.rotation.x += pt.rotSpeed * simDt;
-        pt.mesh.rotation.y += pt.rotSpeed * 0.8 * simDt;
-        pt.mat.opacity = clamp(pt.life / 0.35, 0, 1);
-        if (pt.life <= 0) {
-          scene.remove(pt.mesh);
-          burstParticles.splice(i, 1);
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const pt = burstParticles[i];
+          pt.life -= simDt;
+          pt.vel.y -= 11.5 * simDt;
+          pt.mesh.position.addScaledVector(pt.vel, simDt);
+          pt.mesh.rotation.x += pt.rotSpeed * simDt;
+          pt.mesh.rotation.y += pt.rotSpeed * 0.8 * simDt;
+          pt.mat.opacity = clamp(pt.life / 0.35, 0, 1);
+          if (pt.life <= 0) {
+            scene.remove(pt.mesh);
+            burstParticles.splice(i, 1);
+          }
         }
-      }
 
-      // 更新 36 柄真 3D 飞剑与真蒙皮金色法身残影池
-      updateFlyingSwords(simDt);
-      ghostPool.update(simDt);
+        // 更新 36 柄真 3D 飞剑与真蒙皮金色法身残影池
+        updateFlyingSwords(simDt);
+        ghostPool.update(simDt);
 
-      // 环境动画
-      outerRuneRing.rotation.z = state.simTime * 0.16;
-      innerJadeRing.rotation.z = -state.simTime * 0.24;
-      for (const pf of pillarFlames) {
-        pf.mesh.position.y = pf.baseY + Math.sin(state.simTime * 2.6 + pf.phase) * 0.12;
-        pf.mesh.rotation.y = state.simTime * 1.8 + pf.phase;
-      }
-      for (const fr of floatingRocks) {
-        fr.mesh.position.y = fr.baseY + Math.sin(state.simTime * fr.speed + fr.phase) * 0.38;
-        fr.mesh.rotation.y += simDt * 0.1;
-      }
-      for (const cl of cloudLayers) cl.mesh.rotation.z += cl.rotSpeed * simDt;
-      cloudRingGroup.rotation.y = state.simTime * 0.032;
-      qiParticles.rotation.y = state.simTime * 0.05;
-      thunderPoolGroup.rotation.y = state.simTime * (state.titanTimer > 0 || thunderBolts.length > 0 ? 1.8 : 0.42);
-      vortexOuter.material.opacity = state.titanTimer > 0 || thunderBolts.length > 0 ? 0.78 : 0.36;
+        // 环境动画
+        outerRuneRing.rotation.z = state.simTime * 0.16;
+        innerJadeRing.rotation.z = -state.simTime * 0.24;
+        for (const pf of pillarFlames) {
+          pf.mesh.position.y = pf.baseY + Math.sin(state.simTime * 2.6 + pf.phase) * 0.12;
+          pf.mesh.rotation.y = state.simTime * 1.8 + pf.phase;
+        }
+        for (const fr of floatingRocks) {
+          fr.mesh.position.y = fr.baseY + Math.sin(state.simTime * fr.speed + fr.phase) * 0.38;
+          fr.mesh.rotation.y += simDt * 0.1;
+        }
+        for (const cl of cloudLayers) cl.mesh.rotation.z += cl.rotSpeed * simDt;
+        cloudRingGroup.rotation.y = state.simTime * 0.032;
+        qiParticles.rotation.y = state.simTime * 0.05;
+        thunderPoolGroup.rotation.y = state.simTime * (state.titanTimer > 0 || thunderBolts.length > 0 ? 1.8 : 0.42);
+        vortexOuter.material.opacity = state.titanTimer > 0 || thunderBolts.length > 0 ? 0.78 : 0.36;
 
-      // 仙尊空间坐标、法天象地缩放与装饰动态
-      playerFighter.root.position.copy(state.playerPos);
-      playerFighter.root.rotation.y = state.playerRotY;
-      playerFighter.setScale(state.titanScale);
-      const isTitanVisual = state.titanScale > 1.25;
-      playerDecor.titanGroup.visible = isTitanVisual;
-      playerDecor.backHaloGroup.visible = !isTitanVisual;
-      playerDecor.backRingInner.rotation.z = state.simTime * 1.1;
-      playerDecor.backRingOuter.rotation.z = -state.simTime * 1.6;
-      playerDecor.ribbonL.rotation.x = 0.28 + Math.sin(state.simTime * 4.8) * 0.16;
-      playerDecor.ribbonR.rotation.x = 0.28 + Math.cos(state.simTime * 4.8) * 0.16;
-      playerDecor.footRing.rotation.z = state.simTime * 2.1;
-      if (isTitanVisual) {
-        playerDecor.titanRing1.rotation.z = state.simTime * 1.3;
-        playerDecor.titanRing2.rotation.z = -state.simTime * 1.8;
-        playerDecor.titanSpokes.rotation.z = state.simTime * 0.85;
-        playerFighter.setRimFlash(0xffb830, 0.35);
-      } else {
-        playerFighter.setRimFlash(0x000000, 0);
-      }
+        // 仙尊空间坐标、法天象地缩放与装饰动态
+        playerFighter.root.position.copy(state.playerPos);
+        playerFighter.root.rotation.y = state.playerRotY;
+        playerFighter.setScale(state.titanScale);
+        const isTitanVisual = state.titanScale > 1.25;
+        playerDecor.titanGroup.visible = isTitanVisual;
+        playerDecor.backHaloGroup.visible = !isTitanVisual;
+        playerDecor.backRingInner.rotation.z = state.simTime * 1.1;
+        playerDecor.backRingOuter.rotation.z = -state.simTime * 1.6;
+        playerDecor.ribbonL.rotation.x = 0.28 + Math.sin(state.simTime * 4.8) * 0.16;
+        playerDecor.ribbonR.rotation.x = 0.28 + Math.cos(state.simTime * 4.8) * 0.16;
+        playerDecor.footRing.rotation.z = state.simTime * 2.1;
+        if (isTitanVisual) {
+          playerDecor.titanRing1.rotation.z = state.simTime * 1.3;
+          playerDecor.titanRing2.rotation.z = -state.simTime * 1.8;
+          playerDecor.titanSpokes.rotation.z = state.simTime * 0.85;
+          playerFighter.setRimFlash(0xffb830, 0.35);
+        } else {
+          playerFighter.setRimFlash(0x000000, 0);
+        }
 
-      goldenAuraLight.position.set(state.playerPos.x, 2.2 * state.titanScale, state.playerPos.z);
-      goldenAuraLight.intensity = isTitanVisual ? 3.1 : 1.25;
+        goldenAuraLight.position.set(state.playerPos.x, 2.2 * state.titanScale, state.playerPos.z);
+        goldenAuraLight.intensity = isTitanVisual ? 3.1 : 1.25;
 
-      // 魔尊空间坐标、魔轮与灵罡护盾
-      bossFighter.root.position.copy(state.bossPos);
-      bossFighter.root.rotation.y = state.bossRotY;
-      bossDecor.demonWheel.rotation.z = state.simTime * 1.15;
-      bossDecor.baseHoverRing.rotation.z = -state.simTime * 1.4;
-      bossFighter.setRimFlash(0xaa55ff, feedback.bossRimFlash * 1.45);
+        // 魔尊空间坐标、魔轮与灵罡护盾
+        bossFighter.root.position.copy(state.bossPos);
+        bossFighter.root.rotation.y = state.bossRotY;
+        bossDecor.demonWheel.rotation.z = state.simTime * 1.15;
+        bossDecor.baseHoverRing.rotation.z = -state.simTime * 1.4;
+        bossFighter.setRimFlash(0xaa55ff, feedback.bossRimFlash * 1.45);
 
-      const shieldRatio = state.bossShield / state.bossMaxShield;
-      bossDecor.shieldGroup.visible = shieldRatio > 0.005;
-      if (bossDecor.shieldGroup.visible) {
-        bossDecor.shieldGroup.position.set(state.bossPos.x, 1.55, state.bossPos.z);
-        bossDecor.shieldSphere.rotation.y = state.simTime * 0.55;
-        bossDecor.shieldWire.rotation.y = -state.simTime * 0.72;
-        bossDecor.shieldWire.rotation.x = state.simTime * 0.28;
-        bossDecor.shieldGroup.scale.setScalar(1 + feedback.shieldFlash * 0.07);
-        bossDecor.shieldMat.opacity = 0.14 + shieldRatio * 0.20 + feedback.shieldFlash * 0.25;
-        bossDecor.shieldWireMat.opacity = 0.24 + shieldRatio * 0.28 + feedback.shieldFlash * 0.32;
+        const shieldRatio = state.bossShield / state.bossMaxShield;
+        bossDecor.shieldGroup.visible = shieldRatio > 0.005;
+        if (bossDecor.shieldGroup.visible) {
+          bossDecor.shieldGroup.position.set(state.bossPos.x, 1.55, state.bossPos.z);
+          bossDecor.shieldSphere.rotation.y = state.simTime * 0.55;
+          bossDecor.shieldWire.rotation.y = -state.simTime * 0.72;
+          bossDecor.shieldWire.rotation.x = state.simTime * 0.28;
+          bossDecor.shieldGroup.scale.setScalar(1 + feedback.shieldFlash * 0.07);
+          bossDecor.shieldMat.opacity = 0.14 + shieldRatio * 0.20 + feedback.shieldFlash * 0.25;
+          bossDecor.shieldWireMat.opacity = 0.24 + shieldRatio * 0.28 + feedback.shieldFlash * 0.32;
+        }
       }
     }
 
-    // 更新世界矩阵并采样真实武器剑根/剑尖刀光丝带
+    // 支柱 6：每帧传未冻结 rawDt 驱动 55Hz 活体顿帧受创震颤 + 顿帧不冻 VerletCapeSolver 披风链！
     playerFighter.root.updateMatrixWorld(true);
     bossFighter.root.updateMatrixWorld(true);
+    playerFighter.updateVisualDynamics(dtClamped, { active: hitstopNow, role: 'attacker', hitDir: state.lastHitDir });
+    bossFighter.updateVisualDynamics(dtClamped, { active: hitstopNow, role: 'victim', hitDir: state.lastHitDir });
+
     playerTrail.update(hitstopNow ? 0.001 : dtClamped, playerFighter.weaponAnchors);
     bossTrail.update(hitstopNow ? 0.001 : dtClamped, bossFighter.weaponAnchors);
 
@@ -3079,6 +3320,13 @@ async function main() {
 
     mSkinnedStatEl.textContent = `SkinnedMesh: ${totalSkinnedMeshes}`;
     mCurrentClipEl.textContent = `${playerFighter.runner.currentName || 'Sword_Idle'} | 魔:${bossFighter.runner.currentName || 'Sword_Idle'}`;
+    if (mInertialStatEl) {
+      const blends = playerFighter.runner.getInertialStats().blendCount;
+      mInertialStatEl.textContent = `${blends}次 · ${state.playerTwoHand}`;
+    }
+    if (mRootMotionStatEl) {
+      mRootMotionStatEl.textContent = `${state.rootMotionUsed.toFixed(2)} m`;
+    }
 
     const budgetMs = feedback.getBudgetUsedMs();
     mHitstopBudgetEl.textContent = `${budgetMs} / ${HITSTOP_BUDGET_MS} ms`;
@@ -3151,7 +3399,7 @@ async function main() {
     if (state.autoPlay && !isAutosceneMode && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyJ', 'KeyK', 'Digit1', 'Digit2', 'KeyR'].includes(e.code)) {
       state.autoPlay = false;
       autoDemoBtn.classList.remove('demo-on');
-      autoDemoBtn.textContent = '🎬 5秒高光演示';
+      autoDemoBtn.textContent = '🎬 5.5秒一镜到底演示';
     }
 
     if (e.code === 'KeyQ') triggerCastArray();
@@ -3169,7 +3417,7 @@ async function main() {
     if (state.autoPlay && !isAutosceneMode) {
       state.autoPlay = false;
       autoDemoBtn.classList.remove('demo-on');
-      autoDemoBtn.textContent = '🎬 5秒高光演示';
+      autoDemoBtn.textContent = '🎬 5.5秒一镜到底演示';
     }
   }
 
@@ -3240,6 +3488,7 @@ async function main() {
   loadingOverlayEl.classList.add('hidden');
 
   function getDebugStats() {
+    const iStats = playerFighter.runner.getInertialStats();
     return {
       ready: true,
       skinnedMeshCount: totalSkinnedMeshes,
@@ -3252,6 +3501,12 @@ async function main() {
       flashRate1s: feedback.getFlashCount1s(),
       ghostCount: ghostPool.active.length,
       slowMoScale: state.slowMoScale,
+      inertialBlends: iStats.blendCount,
+      twoHandMode: state.playerTwoHand,
+      rootMotionUsed: Number(state.rootMotionUsed.toFixed(3)),
+      playerPos: [Number(state.playerPos.x.toFixed(3)), Number(state.playerPos.z.toFixed(3))],
+      enemyPos: [Number(state.bossPos.x.toFixed(3)), Number(state.bossPos.z.toFixed(3))],
+      maxFrameStep: Number(state.maxFrameStep.toFixed(3)),
     };
   }
 

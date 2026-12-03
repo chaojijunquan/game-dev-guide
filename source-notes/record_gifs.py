@@ -46,31 +46,31 @@ TARGETS_3D = {
         "rel_url": "/demo/action-fantasy-3d.html",
         "html": ROOT / "demo" / "action-fantasy-3d.html",
         "out": "gif08-action-fantasy-3d.gif",
-        "frames": 90,
-        "fps": 14,
-        "dt": 1.0 / 14.0,
-        "scale_w": 640,
-        "max_colors": 128,
+        "frames": 144,
+        "fps": 24,
+        "dt": 1.0 / 24.0,
+        "scale_w": 520,
+        "max_colors": 112,
     },
     "wuxia3d": {
         "rel_url": "/demo/action-wuxia-3d.html",
         "html": ROOT / "demo" / "action-wuxia-3d.html",
         "out": "gif09-action-wuxia-3d.gif",
-        "frames": 75,
-        "fps": 15,
-        "dt": 1.0 / 15.0,
-        "scale_w": 720,
-        "max_colors": 192,
+        "frames": 132,
+        "fps": 24,
+        "dt": 1.0 / 24.0,
+        "scale_w": 580,
+        "max_colors": 144,
     },
     "xianxia3d": {
         "rel_url": "/demo/action-xianxia-3d.html",
         "html": ROOT / "demo" / "action-xianxia-3d.html",
         "out": "gif10-action-xianxia-3d.gif",
-        "frames": 75,
-        "fps": 15,
-        "dt": 1.0 / 15.0,
-        "scale_w": 680,
-        "max_colors": 144,
+        "frames": 132,
+        "fps": 24,
+        "dt": 1.0 / 24.0,
+        "scale_w": 540,
+        "max_colors": 112,
     },
 }
 
@@ -133,7 +133,7 @@ def launch_browser(p, enable_webgl: bool = False):
 def encode_gif(ffmpeg: str, frames_dir: Path, fps: int, out: Path, scale_w: int | None = None, is_3d: bool = False, max_colors: int = 192) -> None:
     prefix = f"scale={scale_w}:-1:flags=lanczos," if scale_w else ""
     if is_3d:
-        graph = f"{prefix}split[a][b];[a]palettegen=max_colors={max_colors}:stats_mode=diff:reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+        graph = f"{prefix}split[a][b];[a]palettegen=max_colors={max_colors}:stats_mode=diff:reserve_transparent=1[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
     else:
         graph = f"{prefix}split[a][b];[a]palettegen=max_colors=128:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none"
     cmd = [

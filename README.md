@@ -25,7 +25,7 @@
 一份面向独立游戏开发者与 AI 编程助手的**全系统与 3D 动作游戏开发实战手册 + 15 联 Agent Skills 工具集**（与 [`game-ui-guide`](https://github.com/chaojijunquan/game-ui-guide)、[`game-hit-feel-guide`](https://github.com/chaojijunquan/game-hit-feel-guide) 共同构成 **22-Skill 全链路游戏开发三仓协同体系**）：
 
 - **1,730 条真实长期研发血泪 100% 零丢失沉淀（第一部 · 12 大系统）**：覆盖从立项设计原则到终局攻防与发布流水线的全生命周期，每条经验带 `[要求]` / `[否决]` / `[坑]` / `[做法]` / `[流程]` / `[默认]` 标签与版本出处，抽象为跨品类（RPG / 战棋 SRPG / 策略模拟 / 生存建造 / 肉鸽）通用工程法则
-- **Three.js 3D 三大动作战斗可玩实验室（第二部 · 65 骨真蒙皮 `.glb` + 51 条实拍骨骼动捕 + 原生内聚七通道）**：完全离线内置 [`demo/vendor/three.module.min.js`](demo/vendor/three.module.min.js)（`GLTFLoader` / `SkeletonUtils` / `BufferGeometryUtils` + [`demo/engine/rig_loader.js`](demo/engine/rig_loader.js)）与 16 份 Quaternius CC0 `.glb` 模型（零外部 CDN、彻底告别几何积木火柴人），配备 PMREM PBR 光照、`hand_r` Catmull-Rom 刀光丝带与真蒙皮烘焙残影；三大动作指南 Skill（`game-action-fantasy` / `game-action-wuxia` / `game-action-xianxia`）均**原生内聚整合骨骼动作关键帧编排 + 攻防状态机 + 七通道打击感引擎与 `E1–E8` 自检**，可独立一站式驱动落地——含**哥特圣殿双骑士 7 套双手大剑动画单播与 `0.35×` 慢放检视台**、**月夜竹林武侠拼刀/太极卸势/红振刀台**与**云海八卦仙台 36 剑/番天印/渡劫/法天象地神通台**
+- **Three.js 3D 三大动作战斗可玩实验室（第二部 · 对标 Capcom 三大标杆八大流畅度支柱 · 85 条完整动捕 + 24fps 零瞬移一镜到底）**：完全离线内置 [`demo/vendor/three.module.min.js`](demo/vendor/three.module.min.js)（`GLTFLoader` / `SkeletonUtils` / `BufferGeometryUtils` + [`demo/engine/rig_loader.js`](demo/engine/rig_loader.js)）、65 骨真蒙皮 [`ual_combat_rig.glb`](demo/assets/models/ual_combat_rig.glb)（**85 条实拍动捕剪辑** + [`ual_root_motion.json`](demo/assets/models/ual_root_motion.json) 步幅曲线）与 15 份 Quaternius CC0 模型（总计 `3.39 MB`，零外部 CDN），全面落地对标《街霸 6》《龙之信条 2》《怪物猎人：荒野》的 **C2 五次惯性混合、`Strike ➔ _Rec ➔ Idle` 三段卸力、`heavy_arc`/`snappy_whip`/`celestial_flow` 非线性重量曲线、Pommel/Ricasso 双手二骨 IK、活体顿帧 `55Hz` 微颤 + 不冻弹簧披风、相杀/角力/SF6 斗气系统**；三大动作指南 Skill（`game-action-fantasy` / `game-action-wuxia` / `game-action-xianxia`）均原生内聚骨骼动作与七通道打击感，可独立一站式落地
 - **7 页签全像素可玩微缩战棋·领地实验室**：基于离线程序化像素渲染引擎 [`demo/engine/gamedev_sim.js`](demo/engine/gamedev_sim.js)（内建 `Z0–Z9` 分层像素精灵与 Web Audio 合成音效），首屏即玩 12×8 像素战棋·领地微缩关卡，其余 6 页签实机对比核心系统工程法则
 - **11 个零外部依赖 Python 3 审计 / 模拟 CLI + 24 份 Godot 4 / Phaser / Unity 多引擎代码镜像**：一键扫描硬禁止与隐藏缩放、验证双流 RNG、跑 AI 蒙特卡洛、校验升级向导、查防套利环、验地图无缝接边、审事件节奏、按方案 A（4.5 分）判平台闸门，并覆盖三大动作流派的帧表/弹反博弈/万剑高频预算机检
 
@@ -36,26 +36,26 @@
 
 ## 动作游戏专题篇：Three.js 3D 可玩三联实验室 × 七通道打击感
 
-> 第二部（[第 13–15 章](游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱)）全面采用 **65 骨真 3D 蒙皮骨骼模型（[`ual_combat_rig.glb`](demo/assets/models/ual_combat_rig.glb)，含 51 条实拍骨骼动捕剪辑）+ 15 份 Quaternius CC0 盔甲/兵刃/圣殿/竹林/仙台场景 `.glb` + PMREM PBR + Catmull-Rom 刀光丝带 + 真蒙皮烘焙残影**（彻底告别几何积木人）；三大动作指南 Skill（`game-action-fantasy`、`game-action-wuxia`、`game-action-xianxia`）均**原生内聚整合骨骼动作关键帧编排 + 攻防状态机 + 七通道打击感引擎与 `E1–E8` 自检标准**，无需拼凑外部技能即可独立一站式落地。点击下方任意实机动图直达对应 GitHub Pages 离线 Three.js 3D 实验室！
+> 第二部（[八大流畅度支柱总纲](游戏开发实战指南.md#动作流畅度总纲--对标-capcom-三大标杆的八大工程支柱) + [第 13–15 章](游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱)）全面对标 Capcom 三大动作标杆（**《街头霸王 6》《龙之信条 2》《怪物猎人：荒野》**），采用 **65 骨真 3D 蒙皮模型（[`ual_combat_rig.glb`](demo/assets/models/ual_combat_rig.glb)，85 条实拍动捕剪辑 + [`ual_root_motion.json`](demo/assets/models/ual_root_motion.json) Root Motion 步幅）+ 15 份 Quaternius CC0 场景兵刃 `.glb` + C2 五次惯性混合 + `Strike ➔ _Rec ➔ Idle` 三段卸力 + Pommel/Ricasso 双手二骨 IK + 活体顿帧 `55Hz` 微颤与不冻披风弹簧链**，以下 3 张动图均为 **24fps 零瞬移一镜到底实录（`maxFrameStep < 0.40m`）**。点击任意实机动图直达对应 GitHub Pages 离线 3D 实验室！
 
 <table>
   <tr>
     <td width="33.3%" valign="top">
-      <b>🗡️ 剑与魔法 3D 圣殿大剑台（65 骨真蒙皮 + 0.35× 慢放）</b><br>
-      <sub>哥特圣殿银钢/黑铁骑士 · Claymore.glb · 7 套大剑动作单播 · Catmull-Rom 刀光与真蒙皮残影</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-3d.html"><img src="images/gif08-action-fantasy-3d.gif" alt="Three.js 3D 中世纪哥特圣殿双骑士 65 骨真蒙皮双手大剑 7 套动作实机演示" width="100%"></a><br>
+      <b>🗡️ 剑与魔法 3D 圣殿大剑台（85 剪辑 · 24fps 一镜到底）</b><br>
+      <sub>heavy_arc 重剑三段卸力 · Pommel/Ricasso 二骨 IK · 半剑角力滑退 · 8f 相杀上捞 · 两段贯穿</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-3d.html"><img src="images/gif08-action-fantasy-3d.gif" alt="Three.js 3D 中世纪哥特圣殿双骑士 65 骨真蒙皮 24fps 一镜到底双手大剑实机演示" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-3d.html">▶ 在线试玩</a> · <a href="demo/action-fantasy-3d.html">源码</a> · <a href="游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱">第 13 章</a></sub>
     </td>
     <td width="33.3%" valign="top">
-      <b>🎋 东方武侠 3D 竹林拼刀台（65 骨真蒙皮 + 水墨丝带）</b><br>
-      <sub>月夜青竹侠客对决 · Katana.glb · 1f 弹反衰减 · 太极卸势 · 蓝霸体/红振刀 · 8f 识破残影</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-3d.html"><img src="images/gif09-action-wuxia-3d.gif" alt="Three.js 3D 月夜竹林 65 骨真蒙皮东方武侠拼刀实验室实机演示" width="100%"></a><br>
+      <b>🎋 东方武侠 3D 竹林拼刀台（85 剪辑 · 24fps 一镜到底）</b><br>
+      <sub>snappy_whip 鞭梢发力 · 1f 弹反衰减 · SF6 完美招架生冲 · 太极卸势 · 红振刀与鲤鱼打挺</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-3d.html"><img src="images/gif09-action-wuxia-3d.gif" alt="Three.js 3D 月夜竹林 65 骨真蒙皮 24fps 一镜到底东方武侠拼刀实机演示" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-3d.html">▶ 在线试玩</a> · <a href="demo/action-wuxia-3d.html">源码</a> · <a href="游戏开发实战指南.md#第-14-章--东方武侠动作系统1f-弹反衰减太极卸势蓝霸体振刀三角克制与破绽一闪">第 14 章</a></sub>
     </td>
     <td width="33.3%" valign="top">
-      <b>☯️ 修仙御剑 3D 仙台神通台（65 骨真蒙皮 + 36 剑阵）</b><br>
-      <sub>云海八卦仙台 · Sword.glb 36 剑三阵 · 番天印破罡 · 真蒙皮残影破威压 · 渡劫与法天象地</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-3d.html"><img src="images/gif10-action-xianxia-3d.gif" alt="Three.js 3D 云海八卦仙台 65 骨真蒙皮修仙御剑神通实验室实机演示" width="100%"></a><br>
+      <b>☯️ 修仙御剑 3D 仙台神通台（85 剪辑 · 24fps 一镜到底）</b><br>
+      <sub>celestial_flow 行云御剑 · 36 剑三阵 · 番天印破罡 · 真蒙皮残影破威压 · 法相变身劈雷</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-3d.html"><img src="images/gif10-action-xianxia-3d.gif" alt="Three.js 3D 云海八卦仙台 65 骨真蒙皮 24fps 一镜到底修仙御剑神通实机演示" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-3d.html">▶ 在线试玩</a> · <a href="demo/action-xianxia-3d.html">源码</a> · <a href="游戏开发实战指南.md#第-15-章--修仙御剑神通动作系统36-剑阵列本命法宝破境界威压九重渡劫与法天象地高频打击感护栏">第 15 章</a></sub>
     </td>
   </tr>
@@ -313,8 +313,8 @@ curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-dev-guide/main/s
 
 ## 引擎参考代码、3D 资产致谢与验证边界（诚实声明）
 
-- **离线 Three.js WebGL 3D 实验室（真 3D 蒙皮骨骼）**：[`demo/action-fantasy-3d.html`](demo/action-fantasy-3d.html)、[`demo/action-wuxia-3d.html`](demo/action-wuxia-3d.html)、[`demo/action-xianxia-3d.html`](demo/action-xianxia-3d.html) 均基于离线 ES 模块 [`demo/vendor/three.module.min.js`](demo/vendor/three.module.min.js)（含 `GLTFLoader`、`SkeletonUtils`、`BufferGeometryUtils`，MIT 许可见 [`LICENSE-three.txt`](demo/vendor/LICENSE-three.txt)）与 [`demo/engine/rig_loader.js`](demo/engine/rig_loader.js) 加载 16 份 `.glb` 资产（合计 `3.78 MB < 8 MB`），零外部 CDN 依赖，已在无头 Chromium WebGL 环境与实机 GIF 录制管线中**真实运行验证**（零 `console.error`、零外部请求）。
-- **CC0 3D 资产来源与致谢**：[`demo/assets/models/`](demo/assets/models/ATTRIBUTION.md) 中全部 65 骨标准人形战斗骨架与 51 条动捕剪辑（`ual_combat_rig.glb`）及 15 份武器/盔甲/圣殿/自然道具 `.glb` 均源自 **Quaternius（CC0 1.0 Public Domain）**，详单与来源包见 [**`demo/assets/models/ATTRIBUTION.md`**](demo/assets/models/ATTRIBUTION.md)。
+- **离线 Three.js WebGL 3D 实验室（真 3D 蒙皮骨骼 × Capcom 八大流畅度支柱）**：[`demo/action-fantasy-3d.html`](demo/action-fantasy-3d.html)、[`demo/action-wuxia-3d.html`](demo/action-wuxia-3d.html)、[`demo/action-xianxia-3d.html`](demo/action-xianxia-3d.html) 均基于离线 ES 模块 [`demo/vendor/three.module.min.js`](demo/vendor/three.module.min.js)（含 `GLTFLoader`、`SkeletonUtils`、`BufferGeometryUtils`，MIT 许可见 [`LICENSE-three.txt`](demo/vendor/LICENSE-three.txt)）与 [`demo/engine/rig_loader.js`](demo/engine/rig_loader.js) 加载 16 份 `.glb` 资产（含 85 条动捕剪辑 + [`ual_root_motion.json`](demo/assets/models/ual_root_motion.json)，合计 `3.39 MB < 8 MB`），零外部 CDN 依赖，已在无头 Chromium WebGL 环境与 24fps 一镜到底实机 GIF 录制管线中**真实运行验证**（零 `console.error`、零外部请求、`maxFrameStep < 0.40m`）。
+- **CC0 3D 资产来源与致谢**：[`demo/assets/models/`](demo/assets/models/ATTRIBUTION.md) 中全部 65 骨标准人形战斗骨架与 **85 条** 完整动捕剪辑 + Root Motion 步幅曲线（`ual_combat_rig.glb` + `ual_root_motion.json`）及 15 份武器/盔甲/圣殿/自然道具 `.glb` 均源自 **Quaternius（CC0 1.0 Public Domain）**，详单与来源包见 [**`demo/assets/models/ATTRIBUTION.md`**](demo/assets/models/ATTRIBUTION.md)。
 - **Phaser 3 / HTML5 Canvas**（[`code/phaser/`](code/phaser/) 与 [`demo/engine/gamedev_sim.js`](demo/engine/gamedev_sim.js)）：已在无头 Chromium 60Hz 确定性环境、7 页签全像素可玩实验室、8 张 2D 实机 GIF 录制管线及 Node.js 语法校验中**真实运行验证**，并与对应 Skill 的 `examples/phaser/` 字节级同步。
 - **Godot 4.x**（[`code/godot/`](code/godot/)）与 **Unity C#**（[`code/unity/`](code/unity/)）：严格按官方 API 编写并核对核心风险门控、双流 RNG、三层护甲结算、战术效用 AI、经济账本及三大动作战斗状态机算法（且与对应 Skill 的 `examples/{godot,unity}/` 字节级同步），但**未在本地真实 Godot / Unity 编辑器内打开运行**；接入生产工程前请先在空场景验证节点与脚本挂载。
 
@@ -332,5 +332,5 @@ python -m http.server 8000
 pip install playwright pillow numpy imageio-ffmpeg
 python source-notes/render_diagrams.py    # 渲染 15 组 × 浅/深双套图解（30 张 2× PNG）
 python source-notes/record_gifs.py        # 录制 11 张实机动图（含 3 张 Three.js 3D 动作动图）+ 7 页签实验室截图
-python source-notes/verify_repo.py        # 运行 BOM / LF / 15-Skill / 1,730 条目 / 24 镜像 / 11 CLI / 16 GLB (<8MB) / 死链 / 42 视觉资产门禁
+python source-notes/verify_repo.py        # 运行 BOM / LF / 15-Skill / 1,730 条目 / 24 镜像 / 11 CLI / 16 GLB (85 剪辑 <8MB) / 死链 / 42 视觉资产门禁
 ```

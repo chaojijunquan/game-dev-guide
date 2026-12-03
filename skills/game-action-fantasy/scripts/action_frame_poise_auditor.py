@@ -10,6 +10,9 @@ Statically audits a moveset JSON file to catch:
    knockback during hitstop, or 3D camera translation shake.
 6. ZWEIHANDER_POSE_VIOLATION (P0/P1): Stiff plank flip dodge, missing 3-4f hip-lead-shoulder twist,
    undifferentiated Block vs Deflect (slide-back/stamina/hitstop), or broken 2-stage Lethal Counter.
+7. CAPCOM_CLIP_SPEED_DISTORTION (P0): clip_speed > 1.8x brute-force fast-forward destroying weight & readability.
+8. CAPCOM_MISSING_REC_TRANSITION (P0): Heavy attack missing dedicated `_Rec` recovery transition or clamp_when_finished=False snap-back.
+9. CAPCOM_HARD_CUT_NO_INERTIAL (P0): blend_mode == "hard_cut" or "linear_crossfade" instead of C2 quintic inertialization.
 
 Zero external dependencies (Python 3.9+ stdlib only).
 """
@@ -29,6 +32,7 @@ FRAME_MS = 1000.0 / FPS
 MAX_SINGLE_HITSTOP_FRAMES = 10
 MAX_HITSTOP_MS_PER_SEC = 300.0
 MAX_FLASHES_PER_SEC = 3.0
+MAX_CAPCOM_CLIP_SPEED = 1.8
 
 
 @dataclass
@@ -62,6 +66,50 @@ def audit_moveset(data: Dict[str, Any]) -> Dict[str, Any]:
         flash_mode = str(m.get("boss_flash_mode", "rim_light"))
         target_is_large_boss = bool(m.get("target_is_large_boss", False))
         flashes_per_sec = float(m.get("max_flashes_per_sec", 0.0))
+
+        # --- Capcom DD2 / MHWilds fluency static redline checks (all state types) ---
+        if "clip_speed" in m and float(m["clip_speed"]) > MAX_CAPCOM_CLIP_SPEED:
+            findings.append(AuditFinding(
+                code="CAPCOM_CLIP_SPEED_DISTORTION",
+                severity="P0",
+                move_id=mid,
+                message=f"clip_speed={float(m['clip_speed']):.2f}x (> 1.80x)，暴力快进压缩破坏重兵器剪影与前兆可读性",
+                fix="将整段播放倍速压至 <= 1.8x，改用非线性重量曲线（0.68x 蓄力 -> 1.68x 挥斩 -> 0.76x 拖刀）",
+            ))
+
+        blend_mode = str(m.get("blend_mode", "c2_inertialization")).lower()
+        if blend_mode in {"hard_cut", "linear_crossfade"}:
+            findings.append(AuditFinding(
+                code="CAPCOM_HARD_CUT_NO_INERTIAL",
+                severity="P0",
+                move_id=mid,
+                message=f"blend_mode='{blend_mode}' 缺乏惯性混合，快速取消易产生瞬切跳帧或双臂穿胸糊模",
+                fix="改用 C2 五次多项式惯性混合（blend_mode='c2_inertialization', 0.10–0.18s）替代硬切与线性 crossFadeTo",
+            ))
+
+        if "clamp_when_finished" in m and not bool(m["clamp_when_finished"]):
+            findings.append(AuditFinding(
+                code="CAPCOM_MISSING_REC_TRANSITION",
+                severity="P0",
+                move_id=mid,
+                message="clamp_when_finished=False，非循环招式末帧将瞬间闪回首帧导致抽搐回弹",
+                fix="所有非循环招式强制 clamp_when_finished=True，并衔接专属 _Rec 卸力收势回 Idle",
+            ))
+
+        is_heavy = bool(m.get("is_heavy_attack", False)) or (
+            state_type == "attack" and (str(m.get("weapon_family", "")).lower() == "zweihander" or startup >= 16)
+        )
+        if is_heavy:
+            missing_rec_flag = ("has_rec_clip" in m and not bool(m["has_rec_clip"]))
+            empty_rec_name = ("rec_clip_name" in m and not str(m["rec_clip_name"]).strip())
+            if missing_rec_flag or empty_rec_name:
+                findings.append(AuditFinding(
+                    code="CAPCOM_MISSING_REC_TRANSITION",
+                    severity="P0",
+                    move_id=mid,
+                    message="重兵器攻击缺失专属 _Rec 卸力收势动画，未派生直接回 Idle 会失重回弹",
+                    fix="补齐 Strike -> 取消窗/派生 -> 专属 *_Rec（如 Sword_Heavy_A_Rec）-> Idle 三段生命周期",
+                ))
 
         # --- Zweihander 5-state skeletal & mechanics checks ---
         if state_type == "dodge":
@@ -304,6 +352,8 @@ def build_compliant_sample() -> Dict[str, Any]:
             {
                 "id": "zweihander_zornhau", "state_type": "attack", "weapon_family": "zweihander",
                 "hip_lead_shoulder_frames": 4,
+                "clip_speed": 1.15, "blend_mode": "c2_inertialization", "clamp_when_finished": True,
+                "has_rec_clip": True, "rec_clip_name": "Sword_Heavy_A_Rec",
                 "startup_frames": 16, "active_frames": 5, "recovery_frames": 20, "cancel_start_frames": 15,
                 "damage": 30, "poise_damage": 18, "hitstun_frames": 16, "next_startup_frames": 14,
                 "has_hitstun_decay": True, "hitstop_frames": 3, "has_hitstop_budget_cap": True,
@@ -312,6 +362,8 @@ def build_compliant_sample() -> Dict[str, Any]:
             {
                 "id": "zweihander_unterhau", "state_type": "attack", "weapon_family": "zweihander",
                 "hip_lead_shoulder_frames": 3,
+                "clip_speed": 1.20, "blend_mode": "c2_inertialization", "clamp_when_finished": True,
+                "has_rec_clip": True, "rec_clip_name": "Sword_Heavy_B_Rec",
                 "startup_frames": 14, "active_frames": 5, "recovery_frames": 18, "cancel_start_frames": 13,
                 "damage": 26, "poise_damage": 16, "hitstun_frames": 14, "next_startup_frames": 18,
                 "has_hitstun_decay": True, "hitstop_frames": 3, "has_hitstop_budget_cap": True,
@@ -320,6 +372,8 @@ def build_compliant_sample() -> Dict[str, Any]:
             {
                 "id": "zweihander_overhead_slam", "state_type": "attack", "weapon_family": "zweihander",
                 "hip_lead_shoulder_frames": 4,
+                "clip_speed": 1.05, "blend_mode": "c2_inertialization", "clamp_when_finished": True,
+                "has_rec_clip": True, "rec_clip_name": "Sword_Heavy_D_Rec",
                 "startup_frames": 34, "active_frames": 7, "recovery_frames": 32, "cancel_start_frames": 24,
                 "damage": 58, "poise_damage": 40, "hitstun_frames": 24, "knockback_escapes_combo": True,
                 "is_delayed_attack": True, "downswing_telegraph_frames": 5,
@@ -328,25 +382,31 @@ def build_compliant_sample() -> Dict[str, Any]:
             },
             {
                 "id": "quickstep_dodge", "state_type": "dodge", "dodge_pose": "quickstep",
+                "blend_mode": "c2_inertialization", "clamp_when_finished": True,
                 "iframe_start_frame": 3, "iframe_frames": 11,
             },
             {
                 "id": "tucked_roll_dodge", "state_type": "dodge", "dodge_pose": "tucked_roll",
+                "blend_mode": "c2_inertialization", "clamp_when_finished": True,
                 "iframe_start_frame": 4, "iframe_frames": 13,
             },
             {
                 "id": "half_sword_ricasso_block", "state_type": "block",
+                "blend_mode": "c2_inertialization",
                 "block_mitigation": 0.85, "block_slide_back_meters": 0.45,
                 "guard_counter_window_frames": 18, "stamina_cost": 18, "hitstop_frames": 4,
             },
             {
                 "id": "blade_deflect_45deg", "state_type": "deflect",
+                "blend_mode": "c2_inertialization", "clamp_when_finished": True,
                 "startup_frames": 4, "active_frames": 11, "stamina_cost": 0,
                 "hitstop_frames": 6, "poise_damage": 45,
             },
             {
                 "id": "guard_counter_360", "state_type": "guard_counter", "weapon_family": "zweihander",
                 "hip_lead_shoulder_frames": 3,
+                "clip_speed": 1.25, "blend_mode": "c2_inertialization", "clamp_when_finished": True,
+                "has_rec_clip": True, "rec_clip_name": "Sword_Heavy_C_Rec",
                 "startup_frames": 14, "active_frames": 5, "recovery_frames": 18, "cancel_start_frames": 14,
                 "damage": 54, "poise_damage": 38, "hitstun_frames": 22, "knockback_escapes_combo": True,
                 "hitstop_frames": 7, "has_hitstop_budget_cap": True,
@@ -354,6 +414,7 @@ def build_compliant_sample() -> Dict[str, Any]:
             },
             {
                 "id": "lethal_counter_2stage", "state_type": "lethal_counter",
+                "blend_mode": "c2_inertialization", "clamp_when_finished": True,
                 "stage1_pierce_hitstop_frames": 4, "stage2_extract_hitstop_frames": 10,
             },
         ]
@@ -366,6 +427,8 @@ def build_defective_sample() -> Dict[str, Any]:
             {
                 "id": "instant_jab", "state_type": "attack", "weapon_family": "zweihander",
                 "hip_lead_shoulder_frames": 0,
+                "clip_speed": 2.4, "blend_mode": "hard_cut", "clamp_when_finished": False,
+                "has_rec_clip": False, "rec_clip_name": "",
                 "startup_frames": 2, "active_frames": 3, "recovery_frames": 3, "cancel_start_frames": 2,
                 "damage": 35, "poise_damage": 20, "hitstun_frames": 14, "next_startup_frames": 8,
                 "has_hitstun_decay": False, "knockback_escapes_combo": False,
@@ -375,6 +438,7 @@ def build_defective_sample() -> Dict[str, Any]:
             },
             {
                 "id": "unfair_delayed_slam", "state_type": "attack",
+                "blend_mode": "linear_crossfade", "has_rec_clip": False,
                 "startup_frames": 28, "active_frames": 6, "recovery_frames": 20, "cancel_start_frames": 16,
                 "is_delayed_attack": True, "downswing_telegraph_frames": 1,
                 "damage": 40, "poise_damage": 30, "hitstun_frames": 10,
@@ -413,6 +477,9 @@ def run_self_test() -> Dict[str, Any]:
         "BOSS_FULL_WHITE_FLASH",
         "HITSTOP_BUDGET_OVERFLOW",
         "ZWEIHANDER_POSE_VIOLATION",
+        "CAPCOM_CLIP_SPEED_DISTORTION",
+        "CAPCOM_MISSING_REC_TRANSITION",
+        "CAPCOM_HARD_CUT_NO_INERTIAL",
     }
     passed = (
         ok_res["status"] == "PASS"

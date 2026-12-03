@@ -5,122 +5,169 @@ import {
   spawnFighter,
   SwordTrailRibbon,
   GhostAfterimagePool,
+  sampleRootMotionDelta,
   showFileProtocolNotice,
 } from './rig_loader.js';
 
 // =========================================================================
-// 1. 常量与 60fps 中世纪大剑动作帧规格（原生内聚七通道打击感）
+// 1. 常量与 60fps Capcom 级大剑招式帧规格（全招 timeScale 严控 0.70–1.75×）
 // =========================================================================
 const FRAME_DT = 1 / 60;
 const ARENA_RADIUS = 8.4;
 const INPUT_BUFFER_MS = 120;
 const HITSTOP_BUDGET_MS_PER_SEC = 300;
 const FLASH_LIMIT_PER_SEC = 3;
-const AUTO_LOOP_DURATION = 6.4;
+const AUTO_LOOP_DURATION = 6.0;
 
 const PLAYER_MOVES = {
   zornhau: {
     id: 'zornhau',
-    name: 'I式 · 右肩斜劈 Zornhau',
-    clip: 'Sword_Regular_A',
-    recClip: 'Sword_Regular_A_Rec',
-    startup: 14, active: 5, recovery: 18, cancelAt: 24,
-    dmg: 240, poise: 26, hitstopF: 3, reach: 3.6, trauma: 0.34,
-    sound: 'cleave', trailStart: 10, trailEnd: 23,
+    name: 'I式 · 右肩斜劈 Heavy_A (+_Rec)',
+    clip: 'Sword_Heavy_A',
+    recClip: 'Sword_Heavy_A_Rec',
+    timeScale: 1.15,
+    recTimeScale: 1.05,
+    weightProfile: 'heavy_arc',
+    rmScale: 0.78,
+    startup: 15, active: 6, recovery: 22, cancelAt: 26,
+    dmg: 260, poise: 28, hitstopF: 3, reach: 3.65, trauma: 0.36,
+    sound: 'cleave', trailStart: 11, trailEnd: 26, twoHand: 'pommel',
   },
   unterhau: {
     id: 'unterhau',
-    name: 'II式 · 回身逆撩 Unterhau',
-    clip: 'Sword_Regular_B',
-    recClip: 'Sword_Regular_B_Rec',
-    startup: 13, active: 5, recovery: 19, cancelAt: 23,
-    dmg: 275, poise: 30, hitstopF: 4, reach: 3.65, trauma: 0.42,
-    sound: 'cleave', trailStart: 9, trailEnd: 23,
+    name: 'II式 · 回身逆撩 Heavy_B (+_Rec)',
+    clip: 'Sword_Heavy_B',
+    recClip: 'Sword_Heavy_B_Rec',
+    timeScale: 1.05,
+    recTimeScale: 1.05,
+    weightProfile: 'heavy_arc',
+    rmScale: 0.78,
+    startup: 12, active: 6, recovery: 22, cancelAt: 24,
+    dmg: 295, poise: 32, hitstopF: 4, reach: 3.7, trauma: 0.44,
+    sound: 'cleave', trailStart: 8, trailEnd: 23, twoHand: 'pommel',
   },
   wechselhau: {
     id: 'wechselhau',
-    name: 'III式 · 踏步重横扫 Wechselhau',
-    clip: 'Sword_Regular_C',
-    startup: 16, active: 6, recovery: 22, cancelAt: 32,
-    dmg: 350, poise: 38, hitstopF: 5, reach: 3.85, trauma: 0.56,
-    sound: 'heavyCleave', trailStart: 11, trailEnd: 27,
+    name: 'III式 · 踏步重横扫 Heavy_C (+_Rec)',
+    clip: 'Sword_Heavy_C',
+    recClip: 'Sword_Heavy_C_Rec',
+    timeScale: 1.12,
+    recTimeScale: 1.0,
+    weightProfile: 'heavy_arc',
+    rmScale: 0.72,
+    startup: 15, active: 7, recovery: 24, cancelAt: 32,
+    dmg: 380, poise: 40, hitstopF: 5, reach: 3.9, trauma: 0.56,
+    sound: 'heavyCleave', trailStart: 10, trailEnd: 27, twoHand: 'pommel',
   },
   overhead: {
     id: 'overhead',
-    name: '蓄力过顶重劈 · 霸体裂地',
-    clip: 'Sword_Heavy_Combo',
-    startAt: 0.0,
-    startup: 24, active: 6, recovery: 28, cancelAt: 48,
-    specialKind: 'armor', specialStart: 8, specialEnd: 24,
-    dmg: 620, poise: 68, hitstopF: 7, reach: 4.1, trauma: 0.84,
-    sound: 'heavyCleave', groundCrack: true, trailStart: 16, trailEnd: 34,
+    name: '真蓄力斩 TCS · Sword_Heavy_D',
+    clip: 'Sword_Heavy_D',
+    recClip: 'Sword_Heavy_C_Rec',
+    timeScale: 1.55,
+    recTimeScale: 1.0,
+    weightProfile: 'heavy_arc',
+    rmScale: 0.75,
+    startup: 46, active: 8, recovery: 34, cancelAt: 72,
+    specialKind: 'armor', specialStart: 12, specialEnd: 46,
+    dmg: 880, poise: 78, hitstopF: 7, reach: 4.2, trauma: 0.88,
+    sound: 'heavyCleave', groundCrack: true, chargeTiers: true,
+    trailStart: 38, trailEnd: 60, twoHand: 'pommel',
   },
   quickstep: {
     id: 'quickstep',
-    name: '垫步侧滑 Quickstep',
-    clip: 'Slide_Start',
-    startup: 3, active: 11, recovery: 8,
-    specialKind: 'iframe', specialStart: 3, specialEnd: 14,
+    name: '真侧闪 Dodge_Left / Right',
+    clip: 'Dodge_Left',
+    timeScale: 1.38,
+    weightProfile: 'snappy_whip',
+    rmScale: 0.68,
+    startup: 3, active: 15, recovery: 16,
+    specialKind: 'iframe', specialStart: 3, specialEnd: 18,
+    twoHand: 'pommel',
   },
   roll: {
     id: 'roll',
-    name: '团身斜肩翻滚 Roll',
+    name: '团身翻滚 Roll',
     clip: 'Roll',
-    startup: 4, active: 13, recovery: 11,
-    specialKind: 'iframe', specialStart: 4, specialEnd: 17,
+    timeScale: 1.62,
+    weightProfile: 'snappy_whip',
+    rmScale: 0.52,
+    startup: 4, active: 16, recovery: 18,
+    specialKind: 'iframe', specialStart: 4, specialEnd: 20,
+    twoHand: 'off',
   },
-  deflect: {
-    id: 'deflect',
-    name: '45° 斜剑精准偏斜 Deflect',
-    clip: 'Sword_Regular_A',
-    startAt: 0.14,
-    timeScale: 1.55,
-    startup: 4, active: 11, recovery: 14,
-    specialKind: 'deflect', specialStart: 4, specialEnd: 15,
-    trailStart: 3, trailEnd: 16,
+  offset_slash: {
+    id: 'offset_slash',
+    name: '相杀上捞斩 Offset · Sword_UpperCut',
+    clip: 'Sword_UpperCut',
+    recClip: 'Sword_Heavy_A_Rec',
+    timeScale: 1.18,
+    recTimeScale: 1.08,
+    weightProfile: 'heavy_arc',
+    rmScale: 0.65,
+    startup: 4, active: 14, recovery: 18, cancelAt: 24,
+    specialKind: 'deflect', specialStart: 4, specialEnd: 18,
+    dmg: 340, poise: 58, hitstopF: 8, reach: 3.9, trauma: 0.74,
+    sound: 'deflect', trailStart: 3, trailEnd: 20, twoHand: 'pommel',
   },
   guard_counter: {
     id: 'guard_counter',
-    name: '360° 满月防御反击 Guard Counter',
-    clip: 'Sword_Heavy_Combo',
-    startAt: 0.42,
-    timeScale: 1.38,
-    startup: 14, active: 6, recovery: 22, cancelAt: 34,
-    dmg: 540, poise: 65, hitstopF: 7, reach: 4.05, trauma: 0.78,
-    sound: 'heavyCleave', spin360: true, trailStart: 10, trailEnd: 26,
+    name: '角力震开 · 360° 满月防反',
+    clip: 'Sword_Heavy_C',
+    recClip: 'Sword_Heavy_C_Rec',
+    timeScale: 1.18,
+    recTimeScale: 1.05,
+    weightProfile: 'heavy_arc',
+    rmScale: 0.7,
+    startup: 13, active: 7, recovery: 22, cancelAt: 32,
+    dmg: 560, poise: 66, hitstopF: 7, reach: 4.1, trauma: 0.8,
+    sound: 'heavyCleave', spin360: true, trailStart: 9, trailEnd: 26, twoHand: 'pommel',
   },
   riposte: {
     id: 'riposte',
-    name: '两段式贯胸拔剑致命处决 Riposte',
+    name: '两段式贯胸拔剑处决 Riposte',
     clip1: 'Sword_Dash',
     clip2: 'Sword_Attack',
+    timeScale1: 1.55,
+    timeScale2: 1.48,
+    rmScale1: 0.52,
+    rmScale2: 0.45,
     startup: 14, active: 26, recovery: 26,
     dmg1: 420, dmg2: 1260, totalDmg: 1680,
-    hitstop1F: 4, hitstop2F: 10,
+    hitstop1F: 4, hitstop2F: 10, twoHand: 'ricasso',
   },
 };
 
 const ENEMY_MOVES = {
   cleave: {
     id: 'cleave',
-    label: '暗黑重剑斜劈（可格挡/偏斜）',
-    clip: 'Sword_Regular_A',
-    startup: 24, active: 6, recovery: 26,
-    dmg: 195, range: 4.0, danger: false,
+    label: '暗黑重剑斜劈（可角力/相杀）',
+    clip: 'Sword_Heavy_B',
+    recClip: 'Sword_Heavy_B_Rec',
+    timeScale: 0.92,
+    rmScale: 0.65,
+    startup: 20, active: 7, recovery: 24,
+    dmg: 195, range: 4.05, danger: false,
   },
   overhead: {
     id: 'overhead',
     label: '【危技】暗黑熔火重劈',
-    clip: 'Sword_Heavy_Combo',
-    startup: 30, active: 6, recovery: 30,
-    dmg: 270, range: 4.2, danger: true,
+    clip: 'Sword_Heavy_A',
+    recClip: 'Sword_Heavy_A_Rec',
+    timeScale: 0.88,
+    rmScale: 0.72,
+    startup: 26, active: 7, recovery: 26,
+    dmg: 270, range: 4.25, danger: true,
   },
   sweep: {
     id: 'sweep',
-    label: '暗黑重剑横扫（可偏斜荡刃）',
-    clip: 'Sword_Regular_C',
-    startup: 24, active: 6, recovery: 26,
-    dmg: 185, range: 4.05, danger: false,
+    label: '暗黑重剑横扫（可相杀上捞）',
+    clip: 'Sword_Heavy_C',
+    recClip: 'Sword_Heavy_C_Rec',
+    timeScale: 0.92,
+    rmScale: 0.62,
+    startup: 22, active: 7, recovery: 25,
+    dmg: 185, range: 4.1, danger: false,
   },
 };
 
@@ -157,7 +204,7 @@ function easeOutCubic(t) {
 }
 
 // =========================================================================
-// 3. 程序化法线/颜色地板纹理、脚底柔和阴影、裂地贴花与十字偏斜火花
+// 3. 程序化法线石砖、圣殿法阵、裂地贴花、接触阴影与类魂星芒贴图
 // =========================================================================
 function createFloorTextures() {
   const size = 512;
@@ -165,13 +212,11 @@ function createFloorTextures() {
   const step = size / tiles;
   const rng = createRng(104729);
 
-  // Albedo
   const cv = document.createElement('canvas');
   cv.width = size;
   cv.height = size;
   const ctx = cv.getContext('2d');
 
-  // Normal map (tangent space: neutral = 128,128,255)
   const ncv = document.createElement('canvas');
   ncv.width = size;
   ncv.height = size;
@@ -195,14 +240,12 @@ function createFloorTextures() {
         const delta = (rng() - 0.5) * 26;
         ctx.fillStyle = `rgba(${clamp(base[0] + delta, 15, 130)},${clamp(base[1] + delta, 15, 140)},${clamp(base[2] + delta, 20, 165)},0.25)`;
         ctx.fillRect(px, py, 4 + rng() * 14, 2 + rng() * 7);
-        // 微凹凸法线噪点
         const nx = Math.floor(118 + rng() * 20);
         const ny = Math.floor(118 + rng() * 20);
         nctx.fillStyle = `rgb(${nx},${ny},248)`;
         nctx.fillRect(px, py, 6 + rng() * 12, 4 + rng() * 8);
       }
 
-      // 砖块四边倒角法线斜坡
       const x0 = gx * step;
       const y0 = gy * step;
       nctx.fillStyle = 'rgb(128,185,235)';
@@ -249,9 +292,8 @@ function createRuneCircleTexture(primaryHex, glowHex) {
   cv.width = size;
   cv.height = size;
   const ctx = cv.getContext('2d');
-  const c = size / 2;
   ctx.save();
-  ctx.translate(c, c);
+  ctx.translate(256, 256);
   const grad = ctx.createRadialGradient(0, 0, 14, 0, 0, 236);
   grad.addColorStop(0, glowHex);
   grad.addColorStop(0.65, 'rgba(0,0,0,0)');
@@ -349,11 +391,8 @@ function createStarFlareTexture(coreColor, rayColor) {
   cv.width = size;
   cv.height = size;
   const ctx = cv.getContext('2d');
-  const c = size / 2;
   ctx.save();
-  ctx.translate(c, c);
-
-  // 柔和发光核心
+  ctx.translate(128, 128);
   const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 118);
   halo.addColorStop(0, coreColor);
   halo.addColorStop(0.18, rayColor);
@@ -362,8 +401,6 @@ function createStarFlareTexture(coreColor, rayColor) {
   ctx.beginPath();
   ctx.arc(0, 0, 118, 0, Math.PI * 2);
   ctx.fill();
-
-  // 4 道锐利收尖星芒光束（类魂/只狼弹反星芒质感）
   for (let i = 0; i < 4; i++) {
     ctx.save();
     ctx.rotate((i * Math.PI) / 2);
@@ -387,7 +424,7 @@ function createStarFlareTexture(coreColor, rayColor) {
 }
 
 // =========================================================================
-// 4. 通道 5：Web Audio 四套差异化合成波形 + 拔剑 40–70Hz 低频轰鸣压 BGM 35%
+// 4. 通道 5：Web Audio 四套差异化波形 + 拔剑 40–70Hz 低频轰鸣压 BGM 35%
 // =========================================================================
 class CombatAudio {
   constructor() {
@@ -656,7 +693,6 @@ function buildGothicCathedralStage(scene, assets) {
   scene.background = new THREE.Color(0x0c101d);
   scene.fog = new THREE.FogExp2(0x0d1222, 0.024);
 
-  // 冷暖双侧轮廓光 + 圣光顶灯（适配 Three.js 物理光照强度 + PMREM 环境反射）
   const hemi = new THREE.HemisphereLight(0x9ab8ff, 0x2c201a, 1.15);
   scene.add(hemi);
 
@@ -682,14 +718,12 @@ function buildGothicCathedralStage(scene, assets) {
   warmRim.position.set(8.0, 4.2, -6.5);
   scene.add(warmRim);
 
-  // 通道 1 局部受击侧光 + 技能点光
   const hitRimLight = new THREE.PointLight(0xffd27d, 0, 8.5, 1.4);
   scene.add(hitRimLight);
 
   const fxLight = new THREE.PointLight(0xffb454, 0, 12, 1.4);
   scene.add(fxLight);
 
-  // 带法线纹理的哥特棋盘石砖圆台
   const { map: floorMap, normalMap: floorNormal } = createFloorTextures();
   const floor = new THREE.Mesh(
     new THREE.CylinderGeometry(14.5, 15.2, 0.6, 48),
@@ -730,41 +764,28 @@ function buildGothicCathedralStage(scene, assets) {
 
   let glbPropCount = 0;
 
-  // 1) Arch.glb × 4 环形哥特石拱回廊
-  const archAngles = [-Math.PI * 0.76, -Math.PI * 0.26, Math.PI * 0.26, Math.PI * 0.76];
-  for (const ang of archAngles) {
+  for (const ang of [-Math.PI * 0.76, -Math.PI * 0.26, Math.PI * 0.26, Math.PI * 0.76]) {
     const arch = placeGroundedGlb(assets.models.Arch, 6.4, 0x6f7a92, 0.12, 0.82);
     if (arch) {
-      const r = 8.9;
-      arch.position.set(Math.sin(ang) * r, 0, Math.cos(ang) * r);
+      arch.position.set(Math.sin(ang) * 8.9, 0, Math.cos(ang) * 8.9);
       arch.lookAt(0, 0, 0);
       scene.add(arch);
       glbPropCount++;
     }
   }
 
-  // 2) Banner.glb × 4 哥特纹章战旗
-  const bannerAngles = [-Math.PI * 0.92, -Math.PI * 0.52, Math.PI * 0.52, Math.PI * 0.92];
-  for (const ang of bannerAngles) {
+  for (const ang of [-Math.PI * 0.92, -Math.PI * 0.52, Math.PI * 0.52, Math.PI * 0.92]) {
     const banner = placeGroundedGlb(assets.models.Banner, 3.6, 0x9c2034, 0.18, 0.72);
     if (banner) {
-      const r = 8.3;
-      banner.position.set(Math.sin(ang) * r, 0, Math.cos(ang) * r);
+      banner.position.set(Math.sin(ang) * 8.3, 0, Math.cos(ang) * 8.3);
       banner.lookAt(0, 0, 0);
       scene.add(banner);
       glbPropCount++;
     }
   }
 
-  // 3) Candelabrum_tall.glb × 4 摇曳暖火点光源高烛台
   const torches = [];
-  const candCoords = [
-    [-4.8, -3.5],
-    [4.8, -3.5],
-    [-5.4, 2.8],
-    [5.4, 2.8],
-  ];
-  candCoords.forEach(([cx, cz], idx) => {
+  [[-4.8, -3.5], [4.8, -3.5], [-5.4, 2.8], [5.4, 2.8]].forEach(([cx, cz], idx) => {
     const cand = placeGroundedGlb(assets.models.Candelabrum_tall, 2.15, 0xb89658, 0.78, 0.34);
     const holder = new THREE.Group();
     holder.position.set(cx, 0, cz);
@@ -773,15 +794,13 @@ function buildGothicCathedralStage(scene, assets) {
       glbPropCount++;
     }
 
-    // 三簇精巧摇曳烛火（对齐高烛台三分支）+ 暖橙点光源
     const flameGroup = new THREE.Group();
     flameGroup.position.y = 2.16;
-    const candleOffsets = [
+    [
       [0, 0.08, 0, 1.0],
       [-0.22, -0.02, 0.04, 0.78],
       [0.22, -0.02, -0.04, 0.78],
-    ];
-    candleOffsets.forEach(([ox, oy, oz, sc]) => {
+    ].forEach(([ox, oy, oz, sc]) => {
       const fo = new THREE.Mesh(
         new THREE.ConeGeometry(0.068 * sc, 0.24 * sc, 7),
         new THREE.MeshBasicMaterial({
@@ -815,10 +834,9 @@ function buildGothicCathedralStage(scene, assets) {
     holder.add(light);
 
     scene.add(holder);
-    torches.push({ light, flameOuter: flameGroup, flameInner: flameGroup, phase: idx * 1.9 + 0.4 });
+    torches.push({ light, flameGroup, phase: idx * 1.9 + 0.4 });
   });
 
-  // 4) Rock1/Rock2.glb 圣殿碎石点缀
   const rng = createRng(9931);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.18;
@@ -833,7 +851,6 @@ function buildGothicCathedralStage(scene, assets) {
     }
   }
 
-  // 斜射哥特圣光柱 + 漂浮尘埃微粒
   const rayMat = new THREE.MeshBasicMaterial({
     color: 0x9cd2ff,
     transparent: true,
@@ -875,7 +892,7 @@ function buildGothicCathedralStage(scene, assets) {
 }
 
 // =========================================================================
-// 6. 粒子碎石/十字偏斜火花/裂地贴花/飘字池
+// 6. 粒子碎石/十字星芒/裂地贴花/3D 投影池化飘字
 // =========================================================================
 function createVfxPools(scene, rng) {
   const sparks = [];
@@ -912,16 +929,15 @@ function createVfxPools(scene, rng) {
   }
   let rIdx = 0;
 
-  // 金白十字偏斜星芒光晕（⑤ 45° 斜剑偏斜专属锐利镜头光晕）
   const cfMat = new THREE.MeshBasicMaterial({
-    map: createStarFlareTexture('rgba(255,255,240,1)', 'rgba(255,220,110,0.85)'),
+    map: createStarFlareTexture('rgba(255,255,240,1)', 'rgba(255,220,110,0.88)'),
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const crossFlash = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), cfMat);
+  const crossFlash = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4), cfMat);
   crossFlash.visible = false;
   scene.add(crossFlash);
   let crossFlashLife = 0;
@@ -981,11 +997,11 @@ function createVfxPools(scene, rng) {
         sp.vz = Math.sin(a) * (0.7 + rng() * 1.3);
         sp.life = 0.36 + rng() * 0.22;
         sp.maxLife = sp.life;
-        sp.gravity = 1.1;
-        sp.baseScale = 1.6 + rng() * 0.85;
-        sp.stretch = 1.0;
-        sp.mat.color.setHex(0xd4deee);
-        sp.mat.opacity = 0.52;
+        sp.gravity = 1.6;
+        sp.baseScale = 0.68 + rng() * 0.42;
+        sp.stretch = 0.75;
+        sp.mat.color.setHex(0xc8c0b4);
+        sp.mat.opacity = 0.34;
         sp.mesh.visible = true;
       }
     },
@@ -1009,7 +1025,7 @@ function createVfxPools(scene, rng) {
       crossFlash.scale.setScalar(0.5);
       crossFlash.visible = true;
       cfMat.opacity = 1;
-      crossFlashLife = 0.26;
+      crossFlashLife = 0.28;
     },
     spawnGroundCrack(point) {
       crackMesh.position.set(point.x, 0.026, point.z);
@@ -1058,8 +1074,8 @@ function createVfxPools(scene, rng) {
       }
       if (crossFlashLife > 0) {
         crossFlashLife = Math.max(0, crossFlashLife - dt);
-        const u = 1 - crossFlashLife / 0.26;
-        crossFlash.scale.setScalar(0.5 + easeOutCubic(u) * 1.15);
+        const u = 1 - crossFlashLife / 0.28;
+        crossFlash.scale.setScalar(0.5 + easeOutCubic(u) * 1.18);
         cfMat.opacity = Math.max(0, 1 - u);
         if (crossFlashLife <= 0) crossFlash.visible = false;
       }
@@ -1135,7 +1151,7 @@ class DamageNumberPool {
 }
 
 // =========================================================================
-// 7. 七通道 FeedbackDirector（驱动真实蒙皮 AnimationMixer 顿帧与侧光提亮）
+// 7. 七通道 FeedbackDirector（活体顿帧 55Hz 受创微颤 + 1s <=300ms 预算）
 // =========================================================================
 class FeedbackDirector {
   constructor(audio, playerFighter, enemyFighter, hitRimLight, fxLight) {
@@ -1152,6 +1168,8 @@ class FeedbackDirector {
     this.hitstopRemaining = 0;
     this.hitstopHistory = [];
     this.flashTimestamps = [];
+    this.hitstopVictim = 'enemy';
+    this.hitDir = { x: 1, z: 0 };
     this.trauma = 0;
     this.pitchKickDeg = 0;
     this.shakePitchDeg = 0;
@@ -1191,14 +1209,18 @@ class FeedbackDirector {
     return null;
   }
 
-  requestHitstop(frames) {
+  requestHitstop(frames, victim = 'enemy', hitDir = null) {
     const reqMs = frames * FRAME_DT * 1000;
     this._prune();
     const availMs = Math.max(0, HITSTOP_BUDGET_MS_PER_SEC - this.getHitstopBudgetUsedMs());
     const grantedMs = Math.min(reqMs, availMs);
     if (grantedMs > 4) {
       const sec = grantedMs / 1000;
-      if (sec > this.hitstopRemaining) this.hitstopRemaining = sec;
+      if (sec > this.hitstopRemaining) {
+        this.hitstopRemaining = sec;
+        this.hitstopVictim = victim;
+        if (hitDir) this.hitDir = { x: hitDir.x, z: hitDir.z };
+      }
       this.hitstopHistory.push({ t: this.simTime, ms: grantedMs });
     }
     return grantedMs;
@@ -1265,9 +1287,15 @@ class FeedbackDirector {
     if (this.hitstopRemaining > 0) this.hitstopRemaining = Math.max(0, this.hitstopRemaining - dt);
     const isFrozen = this.hitstopRemaining > 0;
 
-    // 骨骼顶点级真实顿帧（mixer.timeScale = 0.02）
-    this.playerFighter.runner.setHitstop(isFrozen);
-    this.enemyFighter.runner.setHitstop(isFrozen);
+    // 活体顿帧元数据：受击方 55Hz 剧烈微颤，攻击方轻微阻滞反震
+    this.playerFighter.runner.setHitstop(isFrozen, {
+      role: this.hitstopVictim === 'player' ? 'victim' : 'attacker',
+      hitDir: this.hitDir,
+    });
+    this.enemyFighter.runner.setHitstop(isFrozen, {
+      role: this.hitstopVictim === 'enemy' ? 'victim' : 'attacker',
+      hitDir: this.hitDir,
+    });
 
     if (wasFrozen && !isFrozen && this.pendingImpulses.length > 0) {
       const list = this.pendingImpulses.splice(0);
@@ -1306,9 +1334,9 @@ class FeedbackDirector {
 }
 
 // =========================================================================
-// 8. 剑与魔法真蒙皮 3D 动作实验室主类
+// 8. Capcom 八大支柱 × 《怪物猎人：荒野》大剑 3D 实验室主引擎
 // =========================================================================
-class FantasySkinnedActionLab {
+class FantasyCapcomActionLab {
   constructor() {
     const params = new URLSearchParams(window.location.search);
     this.isAutoSceneParam = params.get('autoscene') === '1';
@@ -1362,15 +1390,23 @@ class FantasySkinnedActionLab {
       enchIceBtn: document.getElementById('enchIceBtn'),
     };
 
-    // 预挂载未就绪占位，等 GLB 全部加载并渲染首帧后再置 ready = true
     window.ACTION_DEMO = {
       ready: false,
       loopSec: AUTO_LOOP_DURATION,
       step: () => {},
-      getDebugStats: () => ({ ready: false, skinnedMeshCount: 0, clipName: '' }),
+      getDebugStats: () => ({
+        ready: false,
+        skinnedMeshCount: 0,
+        clipName: '',
+        inertialBlends: 0,
+        twoHandMode: 'pommel',
+        rootMotionUsed: 0,
+        playerPos: [0, 0],
+        enemyPos: [0, 0],
+      }),
     };
 
-    this.rng = createRng(20261205);
+    this.rng = createRng(20261206);
     this.audio = new CombatAudio();
 
     this.renderer = new THREE.WebGLRenderer({
@@ -1388,12 +1424,12 @@ class FantasySkinnedActionLab {
 
     this.camera = new THREE.PerspectiveCamera(44, 16 / 9.1, 0.1, 80);
     this.cameraBaseFov = 44;
-    this.camPos = new THREE.Vector3(0, 2.8, 6.2);
+    this.camPos = new THREE.Vector3(0, 2.8, 6.4);
     this.camLook = new THREE.Vector3(0, 1.15, 0);
 
     this.orbitYaw = 0;
     this.orbitPitchDeg = 18;
-    this.orbitDist = 6.2;
+    this.orbitDist = 6.35;
     this.isDraggingOrbit = false;
     this.dragLastX = 0;
     this.dragLastY = 0;
@@ -1406,6 +1442,7 @@ class FantasySkinnedActionLab {
     this.autoClock = 0;
     this.autoStepFlags = {};
     this.activeDemoScript = null;
+    this.rootMotionAccum = 0;
     this._fpsFrames = 0;
     this._fpsTimer = 0;
     this._displayFps = 60;
@@ -1422,7 +1459,7 @@ class FantasySkinnedActionLab {
     this.assets = await loadCombatAssets('./assets/models');
     this.env = buildGothicCathedralStage(this.scene, this.assets);
 
-    // 1) 主角：圣堂银钢红金重剑骑士（Helmet1 + ShoulderPads + Armor_Metal + 动态红金披风 + 2.2m Claymore）
+    // 1) 主角：圣堂银钢红金重剑骑士（全程启用双手大剑二骨 IK twoHandMode: 'pommel'）
     this.playerFighter = spawnFighter(this.assets, {
       bodyColor: 0x3b4863,
       bodyMetalness: 0.62,
@@ -1440,25 +1477,27 @@ class FantasySkinnedActionLab {
       weaponTint: 0xe6eefc,
       scale: 1.0,
       initialClip: 'Sword_Idle',
+      twoHandMode: 'pommel',
     });
     this.scene.add(this.playerFighter.root);
 
-    // 主角红金披风底边金饰与金光高韧霸体环
+    // 真蓄力斩三阶蓄力光环（白 → 金 → 赤）
+    this.hyperArmorMat = new THREE.MeshBasicMaterial({
+      color: 0xffbe3d,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
     this.hyperArmorMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.62, 0.76, 1.85, 18, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0xffbe3d,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
+      new THREE.CylinderGeometry(0.62, 0.78, 1.85, 18, 1, true),
+      this.hyperArmorMat
     );
     this.hyperArmorMesh.position.y = 0.98;
     this.playerFighter.root.add(this.hyperArmorMesh);
 
-    // 2) 对手：黑曜熔火暗黑重剑骑士（Helmet3 + ShoulderPads + Armor_Black + 暗金熔火重剑）
+    // 2) 对手：黑曜熔火暗黑重剑骑士（全程启用 twoHandMode: 'pommel'）
     this.enemyFighter = spawnFighter(this.assets, {
       bodyColor: 0x1b202d,
       bodyMetalness: 0.68,
@@ -1478,10 +1517,10 @@ class FantasySkinnedActionLab {
       weaponEmissiveIntensity: 0.42,
       scale: 1.06,
       initialClip: 'Sword_Idle',
+      twoHandMode: 'pommel',
     });
     this.scene.add(this.enemyFighter.root);
 
-    // 对手胸口处决靶心环 & 危技红光星芒
     this.riposteHalo = new THREE.Mesh(
       new THREE.RingGeometry(0.24, 0.34, 24),
       new THREE.MeshBasicMaterial({
@@ -1508,23 +1547,20 @@ class FantasySkinnedActionLab {
     this.dangerStar.position.set(0, 2.05, 0.25);
     this.enemyFighter.root.add(this.dangerStar);
 
-    // 双角色脚底柔和阴影盘
     const shadowTex = createContactShadowTexture();
-    const makeShadowDisc = () => {
+    const makeShadow = () => {
       const m = new THREE.Mesh(
         new THREE.PlaneGeometry(1.55, 1.55),
         new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.85, depthWrite: false })
       );
       m.rotation.x = -Math.PI / 2;
       m.position.y = 0.018;
-      sceneAdd(this.scene, m);
+      this.scene.add(m);
       return m;
     };
-    const sceneAdd = (sc, obj) => sc.add(obj);
-    this.playerShadow = makeShadowDisc();
-    this.enemyShadow = makeShadowDisc();
+    this.playerShadow = makeShadow();
+    this.enemyShadow = makeShadow();
 
-    // 收集主角 Claymore 材质用于实时火/冰/纯钢附魔
     this.playerWeaponMats = [];
     this.playerFighter.weaponGroup.traverse((o) => {
       if (!o.isMesh) return;
@@ -1532,7 +1568,6 @@ class FantasySkinnedActionLab {
       ms.forEach((m) => { if (m && m.emissive) this.playerWeaponMats.push(m); });
     });
 
-    // Catmull-Rom 刀光丝带 + 真 3D 蒙皮姿态烘焙残影池
     this.playerRibbon = new SwordTrailRibbon(this.scene, {
       maxSamples: 14,
       subdivisions: 3,
@@ -1565,21 +1600,19 @@ class FantasySkinnedActionLab {
     this._resize();
     window.addEventListener('resize', () => this._resize());
 
-    // 同步首帧渲染并隐藏加载蒙层
-    this._syncFighterTransforms(0.016);
+    this._syncFighterTransforms(0.016, 0.016);
     this._updateCamera(0);
     this.renderer.render(this.scene, this.camera);
     this._syncHUD();
     if (this.loadingMask) this.loadingMask.classList.add('hidden');
 
-    // 全部 GLB 加载完且首帧渲染后，正式置 ready = true！
     window.ACTION_DEMO = {
       ready: true,
       loopSec: AUTO_LOOP_DURATION,
       step: (dtSec) => this.deterministicStep(dtSec),
       reset: () => {
         this.resetCombat(true);
-        this._syncFighterTransforms(0.016);
+        this._syncFighterTransforms(0.016, 0.016);
         this._updateCamera(0);
         this.renderer.render(this.scene, this.camera);
         this._syncHUD();
@@ -1590,6 +1623,11 @@ class FantasySkinnedActionLab {
         glbPropCount: this.env.glbPropCount,
         clipName: this.playerFighter.runner.currentName,
         enemyClipName: this.enemyFighter.runner.currentName,
+        inertialBlends: this.playerFighter.runner.getInertialStats().blendCount,
+        twoHandMode: this.player.twoHandMode,
+        rootMotionUsed: Number(this.rootMotionAccum.toFixed(3)),
+        playerPos: [Number(this.player.pos.x.toFixed(3)), Number(this.player.pos.z.toFixed(3))],
+        enemyPos: [Number(this.enemy.pos.x.toFixed(3)), Number(this.enemy.pos.z.toFixed(3))],
         autoClock: Number(this.autoClock.toFixed(3)),
         playerState: this.player.state,
         playerAction: this.player.actionDef ? this.player.actionDef.id : this.player.state,
@@ -1630,8 +1668,18 @@ class FantasySkinnedActionLab {
     this.camera.updateProjectionMatrix();
   }
 
+  _setPlayerTwoHand(mode, speed = 14) {
+    this.player.twoHandMode = mode;
+    this.playerFighter.setTwoHandMode(mode, speed);
+  }
+
+  _setEnemyTwoHand(mode, speed = 14) {
+    this.enemy.twoHandMode = mode;
+    this.enemyFighter.setTwoHandMode(mode, speed);
+  }
+
   resetCombat(autoMode = this.autoDemoActive) {
-    this.rng = createRng(20261205);
+    this.rng = createRng(20261206);
     this.feedback.reset();
     this.playerRibbon.clear();
     this.enemyRibbon.clear();
@@ -1643,10 +1691,12 @@ class FantasySkinnedActionLab {
     this.autoClock = 0;
     this.autoStepFlags = {};
     this.activeDemoScript = null;
+    this.rootMotionAccum = 0;
 
     this.player = {
-      pos: new THREE.Vector3(-1.35, 0, 0.28),
-      facing: Math.atan2(1.35 - -1.35, -0.28 - 0.28),
+      pos: new THREE.Vector3(-1.88, 0, 0.32),
+      prevPos: new THREE.Vector3(-1.88, 0, 0.32),
+      facing: Math.atan2(1.52 - -1.88, -0.22 - 0.32),
       spinOffsetY: 0,
       hp: 1000,
       maxHp: 1000,
@@ -1655,6 +1705,7 @@ class FantasySkinnedActionLab {
       stamina: 100,
       maxStamina: 100,
       enchant: 'steel',
+      twoHandMode: 'pommel',
       state: 'idle',
       actionDef: null,
       actionFrame: 0,
@@ -1667,19 +1718,21 @@ class FantasySkinnedActionLab {
       stage2ClipPlayed: false,
       guardCounterWindow: 0,
       deflectRiposteWindow: 0,
+      clashLockedTimer: 0,
       blockSlideTimer: 0,
       blockSlideDir: new THREE.Vector3(-1, 0, 0),
       blockRecoilTimer: 0,
-      dodgeDir: new THREE.Vector3(0, 0, 1),
+      dodgeClip: 'Dodge_Left',
       dodgedThisUse: false,
       ghostTimer: 0,
       forceHoldBlock: false,
-      isMoving: false,
+      autoStrafeTimer: 0,
     };
 
     this.enemy = {
-      pos: new THREE.Vector3(1.35, 0, -0.28),
-      facing: Math.atan2(-1.35 - 1.35, 0.28 - -0.28),
+      pos: new THREE.Vector3(1.52, 0, -0.22),
+      prevPos: new THREE.Vector3(1.52, 0, -0.22),
+      facing: Math.atan2(-1.88 - 1.52, 0.32 - -0.22),
       hp: 5000,
       maxHp: 5000,
       hpTrail: 5000,
@@ -1687,12 +1740,13 @@ class FantasySkinnedActionLab {
       poise: 100,
       maxPoise: 100,
       poiseRegenDelay: 0,
+      twoHandMode: 'pommel',
       state: 'idle',
       moveDef: null,
       moveFrame: 0,
       moveTime: 0,
       hitDealt: false,
-      aiCooldown: 1.1,
+      aiCooldown: 1.15,
       aiPattern: 0,
       deflectedTimer: 0,
       staggerTimer: 0,
@@ -1707,8 +1761,10 @@ class FantasySkinnedActionLab {
       _crackDone: false,
     };
 
-    this.playerFighter.runner.play('Sword_Idle', { fade: 0.05, loop: true, forceRestart: true });
-    this.enemyFighter.runner.play('Sword_Idle', { fade: 0.05, loop: true, forceRestart: true });
+    this._setPlayerTwoHand('pommel', 20);
+    this._setEnemyTwoHand('pommel', 20);
+    this.playerFighter.runner.play('Sword_Idle', { fade: 0.04, loop: true, forceRestart: true });
+    this.enemyFighter.runner.play('Sword_Idle', { fade: 0.04, loop: true, forceRestart: true });
     this.setEnchant('steel', true);
     this._updateModeButtons();
   }
@@ -1732,22 +1788,22 @@ class FantasySkinnedActionLab {
     this.dom.enchIceBtn.classList.toggle('active', ench === 'ice');
     if (!silent) {
       const lbl = ench === 'fire' ? '🔥 烈焰大剑附魔' : ench === 'ice' ? '❄️ 霜冻大剑附魔' : '⚔ 回归纯钢本刃';
-      this.feedback.callout(lbl, '2.2m 真 3D Claymore 剑刃附魔与刀光丝带已切换', 1.15);
+      this.feedback.callout(lbl, '2.2m 真 3D Claymore 附魔与刀光丝带已切换', 1.15);
     }
   }
 
   _updateModeButtons() {
     this.dom.autoDemoBtn.classList.toggle('demo-on', this.autoDemoActive);
-    this.dom.autoDemoBtn.textContent = this.autoDemoActive ? '⏸ 停止 6.4s 演武' : '▶ 6.4s 全套剑术演武';
+    this.dom.autoDemoBtn.textContent = this.autoDemoActive ? '⏸ 停止 6.0s 演武' : '▶ 6.0s 一镜到底演武';
     this.dom.modeDuelBtn.classList.toggle('active', !this.inspectMode);
     this.dom.modeInspectBtn.classList.toggle('active', this.inspectMode);
     this.dom.slowMoBtn.classList.toggle('slow-on', this.timeScale < 0.9);
     this.dom.slowMoBtn.textContent = this.timeScale < 0.9 ? '⏱ 0.35× 慢放中' : '⏱ 0.35× 慢动作';
     this.dom.speedBadge.textContent = this.timeScale < 0.9 ? '0.35× 逐帧慢放' : '1.0× 原速';
     this.dom.modeBadge.textContent = this.isAutoSceneParam
-      ? 'GIF 6.4s 录帧 (?autoscene=1)'
+      ? 'GIF 一镜到底 (?autoscene=1)'
       : this.autoDemoActive
-        ? '6.4s 剑术演武中'
+        ? '6.0s 一镜到底演武中'
         : this.inspectMode
           ? '🎬 动作检视台'
           : '⚔ 实战自由对决';
@@ -1773,7 +1829,7 @@ class FantasySkinnedActionLab {
       if (e.repeat) return;
       if (k === 'j') this.feedback.pushInput('light');
       else if (k === 'k') this.feedback.pushInput('heavy');
-      else if (k === 'f') this.feedback.pushInput('deflect');
+      else if (k === 'f') this.feedback.pushInput('offset_slash');
       else if (k === 'shift') this.feedback.pushInput('quickstep');
       else if (k === ' ') this.feedback.pushInput('roll');
       else if (k === 'r') this.feedback.pushInput('riposte');
@@ -1846,7 +1902,7 @@ class FantasySkinnedActionLab {
     document.getElementById('resetCamBtn').addEventListener('click', () => {
       this.orbitYaw = 0;
       this.orbitPitchDeg = 18;
-      this.orbitDist = 6.2;
+      this.orbitDist = 6.35;
     });
 
     this.dom.enchSteelBtn.addEventListener('click', () => this.setEnchant('steel'));
@@ -1873,13 +1929,15 @@ class FantasySkinnedActionLab {
   }
 
   // =========================================================================
-  // 9. 8 个一键单播演示与 6.4s 确定性演武剧本
+  // 9. 8 个一键单播演示 & 一镜到底 6.0s 无瞬移演武剧本
   // =========================================================================
   playSingleShowcase(kind) {
     const p = this.player;
     const e = this.enemy;
-    p.pos.set(-1.32, 0, 0.24);
-    e.pos.set(1.32, 0, -0.24);
+    p.pos.set(-1.38, 0, 0.24);
+    e.pos.set(1.38, 0, -0.24);
+    p.prevPos.copy(p.pos);
+    e.prevPos.copy(e.pos);
     this._faceTowards(p, e.pos);
     this._faceTowards(e, p.pos);
     p.state = 'idle';
@@ -1887,6 +1945,7 @@ class FantasySkinnedActionLab {
     p.spinOffsetY = 0;
     p.forceHoldBlock = false;
     p.blockSlideTimer = 0;
+    p.clashLockedTimer = 0;
     e.state = 'idle';
     e.moveDef = null;
     e.deflectedTimer = 0;
@@ -1894,6 +1953,8 @@ class FantasySkinnedActionLab {
     e.downTimer = 0;
     e.layToIdleTimer = 0;
     e.impaledTimer = 0;
+    this._setPlayerTwoHand('pommel', 18);
+    this._setEnemyTwoHand('pommel', 18);
     this.playerRibbon.clear();
     this.enemyRibbon.clear();
     this.enemyFighter.runner.play('Sword_Idle', { fade: 0.08, loop: true });
@@ -1902,34 +1963,36 @@ class FantasySkinnedActionLab {
 
     if (kind === 'combo3') {
       this._startPlayerMove('zornhau');
-      this.feedback.callout('① 大剑三连斩演示', 'Sword_Regular_A / B / C 真实骨骼连斩 + Catmull-Rom 刀光', 1.8);
+      this.feedback.callout('① 重剑三连斩 + _Rec 自动卸力收剑', 'Sword_Heavy_A ➔ B ➔ C 接 _Rec · heavy_arc 非线性重量曲线', 1.9);
     } else if (kind === 'overhead') {
       this._startPlayerMove('overhead');
-      this.feedback.callout('② 蓄力过顶重劈演示', 'Sword_Heavy_Combo 8–24f 金光霸体 → 7f 重顿帧裂地碎石', 1.8);
+      this.feedback.callout('② 真蓄力斩 TCS · Sword_Heavy_D', '白→金→赤三阶蓄力霸体脉动 · 7f 裂地重顿帧', 2.0);
     } else if (kind === 'quickstep') {
       this._forceEnemyMove('overhead');
-      this.feedback.callout('③A 11f 垫步侧滑演示', 'Slide_Start + 真 3D 蒙皮姿态冷蓝残影极限避开重劈', 1.6);
+      this.feedback.callout('③A 真侧闪 Dodge_Left (11f 无敌)', '真实动捕侧闪步幅 + 3D 蒙皮冷蓝残影', 1.6);
     } else if (kind === 'roll') {
       this._forceEnemyMove('sweep');
-      this.feedback.callout('③B 13f 团身翻滚演示', '真实 Roll 蒙皮翻滚 + 冷蓝残影无伤穿过横扫', 1.6);
+      this.feedback.callout('③B 团身翻滚 Roll (13f 无敌)', '真实 Roll 步幅 + 翻滚期左手 IK 平滑释放再回握', 1.6);
     } else if (kind === 'halfblock') {
       p.forceHoldBlock = true;
       p.state = 'block';
-      this.playerFighter.runner.play('Sword_Block', { fade: 0.06, loop: true });
+      this._setPlayerTwoHand('ricasso', 16);
+      this.playerFighter.runner.play('Sword_Block', { fade: 0.08, loop: true });
       this._forceEnemyMove('cleave');
-      this.feedback.callout('④ 持续格挡滑退演示', 'Sword_Block 接重劈 → Hit_Chest 缓冲 + 4f 顿帧双轨火星滑退 0.45m', 1.8);
+      this.feedback.callout('④ 半剑角力格挡 Power Clash', '左手 IK 切换 Ricasso 托剑脊 · 4f 活体震颤滑退 0.45m', 1.8);
     } else if (kind === 'deflect') {
-      this._forceEnemyMove('sweep');
-      this.feedback.callout('⑤ 45° 斜剑偏斜荡刃演示', '快起手 Sword_Regular_A 迎刃 → 6f 十字火花震入敌方大硬直！', 1.8);
+      this._forceEnemyMove('overhead');
+      this.feedback.callout('⑤ 怪猎荒野 · 相杀上捞斩 Offset Slash', 'Sword_UpperCut 迎刃上捞 · 8f 活体顿帧掀翻敌骑士！', 1.9);
     } else if (kind === 'guard_counter') {
       p.forceHoldBlock = true;
       p.state = 'block';
-      this.playerFighter.runner.play('Sword_Block', { fade: 0.06, loop: true });
+      this._setPlayerTwoHand('ricasso', 16);
+      this.playerFighter.runner.play('Sword_Block', { fade: 0.08, loop: true });
       this._forceEnemyMove('cleave');
-      this.feedback.callout('⑥ 360° 格挡防御反击演示', '格挡滑退后借势爆发 Sword_Heavy_Combo 满月回旋重斩 (7f)', 1.8);
+      this.feedback.callout('⑥ 角力震开 · 360° 满月防反', '半剑顶牛滑退后按 K 震开派生 360° 重斩 (7f)', 1.9);
     } else if (kind === 'riposte') {
-      this._forceEnemyMove('sweep');
-      this.feedback.callout('⑦ 两段式贯胸拔剑处决演示', 'Sword_Dash 贯胸 4f 定格 → Sword_Attack 拔剑 10f 终结倒地起身！', 2.2);
+      this._forceEnemyMove('overhead');
+      this.feedback.callout('⑦ 相杀掀翻 ➔ 两段贯胸拔剑处决', 'Sword_Dash 4f 贯胸 ➔ Sword_Attack 10f 拔剑倒地起身！', 2.2);
     }
   }
 
@@ -1945,39 +2008,39 @@ class FantasySkinnedActionLab {
     };
 
     if (sc.kind === 'combo3') {
-      once('hit2', 0.42, () => this._startPlayerMove('unterhau'));
-      once('hit3', 0.84, () => this._startPlayerMove('wechselhau'));
-      once('end', 1.75, () => { this.activeDemoScript = null; });
+      once('hit2', 0.48, () => this._startPlayerMove('unterhau'));
+      once('hit3', 0.94, () => this._startPlayerMove('wechselhau'));
+      once('end', 2.0, () => { this.activeDemoScript = null; });
     } else if (sc.kind === 'overhead') {
-      once('end', 1.35, () => { this.activeDemoScript = null; });
+      once('end', 1.85, () => { this.activeDemoScript = null; });
     } else if (sc.kind === 'quickstep') {
-      once('qs', 0.36, () => this._startDodge('quickstep', new THREE.Vector3(0.28, 0, 0.96).normalize()));
-      once('end', 1.35, () => { this.activeDemoScript = null; });
+      once('qs', 0.34, () => this._startDodge('quickstep', 'Dodge_Left'));
+      once('end', 1.45, () => { this.activeDemoScript = null; });
     } else if (sc.kind === 'roll') {
-      once('rl', 0.28, () => this._startDodge('roll', new THREE.Vector3(0.62, 0, 0.78).normalize()));
-      once('end', 1.35, () => { this.activeDemoScript = null; });
+      once('rl', 0.28, () => this._startDodge('roll', 'Roll'));
+      once('end', 1.5, () => { this.activeDemoScript = null; });
     } else if (sc.kind === 'halfblock') {
-      once('release', 1.25, () => {
+      once('release', 1.35, () => {
         this.player.forceHoldBlock = false;
         this.activeDemoScript = null;
       });
     } else if (sc.kind === 'deflect') {
-      once('df', 0.29, () => this._startPlayerMove('deflect'));
-      once('end', 1.65, () => { this.activeDemoScript = null; });
+      once('df', 0.34, () => this._startPlayerMove('offset_slash'));
+      once('end', 1.75, () => { this.activeDemoScript = null; });
     } else if (sc.kind === 'guard_counter') {
-      once('gc', 0.56, () => {
+      once('gc', 0.62, () => {
         this.player.forceHoldBlock = false;
         this._startPlayerMove('guard_counter');
       });
-      once('end', 1.75, () => { this.activeDemoScript = null; });
+      once('end', 1.85, () => { this.activeDemoScript = null; });
     } else if (sc.kind === 'riposte') {
-      once('df', 0.29, () => this._startPlayerMove('deflect'));
-      once('rp', 0.68, () => this._startPlayerMove('riposte'));
-      once('end', 2.4, () => { this.activeDemoScript = null; });
+      once('df', 0.34, () => this._startPlayerMove('offset_slash'));
+      once('rp', 0.78, () => this._startPlayerMove('riposte'));
+      once('end', 2.6, () => { this.activeDemoScript = null; });
     }
   }
 
-  // 6.4s 确定性全 7 招演武循环（供 ?autoscene=1 与 record_gifs.py 录制 96f @ 15fps）
+  // 一镜到底 6.0s 演武剧本（严禁循环中途调用 pos.set 瞬移！全靠自然步幅/侧闪/滑退/突进衔接！）
   _driveAutoChoreography(dt) {
     this.autoClock += dt;
     if (this.autoClock >= AUTO_LOOP_DURATION) {
@@ -1992,60 +2055,53 @@ class FantasySkinnedActionLab {
       }
     };
 
-    // Act 1: 大剑斜劈 Zornhau → 回身逆撩 Unterhau
-    once('act1_a', 0.02, () => {
-      this.player.pos.set(-1.28, 0, 0.22);
-      this.enemy.pos.set(1.28, 0, -0.22);
-      this._faceTowards(this.player, this.enemy.pos);
-      this._faceTowards(this.enemy, this.player.pos);
-      this._startPlayerMove('zornhau');
-      this.feedback.callout('① 圣堂大剑连斩 · Zornhau / Unterhau', '65 骨真实蒙皮骨骼 + Catmull-Rom 刀光丝带', 1.0);
+    // Act 1 (0.00s–0.46s): 集中模式四向步 Walk_L_Loop 踏步锁敌迫近
+    once('act1_focus', 0.01, () => {
+      this.player.autoStrafeTimer = 0.45;
+      this.playerFighter.runner.play('Walk_L_Loop', { fade: 0.08, loop: true });
+      this.feedback.callout('🎯 集中模式 Focus Mode · 四向锁敌迫近', 'Walk_L_Loop + 上半身锁敌追踪 + 真实动捕步幅', 0.9);
     });
-    once('act1_b', 0.44, () => {
-      this._faceTowards(this.player, this.enemy.pos);
+
+    // Act 2 (0.46s–1.64s): Sword_Heavy_A ➔ Sword_Heavy_B 连斩接 Sword_Heavy_B_Rec 卸力收剑
+    once('act2_ha', 0.46, () => {
+      this.player.autoStrafeTimer = 0;
+      this._startPlayerMove('zornhau');
+    });
+    once('act2_hb', 0.98, () => {
       this._startPlayerMove('unterhau');
     });
 
-    // Act 2: 黑曜重劈 → 主角 11f 垫步侧滑（Slide_Start + 真蒙皮冷蓝残影）
-    once('act2_e', 1.02, () => {
-      this.player.pos.set(-1.38, 0, 0.24);
-      this.enemy.pos.set(1.38, 0, -0.24);
-      this._faceTowards(this.player, this.enemy.pos);
+    // Act 3 (1.64s–2.52s): 敌重劈 + Dodge_Left 真侧闪冷蓝蒙皮残影
+    once('act3_enemy', 1.62, () => {
       this._forceEnemyMove('overhead');
     });
-    once('act2_q', 1.38, () => {
-      this._startDodge('quickstep', new THREE.Vector3(0.32, 0, 0.94).normalize());
+    once('act3_dodge', 1.92, () => {
+      this._startDodge('quickstep', 'Dodge_Left');
     });
 
-    // Act 3: 持续格挡（Sword_Block 接重劈滑退 0.45m）→ 360° 满月防御反击
-    once('act3_b', 2.02, () => {
-      this.player.pos.set(-1.28, 0, 0.22);
-      this.enemy.pos.set(1.28, 0, -0.22);
-      this._faceTowards(this.player, this.enemy.pos);
+    // Act 4 (2.52s–3.68s): Sword_Block + Ricasso 半剑角力滑退 + K 震开 360° 反击
+    once('act4_clash', 2.52, () => {
       this.player.forceHoldBlock = true;
       this.player.state = 'block';
-      this.playerFighter.runner.play('Sword_Block', { fade: 0.05, loop: true });
+      this._setPlayerTwoHand('ricasso', 16);
+      this.playerFighter.runner.play('Sword_Block', { fade: 0.08, loop: true });
       this._forceEnemyMove('cleave');
     });
-    once('act3_gc', 2.58, () => {
+    once('act4_gc', 3.06, () => {
       this.player.forceHoldBlock = false;
       this._startPlayerMove('guard_counter');
     });
 
-    // Act 4: 黑曜横扫 → 45° 斜剑精准偏斜（6f 顿帧 + 金白十字火花 + 震入敌方大硬直）
-    once('act4_e', 3.42, () => {
-      this.player.pos.set(-1.32, 0, 0.22);
-      this.enemy.pos.set(1.32, 0, -0.22);
-      this._faceTowards(this.player, this.enemy.pos);
-      this._forceEnemyMove('sweep');
+    // Act 5 (3.68s–4.50s): 敌重劈 + Sword_UpperCut 相杀上捞斩（8f 活体顿帧掀翻！）
+    once('act5_enemy', 3.66, () => {
+      this._forceEnemyMove('overhead');
     });
-    once('act4_df', 3.71, () => {
-      this._startPlayerMove('deflect');
+    once('act5_offset', 3.96, () => {
+      this._startPlayerMove('offset_slash');
     });
 
-    // Act 5: 两段式贯胸拔剑致命处决（Sword_Dash 4f ➔ Sword_Attack 10f + 敌方倒地再 LayToIdle 起身）
-    once('act5_rp', 4.22, () => {
-      this._faceTowards(this.player, this.enemy.pos);
+    // Act 6 (4.26s–6.00s): 趁敌仍在 Hit_Knockback 踉跄失衡时 Sword_Dash 贯胸 4f ➔ Sword_Attack 拔剑 10f 倒地再 LayToIdle 起身
+    once('act6_riposte', 4.26, () => {
       this._startPlayerMove('riposte');
     });
   }
@@ -2064,20 +2120,40 @@ class FantasySkinnedActionLab {
     for (let i = 0; i < steps; i++) {
       this._stepOneTick(subRawDt, subSimDt);
     }
-    this._syncFighterTransforms(dt);
+    this._syncFighterTransforms(rawDt, dt);
     this._updateCamera(rawDt);
     this.renderer.render(this.scene, this.camera);
     this.dmgPool.update(rawDt, this.camera, this.vpWidth || 880, this.vpHeight || 500);
     this._syncHUD();
   }
 
+  _applyRootMotion(actor, info, rmScale) {
+    if (!info || !info.currentName || rmScale <= 0) return;
+    const rm = sampleRootMotionDelta(
+      this.assets.rootMotion,
+      info.currentName,
+      info.prevNormalizedTime,
+      info.normalizedTime,
+      actor.facing
+    );
+    const rawStep = Math.hypot(rm.dx, rm.dz);
+    if (rawStep < 1e-5) return;
+    // 防循环跳变截断：单 60fps 子步步幅上限 0.095m（15fps 单帧严格 <= 0.38m < 0.45m），确保丝滑零瞬移
+    const scale = rmScale * Math.min(1, 0.095 / (rawStep * rmScale + 1e-6));
+    const dx = rm.dx * scale;
+    const dz = rm.dz * scale;
+    actor.pos.x += dx;
+    actor.pos.z += dz;
+    this.rootMotionAccum += Math.hypot(dx, dz);
+  }
+
   _stepOneTick(rawDt, simDt) {
     this._updateEnvironment(simDt);
     const isFrozen = this.feedback.stepRealTime(rawDt);
 
-    // 即使顿帧也推进 AnimationMixer（其内部已置为 0.02× 实现顶点级微颤冻结！）
-    this.playerFighter.runner.update(rawDt);
-    this.enemyFighter.runner.update(rawDt);
+    // 推进 AnimationMixer 并采集当帧 Root Motion 区间
+    const pAnim = this.playerFighter.runner.update(rawDt);
+    const eAnim = this.enemyFighter.runner.update(rawDt);
 
     if (this.autoDemoActive && !isFrozen) {
       this._driveAutoChoreography(simDt);
@@ -2086,11 +2162,26 @@ class FantasySkinnedActionLab {
     }
 
     if (!isFrozen) {
-      this._updatePlayer(simDt);
-      this._updateEnemy(simDt);
+      this.player.prevPos.copy(this.player.pos);
+      this.enemy.prevPos.copy(this.enemy.pos);
+
+      this._updatePlayer(simDt, pAnim);
+      this._updateEnemy(simDt, eAnim);
       this.vfx.update(simDt);
       this.ghostPool.update(simDt);
+
+      // 重心加减速倾侧（applyMomentumLean）
+      const pVx = (this.player.pos.x - this.player.prevPos.x) / Math.max(simDt, 0.004);
+      const pVz = (this.player.pos.z - this.player.prevPos.z) / Math.max(simDt, 0.004);
+      const eVx = (this.enemy.pos.x - this.enemy.prevPos.x) / Math.max(simDt, 0.004);
+      const eVz = (this.enemy.pos.z - this.enemy.prevPos.z) / Math.max(simDt, 0.004);
+      this.playerFighter.applyMomentumLean(pVx, pVz, simDt);
+      this.enemyFighter.applyMomentumLean(eVx, eVz, simDt);
     }
+
+    // 顿帧不冻活体视觉动力学：55Hz 受创微颤 + VerletCapeSolver 披风弹簧链（传未冻结 rawDt！）
+    this.playerFighter.updateVisualDynamics(rawDt, this.playerFighter.runner.hitstopMeta);
+    this.enemyFighter.updateVisualDynamics(rawDt, this.enemyFighter.runner.hitstopMeta);
 
     this._updateTrailBar(this.enemy, rawDt);
     this._updateTrailBar(this.player, rawDt);
@@ -2108,8 +2199,7 @@ class FantasySkinnedActionLab {
       const tc = this.env.torches[i];
       const fl = 0.86 + Math.sin(t * 11.4 + tc.phase) * 0.1 + Math.cos(t * 19.3 + tc.phase) * 0.06;
       tc.light.intensity = 11.5 * fl;
-      tc.flameOuter.scale.set(0.92 + (fl - 0.86), 0.9 + (fl - 0.84) * 1.35, 0.92 + (fl - 0.86));
-      tc.flameInner.scale.set(0.95, 0.92 + (fl - 0.84) * 1.15, 0.95);
+      tc.flameGroup.scale.set(0.94 + (fl - 0.86), 0.92 + (fl - 0.84) * 1.2, 0.94 + (fl - 0.86));
     }
     this.env.sanctumDisc.rotation.z += dt * 0.05;
     const arr = this.env.motePositions;
@@ -2125,15 +2215,16 @@ class FantasySkinnedActionLab {
   }
 
   // =========================================================================
-  // 10. 主角动作状态机与骨骼剪辑调度
+  // 10. 主角动作状态机（集中模式四向步 / 重剑三连+_Rec / 真蓄力斩 / 相杀上捞 / 角力）
   // =========================================================================
-  _updatePlayer(dt) {
+  _updatePlayer(dt, pAnim) {
     const p = this.player;
     const e = this.enemy;
 
     p.stamina = Math.min(p.maxStamina, p.stamina + (p.state === 'idle' ? 28 : p.state === 'block' ? 5 : 8) * dt);
     if (p.guardCounterWindow > 0) p.guardCounterWindow = Math.max(0, p.guardCounterWindow - dt);
     if (p.deflectRiposteWindow > 0) p.deflectRiposteWindow = Math.max(0, p.deflectRiposteWindow - dt);
+    if (p.clashLockedTimer > 0) p.clashLockedTimer = Math.max(0, p.clashLockedTimer - dt);
     if (p.comboResetTimer > 0) {
       p.comboResetTimer = Math.max(0, p.comboResetTimer - dt);
       if (p.comboResetTimer === 0) p.comboIdx = 0;
@@ -2146,10 +2237,10 @@ class FantasySkinnedActionLab {
       }
     }
 
-    // 格挡受击 0.45m 双轨火星与白烟滑退
+    // 半剑角力受击 0.45m 双轨火星与白烟滑退
     if (p.blockSlideTimer > 0) {
       p.blockSlideTimer = Math.max(0, p.blockSlideTimer - dt);
-      const slideSpeed = 2.05 * (p.blockSlideTimer / 0.24);
+      const slideSpeed = 2.0 * (p.blockSlideTimer / 0.24);
       p.pos.addScaledVector(p.blockSlideDir, slideSpeed * dt);
       const perpX = -p.blockSlideDir.z * 0.22;
       const perpZ = p.blockSlideDir.x * 0.22;
@@ -2164,12 +2255,12 @@ class FantasySkinnedActionLab {
     }
 
     const wantBlock = p.forceHoldBlock || this.keys.l || this.rmbHold;
-    p.isMoving = false;
 
     if (p.state === 'block') {
       this._faceTowards(p, e.pos);
+      if (p.twoHandMode !== 'ricasso') this._setPlayerTwoHand('ricasso', 14);
       if (!this.autoDemoActive && !this.activeDemoScript) {
-        const buf = this.feedback.consumeInput(['heavy', 'deflect', 'quickstep', 'roll', 'riposte']);
+        const buf = this.feedback.consumeInput(['heavy', 'offset_slash', 'quickstep', 'roll', 'riposte']);
         if (buf === 'heavy' && p.guardCounterWindow > 0) {
           this._startPlayerMove('guard_counter');
           return;
@@ -2181,6 +2272,7 @@ class FantasySkinnedActionLab {
       }
       if (!wantBlock && p.blockSlideTimer <= 0) {
         p.state = 'idle';
+        this._setPlayerTwoHand('pommel', 12);
         this.playerFighter.runner.play('Sword_Idle', { fade: 0.12, loop: true });
       }
     } else if (p.state !== 'idle') {
@@ -2190,9 +2282,8 @@ class FantasySkinnedActionLab {
       const totalF = def.startup + def.active + def.recovery;
 
       if (p.state === 'quickstep') {
-        const spd = p.actionFrame < 14 ? 7.2 : 1.6;
-        p.pos.addScaledVector(p.dodgeDir, spd * dt);
         this._faceTowards(p, e.pos);
+        this._applyRootMotion(p, pAnim, def.rmScale || 0.9);
         if (p.actionFrame >= def.specialStart && p.actionFrame <= def.specialEnd) {
           p.ghostTimer -= dt;
           if (p.ghostTimer <= 0) {
@@ -2201,9 +2292,7 @@ class FantasySkinnedActionLab {
           }
         }
       } else if (p.state === 'roll') {
-        const spd = p.actionFrame < 17 ? 6.4 : 1.4;
-        p.pos.addScaledVector(p.dodgeDir, spd * dt);
-        p.facing = Math.atan2(p.dodgeDir.x, p.dodgeDir.z);
+        this._applyRootMotion(p, pAnim, def.rmScale || 0.52);
         if (p.actionFrame >= def.specialStart && p.actionFrame <= def.specialEnd) {
           p.ghostTimer -= dt;
           if (p.ghostTimer <= 0) {
@@ -2211,21 +2300,31 @@ class FantasySkinnedActionLab {
             p.ghostTimer = 0.06;
           }
         }
-      } else if (p.state === 'deflect') {
-        this._faceTowards(p, e.pos);
-        if (p.actionFrame < 10 && p.pos.distanceTo(e.pos) > 1.75) {
-          p.pos.x += Math.sin(p.facing) * 2.5 * dt;
-          p.pos.z += Math.cos(p.facing) * 2.5 * dt;
+      } else if (p.state === 'offset_slash') {
+        const desired = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+        p.facing = lerpAngle(p.facing, desired, clamp(dt * 10, 0, 1));
+        this._applyRootMotion(p, pAnim, def.rmScale || 0.65);
+        if (p.actionFrame < 12 && p.pos.distanceTo(e.pos) > 1.95) {
+          p.pos.x += Math.sin(p.facing) * 2.2 * dt;
+          p.pos.z += Math.cos(p.facing) * 2.2 * dt;
+        }
+        // 若未相杀到敌攻，上捞斩在 Active 尾帧仍可作为重上挑斩命中对手
+        if (!p.hitDealt && p.actionFrame >= 12 && p.actionFrame <= 18) {
+          this._resolvePlayerStrike(def);
         }
       } else if (p.state === 'attack') {
         const desired = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
         if (p.actionFrame < def.startup) {
-          p.facing = lerpAngle(p.facing, desired, clamp(dt * 12, 0, 1));
-          const lunge = def.id === 'overhead' ? 3.0 : def.id === 'guard_counter' ? 3.4 : 2.1;
-          if (p.pos.distanceTo(e.pos) > 2.05) {
-            p.pos.x += Math.sin(p.facing) * lunge * dt;
-            p.pos.z += Math.cos(p.facing) * lunge * dt;
+          // 集中模式：蓄力与起手期间可微调朝向锁敌！
+          p.facing = lerpAngle(p.facing, desired, clamp(dt * (def.chargeTiers ? 5.5 : 10.5), 0, 1));
+          if (p.pos.distanceTo(e.pos) > 2.3) {
+            p.pos.x += Math.sin(p.facing) * 1.5 * dt;
+            p.pos.z += Math.cos(p.facing) * 1.5 * dt;
           }
+        }
+        // 真实动捕 Root Motion 驱动步幅（消灭滑冰感！）
+        if (p.pos.distanceTo(e.pos) > 1.65 || p.actionFrame > def.startup) {
+          this._applyRootMotion(p, pAnim, def.rmScale || 0.75);
         }
         if (def.spin360) {
           if (p.actionFrame >= def.startup && p.actionFrame <= def.startup + def.active + 6) {
@@ -2241,9 +2340,12 @@ class FantasySkinnedActionLab {
       } else if (p.state === 'riposte') {
         this._faceTowards(p, e.pos);
         const dist = p.pos.distanceTo(e.pos);
-        if (p.actionFrame < 14 && dist > 1.78) {
-          p.pos.x += Math.sin(p.facing) * 7.2 * dt;
-          p.pos.z += Math.cos(p.facing) * 7.2 * dt;
+        if (p.actionFrame < 14) {
+          this._applyRootMotion(p, pAnim, def.rmScale1);
+          if (dist > 1.85) {
+            p.pos.x += Math.sin(p.facing) * 4.2 * dt;
+            p.pos.z += Math.cos(p.facing) * 4.2 * dt;
+          }
         }
         if (!p.stage1Done && p.actionFrame >= 14) {
           p.stage1Done = true;
@@ -2251,11 +2353,13 @@ class FantasySkinnedActionLab {
         }
         if (!p.stage2ClipPlayed && p.actionFrame >= 32) {
           p.stage2ClipPlayed = true;
-          this.playerFighter.runner.play(def.clip2, {
-            fade: 0.06,
-            loop: false,
-            targetDuration: 34 * FRAME_DT,
-            forceRestart: true,
+          this._setPlayerTwoHand('pommel', 14);
+          this.playerFighter.runner.playStrikeWithRecovery(def.clip2, 'Sword_Heavy_C_Rec', {
+            fade: 0.08,
+            recFade: 0.1,
+            timeScale: def.timeScale2,
+            weightProfile: 'heavy_arc',
+            idleClip: 'Sword_Idle',
           });
         }
         if (!p.stage2Done && p.actionFrame >= 38) {
@@ -2263,14 +2367,14 @@ class FantasySkinnedActionLab {
           this._resolveRiposteStage2();
         }
         if (p.actionFrame >= 38 && p.actionFrame < 48) {
-          p.pos.x -= Math.sin(p.facing) * 2.2 * dt;
-          p.pos.z -= Math.cos(p.facing) * 2.2 * dt;
+          p.pos.x -= Math.sin(p.facing) * 1.9 * dt;
+          p.pos.z -= Math.cos(p.facing) * 1.9 * dt;
         }
       }
 
       const canCancel = def.cancelAt ? p.actionFrame >= def.cancelAt : p.actionFrame >= totalF - 3;
       if (canCancel && !this.autoDemoActive && !this.activeDemoScript) {
-        const buf = this.feedback.consumeInput(['riposte', 'deflect', 'quickstep', 'roll', 'heavy', 'light']);
+        const buf = this.feedback.consumeInput(['riposte', 'offset_slash', 'quickstep', 'roll', 'heavy', 'light']);
         if (buf) {
           this._executePlayerInput(buf);
           return;
@@ -2283,7 +2387,13 @@ class FantasySkinnedActionLab {
         p.actionDef = null;
         p.actionFrame = 0;
         p.actionTime = 0;
-        this.playerFighter.runner.play(wantBlock ? 'Sword_Block' : 'Sword_Idle', { fade: 0.14, loop: true });
+        this._setPlayerTwoHand(wantBlock ? 'ricasso' : 'pommel', 12);
+        // 若没有自动 _Rec 链在播，则回到 Sword_Idle；否则让 _Rec 自然卸力收招完成！
+        if (wantBlock) {
+          this.playerFighter.runner.play('Sword_Block', { fade: 0.1, loop: true });
+        } else if (!this.playerFighter.runner._recoveryChain) {
+          this.playerFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
+        }
       }
     }
 
@@ -2291,36 +2401,66 @@ class FantasySkinnedActionLab {
       if (wantBlock) {
         p.state = 'block';
         this._faceTowards(p, e.pos);
+        this._setPlayerTwoHand('ricasso', 14);
         this.playerFighter.runner.play('Sword_Block', { fade: 0.08, loop: true });
       } else {
         if (!this.autoDemoActive && !this.activeDemoScript) {
-          const buf = this.feedback.consumeInput(['riposte', 'deflect', 'quickstep', 'roll', 'heavy', 'light']);
+          const buf = this.feedback.consumeInput(['riposte', 'offset_slash', 'quickstep', 'roll', 'heavy', 'light']);
           if (buf) {
             this._executePlayerInput(buf);
             return;
           }
         }
-        let mx = 0;
-        let mz = 0;
-        if (!this.autoDemoActive && !this.activeDemoScript) {
-          if (this.keys.w) mz -= 1;
-          if (this.keys.s) mz += 1;
-          if (this.keys.a) mx -= 1;
-          if (this.keys.d) mx += 1;
-        }
-        const len = Math.hypot(mx, mz);
-        if (len > 0.01) {
-          p.isMoving = true;
-          mx /= len;
-          mz /= len;
-          p.pos.x += mx * 4.6 * dt;
-          p.pos.z += mz * 4.6 * dt;
-          p.facing = lerpAngle(p.facing, Math.atan2(mx, mz), clamp(dt * 12, 0, 1));
-          this.playerFighter.runner.play('Jog_Fwd_Loop', { fade: 0.14, loop: true });
-        } else {
+
+        // 集中模式：演武开头自然环步 Walk_L_Loop 迫近，或玩家 WASD 四向步法
+        if (p.autoStrafeTimer > 0) {
+          p.autoStrafeTimer = Math.max(0, p.autoStrafeTimer - dt);
           const desired = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
-          p.facing = lerpAngle(p.facing, desired, clamp(dt * 6, 0, 1));
-          this.playerFighter.runner.play('Sword_Idle', { fade: 0.16, loop: true });
+          p.facing = lerpAngle(p.facing, desired, clamp(dt * 8, 0, 1));
+          this._applyRootMotion(p, pAnim, 1.0);
+          if (p.pos.distanceTo(e.pos) > 2.35) {
+            p.pos.x += Math.sin(p.facing) * 1.9 * dt;
+            p.pos.z += Math.cos(p.facing) * 1.9 * dt;
+          }
+        } else {
+          let mx = 0;
+          let mz = 0;
+          if (!this.autoDemoActive && !this.activeDemoScript) {
+            if (this.keys.w) mz -= 1;
+            if (this.keys.s) mz += 1;
+            if (this.keys.a) mx -= 1;
+            if (this.keys.d) mx += 1;
+          }
+          const len = Math.hypot(mx, mz);
+          const desired = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+          p.facing = lerpAngle(p.facing, desired, clamp(dt * 7.5, 0, 1));
+
+          if (len > 0.01) {
+            mx /= len;
+            mz /= len;
+            // 集中模式相对四向步法：按相对敌人的前后左右切换 Walk_Loop / Walk_Bwd_Loop / Walk_L_Loop / Walk_R_Loop
+            const fwdX = Math.sin(p.facing);
+            const fwdZ = Math.cos(p.facing);
+            const rightX = Math.cos(p.facing);
+            const rightZ = -Math.sin(p.facing);
+            const fwdDot = mx * fwdX + mz * fwdZ;
+            const rightDot = mx * rightX + mz * rightZ;
+            let walkClip = 'Walk_Loop';
+            if (Math.abs(fwdDot) >= Math.abs(rightDot)) {
+              walkClip = fwdDot >= 0 ? 'Walk_Loop' : 'Walk_Bwd_Loop';
+            } else {
+              walkClip = rightDot >= 0 ? 'Walk_R_Loop' : 'Walk_L_Loop';
+            }
+            this.playerFighter.runner.play(walkClip, { fade: 0.14, loop: true });
+            p.pos.x += mx * 3.1 * dt;
+            p.pos.z += mz * 3.1 * dt;
+            this.rootMotionAccum += 3.1 * dt * 0.25;
+          } else if (!this.playerFighter.runner._recoveryChain) {
+            this.playerFighter.runner.play('Sword_Idle', { fade: 0.16, loop: true });
+          } else {
+            // _Rec 卸力收剑阶段继续采样残余收脚 Root Motion！
+            this._applyRootMotion(p, pAnim, 0.75);
+          }
         }
       }
     }
@@ -2336,26 +2476,21 @@ class FantasySkinnedActionLab {
       if (e.state === 'deflected' || e.state === 'staggered' || p.deflectRiposteWindow > 0) {
         this._startPlayerMove('riposte');
       } else {
-        this.feedback.callout('需先偏斜荡刃或破韧', '按 F 45°斜剑偏斜震入大硬直，或点⑦一键演示！', 1.15);
+        this.feedback.callout('需先相杀掀翻或破韧', '按 F 相杀上捞斩迎击敌攻，或点⑦一键演示！', 1.15);
       }
       return;
     }
-    if (act === 'quickstep' || act === 'roll') {
-      let dx = 0;
-      let dz = 0;
-      if (this.keys.w) dz -= 1;
-      if (this.keys.s) dz += 1;
-      if (this.keys.a) dx -= 1;
-      if (this.keys.d) dx += 1;
-      let dir;
-      if (Math.hypot(dx, dz) > 0.01) dir = new THREE.Vector3(dx, 0, dz).normalize();
-      else if (act === 'quickstep') dir = new THREE.Vector3(-Math.cos(p.facing), 0, Math.sin(p.facing));
-      else dir = new THREE.Vector3(Math.sin(p.facing), 0, Math.cos(p.facing));
-      this._startDodge(act, dir);
+    if (act === 'quickstep') {
+      const clip = this.keys.d ? 'Dodge_Right' : 'Dodge_Left';
+      this._startDodge('quickstep', clip);
       return;
     }
-    if (act === 'deflect') {
-      this._startPlayerMove('deflect');
+    if (act === 'roll') {
+      this._startDodge('roll', 'Roll');
+      return;
+    }
+    if (act === 'offset_slash') {
+      this._startPlayerMove('offset_slash');
       return;
     }
     if (act === 'heavy') {
@@ -2375,12 +2510,12 @@ class FantasySkinnedActionLab {
       const seq = ['zornhau', 'unterhau', 'wechselhau'];
       const moveId = seq[p.comboIdx % 3];
       p.comboIdx = (p.comboIdx + 1) % 3;
-      p.comboResetTimer = 1.25;
+      p.comboResetTimer = 1.35;
       this._startPlayerMove(moveId);
     }
   }
 
-  _startDodge(kind, dir) {
+  _startDodge(kind, clipName) {
     const p = this.player;
     const def = PLAYER_MOVES[kind];
     p.state = kind;
@@ -2388,14 +2523,17 @@ class FantasySkinnedActionLab {
     p.actionFrame = 0;
     p.actionTime = 0;
     p.spinOffsetY = 0;
-    p.dodgeDir.copy(dir);
+    p.dodgeClip = clipName || def.clip;
     p.dodgedThisUse = false;
     p.ghostTimer = 0;
     p.stamina = Math.max(0, p.stamina - (kind === 'quickstep' ? 14 : 18));
-    this.playerFighter.runner.play(def.clip, {
-      fade: 0.05,
+    this._setPlayerTwoHand(def.twoHand, 16);
+    this.playerFighter.runner.play(p.dodgeClip, {
+      fade: 0.06,
       loop: false,
-      targetDuration: (def.startup + def.active + def.recovery) * FRAME_DT,
+      clamp: true,
+      timeScale: def.timeScale,
+      weightProfile: def.weightProfile,
       forceRestart: true,
     });
     this.audio.play('swing');
@@ -2405,7 +2543,7 @@ class FantasySkinnedActionLab {
     const p = this.player;
     const def = PLAYER_MOVES[moveId];
     if (!def) return;
-    p.state = moveId === 'deflect' ? 'deflect' : moveId === 'riposte' ? 'riposte' : 'attack';
+    p.state = moveId === 'offset_slash' ? 'offset_slash' : moveId === 'riposte' ? 'riposte' : 'attack';
     p.actionDef = def;
     p.actionFrame = 0;
     p.actionTime = 0;
@@ -2414,24 +2552,28 @@ class FantasySkinnedActionLab {
     p.stage1Done = false;
     p.stage2Done = false;
     p.stage2ClipPlayed = false;
-    p.stamina = Math.max(0, p.stamina - (moveId === 'deflect' ? 0 : moveId === 'overhead' ? 24 : 14));
+    p.stamina = Math.max(0, p.stamina - (moveId === 'offset_slash' ? 10 : moveId === 'overhead' ? 24 : 14));
+    this._setPlayerTwoHand(def.twoHand || 'pommel', 14);
 
-    const totalSec = (def.startup + def.active + def.recovery) * FRAME_DT;
     if (moveId === 'riposte') {
       this.playerFighter.runner.play(def.clip1, {
-        fade: 0.06,
+        fade: 0.07,
         loop: false,
-        targetDuration: 32 * FRAME_DT,
+        clamp: true,
+        timeScale: def.timeScale1,
+        weightProfile: 'heavy_arc',
         forceRestart: true,
       });
     } else {
-      this.playerFighter.runner.play(def.clip, {
-        fade: moveId === 'deflect' ? 0.04 : 0.08,
-        loop: false,
-        startAt: def.startAt || 0,
-        timeScale: def.timeScale || undefined,
-        targetDuration: def.timeScale ? null : totalSec,
-        forceRestart: true,
+      // 全面使用 playStrikeWithRecovery（Strike ➔ 专属 _Rec 卸力收势 ➔ Sword_Idle，严禁快进压缩）
+      this.playerFighter.runner.playStrikeWithRecovery(def.clip, def.recClip || null, {
+        fade: moveId === 'offset_slash' ? 0.06 : 0.09,
+        recFade: 0.10,
+        idleFade: 0.14,
+        idleClip: 'Sword_Idle',
+        timeScale: def.timeScale || 1.0,
+        recTimeScale: def.recTimeScale || 1.0,
+        weightProfile: def.weightProfile || 'heavy_arc',
       });
     }
     this.audio.play('swing');
@@ -2450,16 +2592,16 @@ class FantasySkinnedActionLab {
         p.pos.z + Math.cos(p.facing) * 1.9
       );
       this.vfx.spawnGroundCrack(slamPt);
-      this.vfx.spawnRing(slamPt, 0xffb84a, 3.8, Math.PI / 2, 0, 0.45);
-      this.vfx.burstSparks(slamPt, 24, 0xffaa38, 7.6, 6.2, 1.15);
-      this.vfx.spawnDust(slamPt, 12);
+      this.vfx.spawnRing(slamPt, 0xffb84a, 4.0, Math.PI / 2, 0, 0.48);
+      this.vfx.burstSparks(slamPt, 28, 0xffaa38, 7.8, 6.4, 1.18);
+      this.vfx.spawnDust(slamPt, 14);
     }
 
     if (dist > def.reach) return;
 
     const hitPt = new THREE.Vector3(lerp(p.pos.x, e.pos.x, 0.65), 1.32, lerp(p.pos.z, e.pos.z, 0.65));
     let dmg = def.dmg;
-    let col = def.id === 'guard_counter' ? 0xff9238 : def.id === 'overhead' ? 0xffcb57 : 0xffe48c;
+    let col = def.id === 'guard_counter' ? 0xff9238 : def.id === 'overhead' ? 0xff5a32 : 0xffe48c;
     let cls = def.hitstopF >= 7 ? 'crit' : def.hitstopF >= 5 ? 'heavy' : 'normal';
 
     if (p.enchant === 'fire') {
@@ -2473,6 +2615,12 @@ class FantasySkinnedActionLab {
       e.frostTimer = 5.0;
     }
 
+    const label = def.id === 'guard_counter'
+      ? `${dmg} 角力防反!`
+      : def.id === 'overhead'
+        ? `${dmg} 真蓄力斩!`
+        : `${dmg}`;
+
     this._damageEnemy(
       dmg,
       def.poise,
@@ -2481,8 +2629,8 @@ class FantasySkinnedActionLab {
       def.hitstopF,
       def.trauma,
       cls,
-      def.id === 'guard_counter' ? `${dmg} 360°防反!` : `${dmg}`,
-      def.id === 'overhead' ? 2.4 : 0
+      label,
+      def.id === 'overhead' ? 2.6 : 0
     );
     this.audio.play(def.sound || 'cleave');
 
@@ -2491,11 +2639,12 @@ class FantasySkinnedActionLab {
         this.vfx.spawnRing(new THREE.Vector3(p.pos.x, 1.12, p.pos.z), 0xffa838, 3.8, Math.PI / 2, 0, 0.44);
         this.vfx.spawnRing(new THREE.Vector3(p.pos.x, 1.16, p.pos.z), 0xff4c5e, 3.2, Math.PI / 2, 0, 0.38);
       });
-      this.feedback.callout('🔥 360° 满月防御反击 · 7f 重顿帧！', 'Sword_Heavy_Combo 满月回旋重斩 · 巨额削韧', 1.45);
+      this.feedback.callout('🔥 角力震开 · 360° 满月防反 (7f)！', 'Sword_Heavy_C 接 _Rec 卸力收势 · 巨额削韧', 1.45);
     }
   }
 
   _resolveRiposteStage1() {
+    const p = this.player;
     const e = this.enemy;
     const impalePt = new THREE.Vector3(e.pos.x, 1.28, e.pos.z);
     e.state = 'impaled';
@@ -2503,14 +2652,15 @@ class FantasySkinnedActionLab {
     e.moveDef = null;
     this.enemyFighter.runner.play('Hit_Chest', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
 
-    this.feedback.requestHitstop(PLAYER_MOVES.riposte.hitstop1F);
+    const dir = new THREE.Vector3().subVectors(e.pos, p.pos).setY(0).normalize();
+    this.feedback.requestHitstop(PLAYER_MOVES.riposte.hitstop1F, 'enemy', dir);
     this.feedback.triggerEnemyRim(impalePt, 0xff6238);
     this.feedback.triggerFxLight(impalePt, 0xff8c38, 18.0, 0.28);
     this.feedback.addTrauma(0.5, 1.8, -1.6);
     this.audio.play('riposteImpale');
-    this.dmgPool.spawn(new THREE.Vector3(impalePt.x, impalePt.y + 0.45, impalePt.z), `${PLAYER_MOVES.riposte.dmg1} 贯胸定格!`, 'heavy', 0.78);
+    this.dmgPool.spawn(new THREE.Vector3(impalePt.x, impalePt.y + 0.45, impalePt.z), `${PLAYER_MOVES.riposte.dmg1} 半剑贯胸!`, 'heavy', 0.78);
     this.vfx.burstSparks(impalePt, 22, 0xff4638, 6.4, 4.5, 1.0);
-    this.feedback.callout('⚔️ 一拍 · Sword_Dash 贯胸定格 (4f)', '暗黑骑士受击 Hit_Chest · 蓄势拔剑终结！', 1.0);
+    this.feedback.callout('⚔️ 一拍 · 半剑贯胸定格 (4f 活体微颤)', '左手 Ricasso 托刃直刺 · 蓄势拔剑终结！', 1.0);
   }
 
   _resolveRiposteStage2() {
@@ -2533,19 +2683,17 @@ class FantasySkinnedActionLab {
     this.feedback.addTrauma(0.45, 3.4, -2.2);
     this.feedback.triggerFxLight(pt, 0xffb842, 22.0, 0.44);
     this.audio.play('riposteExtract');
-    this.feedback.callout('💀 二拍 · Sword_Attack 拔剑爆血 (10f 终结顿帧)', '40–70Hz 低频轰鸣压 BGM 35% + 敌方倒地再 LayToIdle 起身！', 1.85);
+    this.feedback.callout('💀 二拍 · 拔剑爆血终结 (10f 活体顿帧)', '40–70Hz 压 BGM 35% + 披风飞扬 + Death01 倒地再 LayToIdle 起身！', 1.85);
 
-    const pushDir = new THREE.Vector3().subVectors(e.pos, p.pos).setY(0).normalize();
     this.feedback.queuePostHitstop(() => {
-      e.pos.addScaledVector(pushDir, 1.35);
-      this._clampToArena(e.pos);
       e.state = 'down';
-      e.downTimer = 0.85;
+      e.downTimer = 0.78;
       e.poise = e.maxPoise;
       e.impaledTimer = 0;
       e.deflectedTimer = 0;
       e.aiCooldown = 1.4;
-      this.enemyFighter.runner.play('Death01', { fade: 0.06, loop: false, clamp: true, forceRestart: true });
+      this._setEnemyTwoHand('off', 14);
+      this.enemyFighter.runner.play('Death01', { fade: 0.08, loop: false, clamp: true, timeScale: 1.25, forceRestart: true });
       this.vfx.spawnRing(pt, 0xffe46b, 4.5, Math.PI / 2, 0, 0.52);
       this.vfx.spawnRing(pt, 0xff5842, 3.6, 0.4, 0.6, 0.46);
       this.vfx.burstSparks(pt, 42, 0xffaa38, 11.2, 7.6, 1.25);
@@ -2560,7 +2708,7 @@ class FantasySkinnedActionLab {
     if (e.hp <= 0) {
       e.hp = e.maxHp;
       e.hpTrail = e.maxHp;
-      this.feedback.callout('🏆 黑曜重剑骑士已击破！', '圣殿自动刷新血量以便继续连段实测', 1.6);
+      this.feedback.callout('🏆 黑曜重剑骑士已击破！', '圣殿刷新血量继续无缝演练', 1.6);
     }
 
     let brokePoise = false;
@@ -2570,16 +2718,17 @@ class FantasySkinnedActionLab {
       if (e.poise <= 0) brokePoise = true;
     }
 
-    this.feedback.triggerEnemyRim(hitPoint, colorHex);
-    this.feedback.requestHitstop(hitstopF);
-    this.feedback.addTrauma(trauma, hitstopF >= 7 ? 2.4 : 0.75, pitchKick);
-    this.dmgPool.spawn(hitPoint, labelText, cssClass, cssClass === 'crit' ? 1.25 : 0.88);
-
     const kbDir = new THREE.Vector3().subVectors(e.pos, this.player.pos).setY(0);
     if (kbDir.lengthSq() < 0.001) kbDir.set(1, 0, 0);
     kbDir.normalize();
-    const kbStr = hitstopF >= 7 ? 0.72 : hitstopF >= 5 ? 0.42 : 0.2;
 
+    this.feedback.triggerEnemyRim(hitPoint, colorHex);
+    this.feedback.requestHitstop(hitstopF, 'enemy', kbDir);
+    this.feedback.addTrauma(trauma, hitstopF >= 7 ? 2.4 : 0.75, pitchKick);
+    this.dmgPool.spawn(hitPoint, labelText, cssClass, cssClass === 'crit' ? 1.25 : 0.88);
+
+    // 柔和首帧击退（严格 <= 0.34m 避免大跳变，余下由 Hit_Knockback 真实 Root Motion 承担！）
+    const kbStr = hitstopF >= 7 ? 0.32 : hitstopF >= 5 ? 0.24 : 0.14;
     this.feedback.queuePostHitstop(() => {
       e.pos.addScaledVector(kbDir, kbStr);
       this._clampToArena(e.pos);
@@ -2590,16 +2739,16 @@ class FantasySkinnedActionLab {
         e.staggerTimer = 3.0;
         this.player.deflectRiposteWindow = 3.0;
         this.enemyFighter.runner.play('Idle_Shield_Break', { fade: 0.08, loop: false, clamp: true, forceRestart: true });
-        this.feedback.callout('💥 破韧大硬直 STAGGERED!', '敌方陷入 Idle_Shield_Break · 按 R 发动两段贯胸处决！', 1.7);
+        this.feedback.callout('💥 破韧大硬直 STAGGERED!', '敌方陷入 Idle_Shield_Break · 按 R 发动贯胸处决！', 1.7);
       } else if (!skipRecoilClip && e.state === 'idle') {
         e.recoilTimer = 0.28;
-        this.enemyFighter.runner.play('Hit_Chest', { fade: 0.05, loop: false, forceRestart: true });
+        this.enemyFighter.runner.play('Hit_Chest', { fade: 0.06, loop: false, clamp: true, forceRestart: true });
       }
     });
   }
 
   // =========================================================================
-  // 11. 黑曜熔火暗黑重剑骑士 AI 与 攻防判定
+  // 11. 黑曜熔火暗黑重剑骑士 AI 与 相杀/角力/侧闪 判定
   // =========================================================================
   _forceEnemyMove(moveId) {
     const e = this.enemy;
@@ -2611,15 +2760,18 @@ class FantasySkinnedActionLab {
     e.hitDealt = false;
     e._crackDone = false;
     this._faceTowards(e, this.player.pos);
-    this.enemyFighter.runner.play(def.clip, {
-      fade: 0.08,
-      loop: false,
-      targetDuration: (def.startup + def.active + def.recovery) * FRAME_DT,
-      forceRestart: true,
+    this._setEnemyTwoHand('pommel', 14);
+    this.enemyFighter.runner.playStrikeWithRecovery(def.clip, def.recClip || null, {
+      fade: 0.09,
+      recFade: 0.1,
+      idleFade: 0.14,
+      idleClip: 'Sword_Idle',
+      timeScale: def.timeScale || 0.92,
+      weightProfile: 'heavy_arc',
     });
   }
 
-  _updateEnemy(dt) {
+  _updateEnemy(dt, eAnim) {
     const e = this.enemy;
     const p = this.player;
 
@@ -2647,11 +2799,12 @@ class FantasySkinnedActionLab {
     }
 
     if (e.state === 'down') {
+      this._applyRootMotion(e, eAnim, 0.48);
       e.downTimer -= dt;
       if (e.downTimer <= 0) {
         e.state = 'rising';
         e.layToIdleTimer = 1.05;
-        this.enemyFighter.runner.play('LayToIdle', { fade: 0.1, loop: false, targetDuration: 1.05, forceRestart: true });
+        this.enemyFighter.runner.play('LayToIdle', { fade: 0.1, loop: false, clamp: true, timeScale: 1.4, forceRestart: true });
       }
       return;
     }
@@ -2660,16 +2813,19 @@ class FantasySkinnedActionLab {
       e.layToIdleTimer -= dt;
       if (e.layToIdleTimer <= 0) {
         e.state = 'idle';
+        this._setEnemyTwoHand('pommel', 12);
         this.enemyFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
       }
       return;
     }
 
     if (e.state === 'deflected') {
+      this._applyRootMotion(e, eAnim, 0.36);
       e.deflectedTimer -= dt;
       if (e.deflectedTimer <= 0 && !this.autoDemoActive) {
         e.state = 'idle';
         e.aiCooldown = 1.0;
+        this._setEnemyTwoHand('pommel', 12);
         this.enemyFighter.runner.play('Sword_Idle', { fade: 0.15, loop: true });
       }
       return;
@@ -2705,7 +2861,14 @@ class FantasySkinnedActionLab {
 
       if (e.moveFrame < def.startup * 0.72) {
         const desired = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-        e.facing = lerpAngle(e.facing, desired, clamp(dt * 4.8, 0, 1));
+        e.facing = lerpAngle(e.facing, desired, clamp(dt * 5.2, 0, 1));
+        if (e.pos.distanceTo(p.pos) > 2.35) {
+          e.pos.x += Math.sin(e.facing) * 1.8 * dt;
+          e.pos.z += Math.cos(e.facing) * 1.8 * dt;
+        }
+      }
+      if (e.pos.distanceTo(p.pos) > 1.65) {
+        this._applyRootMotion(e, eAnim, def.rmScale || 0.65);
       }
       if (!e.hitDealt && e.moveFrame >= def.startup && e.moveFrame <= def.startup + def.active) {
         this._resolveEnemyStrike(def);
@@ -2716,25 +2879,27 @@ class FantasySkinnedActionLab {
         e.moveFrame = 0;
         e.moveTime = 0;
         e.aiCooldown = 1.2;
-        this.enemyFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
+        if (!this.enemyFighter.runner._recoveryChain) {
+          this.enemyFighter.runner.play('Sword_Idle', { fade: 0.14, loop: true });
+        }
       }
       return;
     }
 
     const dist = e.pos.distanceTo(p.pos);
     const desired = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
-    e.facing = lerpAngle(e.facing, desired, clamp(dt * 5.2, 0, 1));
+    e.facing = lerpAngle(e.facing, desired, clamp(dt * 5.5, 0, 1));
 
     if (!this.autoDemoActive && !this.activeDemoScript && !this.inspectMode) {
       if (dist > 2.85) {
-        e.pos.x += Math.sin(e.facing) * 2.35 * dt;
-        e.pos.z += Math.cos(e.facing) * 2.35 * dt;
+        e.pos.x += Math.sin(e.facing) * 2.3 * dt;
+        e.pos.z += Math.cos(e.facing) * 2.3 * dt;
         this.enemyFighter.runner.play('Walk_Loop', { fade: 0.15, loop: true });
-      } else if (e.recoilTimer <= 0) {
+      } else if (e.recoilTimer <= 0 && !this.enemyFighter.runner._recoveryChain) {
         this.enemyFighter.runner.play('Sword_Idle', { fade: 0.15, loop: true });
       }
       e.aiCooldown -= dt;
-      if (e.aiCooldown <= 0 && dist < 4.1) {
+      if (e.aiCooldown <= 0 && dist < 4.2) {
         const seq = ['cleave', 'overhead', 'sweep'];
         this._forceEnemyMove(seq[e.aiPattern++ % seq.length]);
       }
@@ -2756,41 +2921,43 @@ class FantasySkinnedActionLab {
 
     if (dist > def.range) return;
 
-    // 1) ⑤ 45° 斜剑精准偏斜 Deflect（4f–15f 有效窗）
-    if (p.state === 'deflect' && p.actionDef && p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
+    // 1) ⑤ 《怪猎：荒野》相杀上捞斩 Offset Rising Slash（Sword_UpperCut 迎刃对撞 ➔ 8f 活体顿帧掀翻！）
+    if (p.state === 'offset_slash' && p.actionDef && p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
       e.hitDealt = true;
+      p.hitDealt = true;
       p.deflectRiposteWindow = 2.6;
 
       this.playerFighter.weaponAnchors.tip.getWorldPosition(this._tmpTip);
       this.playerFighter.weaponAnchors.base.getWorldPosition(this._tmpMid);
-      const clashPt = new THREE.Vector3().lerpVectors(this._tmpMid, this._tmpTip, 0.48);
+      const clashPt = new THREE.Vector3().lerpVectors(this._tmpMid, this._tmpTip, 0.5);
+      const kbDir = new THREE.Vector3().subVectors(e.pos, p.pos).setY(0).normalize();
 
-      this.feedback.requestHitstop(6);
+      this.feedback.requestHitstop(8, 'enemy', kbDir);
       this.feedback.triggerEnemyRim(clashPt, 0xfff0a0);
-      this.feedback.triggerFxLight(clashPt, 0xffe880, 20.0, 0.36);
-      this.feedback.addTrauma(0.66, 2.2);
+      this.feedback.triggerFxLight(clashPt, 0xffe880, 22.0, 0.4);
+      this.feedback.addTrauma(0.76, 2.5);
       this.audio.play('deflect');
       this.vfx.spawnCrossFlash(clashPt, this.camera);
-      this.dmgPool.spawn(new THREE.Vector3(clashPt.x, clashPt.y + 0.35, clashPt.z), 'DEFLECT! 45° 偏斜荡刃', 'deflect', 0.92);
+      this.dmgPool.spawn(new THREE.Vector3(clashPt.x, clashPt.y + 0.35, clashPt.z), 'OFFSET! 相杀上捞斩 8f', 'deflect', 0.96);
 
-      const sparkJetDir = new THREE.Vector3(Math.cos(p.facing), 0.72, -Math.sin(p.facing)).normalize();
+      const sparkJetDir = new THREE.Vector3(Math.cos(p.facing), 0.78, -Math.sin(p.facing)).normalize();
       this.feedback.queuePostHitstop(() => {
-        this.vfx.burstSparks(clashPt, 38, 0xfff2a8, 12.2, 4.0, 0.95, sparkJetDir, 2.4);
-        this.vfx.spawnRing(clashPt, 0xffe872, 3.6, 0.65, p.facing, 0.42);
-        e.poise = Math.max(0, e.poise - 55);
+        this.vfx.burstSparks(clashPt, 42, 0xfff2a8, 12.6, 4.4, 1.0, sparkJetDir, 2.4);
+        this.vfx.spawnRing(clashPt, 0xffe872, 3.9, 0.65, p.facing, 0.44);
+        e.poise = Math.max(0, e.poise - 62);
+        e.hp = Math.max(1, e.hp - 280);
+        e.hpTrailHold = 0.25;
         e.state = 'deflected';
         e.moveDef = null;
         e.deflectedTimer = 2.4;
-        this.enemyFighter.runner.play('Hit_Knockback', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
-        const kb = new THREE.Vector3().subVectors(e.pos, p.pos).setY(0).normalize();
-        e.pos.addScaledVector(kb, 0.68);
-        this._clampToArena(e.pos);
-        this.feedback.callout('✨ 45° 斜剑偏斜成功 · 6f 龙吟十字火花！', '敌方震入 Hit_Knockback 大硬直 · 零耗耐 · 按 R 贯胸处决！', 1.75);
+        this._setEnemyTwoHand('off', 14);
+        this.enemyFighter.runner.play('Hit_Knockback', { fade: 0.06, loop: false, clamp: true, timeScale: 0.76, forceRestart: true });
+        this.feedback.callout('✨ 相杀上捞斩成功 · 8f 活体顿帧掀翻！', '55Hz 受创微颤 + 披风飞扬 · 敌入 Hit_Knockback 可无缝追击！', 1.8);
       });
       return;
     }
 
-    // 2) ④ 持续格挡（Sword_Block 接重劈 → Hit_Chest 缓冲 + 4f 顿帧 + 0.45m 双轨火星滑退）
+    // 2) ④ 《怪猎：荒野》角力 Power Clash（Sword_Block + Ricasso 半剑顶牛擦火星滑退 0.45m）
     if (p.state === 'block') {
       e.hitDealt = true;
       p.stamina = Math.max(0, p.stamina - 16);
@@ -2798,46 +2965,48 @@ class FantasySkinnedActionLab {
       p.hp = Math.max(120, p.hp - chip);
       p.hpTrailHold = 0.22;
       p.guardCounterWindow = 1.65;
+      p.clashLockedTimer = 0.32;
       p.blockRecoilTimer = 0.24;
-      this.playerFighter.runner.play('Hit_Chest', { fade: 0.04, loop: false, timeScale: 1.4, forceRestart: true });
+      this._setPlayerTwoHand('ricasso', 18);
+      this.playerFighter.runner.play('Sword_Block', { fade: 0.05, loop: true });
 
       const slideDir = new THREE.Vector3().subVectors(p.pos, e.pos).setY(0).normalize();
       p.blockSlideDir.copy(slideDir);
 
       this.playerFighter.weaponAnchors.tip.getWorldPosition(this._tmpTip);
       this.playerFighter.weaponAnchors.base.getWorldPosition(this._tmpMid);
-      const guardPt = new THREE.Vector3().lerpVectors(this._tmpMid, this._tmpTip, 0.45);
+      const guardPt = new THREE.Vector3().lerpVectors(this._tmpMid, this._tmpTip, 0.46);
 
-      this.feedback.requestHitstop(4);
-      this.feedback.triggerFxLight(guardPt, 0xff9a38, 15.0, 0.24);
-      this.feedback.addTrauma(0.46, 0.8);
+      this.feedback.requestHitstop(4, 'player', slideDir);
+      this.feedback.triggerFxLight(guardPt, 0xff9a38, 16.0, 0.26);
+      this.feedback.addTrauma(0.48, 0.85);
       this.audio.play('halfblock');
-      this.dmgPool.spawn(new THREE.Vector3(guardPt.x, guardPt.y + 0.35, guardPt.z), `格挡滑退 -${chip} (免伤85%)`, 'block', 0.9);
+      this.dmgPool.spawn(new THREE.Vector3(guardPt.x, guardPt.y + 0.35, guardPt.z), `POWER CLASH 角力 -${chip}`, 'block', 0.92);
 
       const sideJet = new THREE.Vector3(-Math.cos(p.facing), 0.25, Math.sin(p.facing)).normalize();
       this.feedback.queuePostHitstop(() => {
         p.blockSlideTimer = 0.24;
-        this.vfx.burstSparks(guardPt, 24, 0xffaa38, 8.6, 3.2, 0.95, sideJet, 1.8);
-        this.vfx.spawnRing(guardPt, 0xffb347, 2.2, 0.3, p.facing, 0.32);
-        this.feedback.callout('🛡️ 持续格挡 · 4f 闷响双轨火星滑退 0.45m！', '点亮 18f 防御反击窗 · 按 K 爆发 360° 满月防反！', 1.55);
+        this.vfx.burstSparks(guardPt, 26, 0xffaa38, 8.8, 3.2, 0.95, sideJet, 1.8);
+        this.vfx.spawnRing(guardPt, 0xffb347, 2.3, 0.3, p.facing, 0.32);
+        this.feedback.callout('🛡️ 半剑角力 Power Clash · 4f 滑退 0.45m！', '左手 Ricasso 顶牛锁刃 · 按 K 震开派生 360° 防反！', 1.55);
       });
       return;
     }
 
-    // 3) ③ 垫步 11f / 翻滚 13f 无敌帧闪避
+    // 3) ③ Dodge_Left/Right 11f / Roll 13f 闪避
     if ((p.state === 'quickstep' || p.state === 'roll') && p.actionDef) {
       if (p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
         if (!p.dodgedThisUse) {
           p.dodgedThisUse = true;
           e.hitDealt = true;
           const pt = new THREE.Vector3(p.pos.x, 1.5, p.pos.z);
-          const tag = p.state === 'quickstep' ? 'PERFECT QUICKSTEP · 11f' : 'PERFECT ROLL · 13f';
+          const tag = p.state === 'quickstep' ? 'PERFECT DODGE · 11f' : 'PERFECT ROLL · 13f';
           this.dmgPool.spawn(pt, tag, 'dodge', 0.9);
           this.vfx.spawnRing(new THREE.Vector3(p.pos.x, 0.72, p.pos.z), 0x80eeff, 2.1, Math.PI / 2, 0, 0.32);
           this.audio.play('dodge');
           this.feedback.callout(
-            p.state === 'quickstep' ? '💨 11f 垫步侧滑极限闪避！' : '💨 13f 团身翻滚极限闪避！',
-            '真 3D 蒙皮姿态冷蓝残影无伤穿过重劈',
+            p.state === 'quickstep' ? '💨 Dodge_Left 真侧闪极限闪避！' : '💨 Roll 团身翻滚极限闪避！',
+            '真实动捕侧闪步幅 + 3D 蒙皮冷蓝残影',
             1.15
           );
         }
@@ -2847,7 +3016,7 @@ class FantasySkinnedActionLab {
 
     if (p.state === 'riposte') return;
 
-    // 4) 命中主角（检测 ② 蓄力过顶重劈 8f–24f 金光霸体窗）
+    // 4) 命中主角（检测真蓄力斩 TCS 三阶霸体窗）
     e.hitDealt = true;
     const inArmor = p.state === 'attack'
       && p.actionDef
@@ -2861,7 +3030,7 @@ class FantasySkinnedActionLab {
     if (p.hp <= 110) p.hp = p.maxHp;
 
     const hitPt = new THREE.Vector3(p.pos.x, 1.25, p.pos.z);
-    this.dmgPool.spawn(hitPt, inArmor ? `-${finalDmg} 金光霸体!` : `-${finalDmg}`, inArmor ? 'heavy' : 'player-hit', 0.9);
+    this.dmgPool.spawn(hitPt, inArmor ? `-${finalDmg} 真蓄霸体!` : `-${finalDmg}`, inArmor ? 'heavy' : 'player-hit', 0.9);
     this.vfx.burstSparks(hitPt, 16, inArmor ? 0xffc852 : 0xff5a6f, 6.8, 4.2, 0.95);
     this.feedback.addTrauma(inArmor ? 0.4 : 0.56, 0.9);
     this.audio.play('cleave');
@@ -2891,9 +3060,9 @@ class FantasySkinnedActionLab {
   }
 
   // =========================================================================
-  // 12. 同步双蒙皮角色变换、披风动态、刀光丝带与脚底阴影
+  // 12. 同步双蒙皮角色、集中模式锁敌追踪、三阶蓄力脉动与刀光丝带
   // =========================================================================
-  _syncFighterTransforms(dt) {
+  _syncFighterTransforms(rawDt, simDt) {
     const t = this.feedback.simTime;
     const p = this.player;
     const e = this.enemy;
@@ -2906,25 +3075,29 @@ class FantasySkinnedActionLab {
     this.playerShadow.position.set(p.pos.x, 0.018, p.pos.z);
     this.enemyShadow.position.set(e.pos.x, 0.018, e.pos.z);
 
-    // 动态红金披风摆动
-    if (this.playerFighter.capeMesh) {
-      const speedBoost = p.state === 'quickstep' || p.state === 'roll' || p.spinOffsetY > 0.1 ? 0.42 : p.isMoving ? 0.24 : 0.06;
-      this.playerFighter.capeMesh.rotation.x = speedBoost + Math.sin(t * 4.4) * 0.06;
-    }
-    if (this.enemyFighter.capeMesh) {
-      this.enemyFighter.capeMesh.rotation.x = (e.state === 'attack' ? 0.22 : 0.06) + Math.cos(t * 3.9) * 0.05;
-    }
+    // 集中模式上半身锁敌追踪（走位/蓄力/格挡锁敌，翻滚/回旋期间释放）
+    const pFocusW = p.state === 'roll' || p.spinOffsetY > 0.2 ? 0 : p.state === 'idle' || p.state === 'block' ? 0.72 : 0.42;
+    this.playerFighter.setFocusTarget(e.pos, pFocusW);
+    const eFocusW = e.state === 'down' || e.state === 'rising' || e.state === 'deflected' ? 0 : 0.55;
+    this.enemyFighter.setFocusTarget(p.pos, eFocusW);
 
-    // 主角金光高韧霸体环
+    // 真蓄力斩白 → 金 → 赤三阶蓄力霸体光环脉动
     const inArmor = p.state === 'attack'
       && p.actionDef
       && p.actionDef.specialKind === 'armor'
       && p.actionFrame >= p.actionDef.specialStart
       && p.actionFrame <= p.actionDef.specialEnd;
-    this.hyperArmorMesh.material.opacity = inArmor ? 0.36 + Math.sin(t * 28) * 0.08 : 0;
-    this.hyperArmorMesh.rotation.y = t * 4.2;
+    if (inArmor) {
+      const u = (p.actionFrame - p.actionDef.specialStart) / Math.max(1, p.actionDef.specialEnd - p.actionDef.specialStart);
+      if (u < 0.34) this.hyperArmorMat.color.setHex(0xe8f4ff);
+      else if (u < 0.68) this.hyperArmorMat.color.setHex(0xffc442);
+      else this.hyperArmorMat.color.setHex(0xff4a2a);
+      this.hyperArmorMat.opacity = 0.16 + u * 0.14 + Math.sin(t * 28) * 0.04;
+      this.hyperArmorMesh.rotation.y = t * (4.0 + u * 3.0);
+    } else {
+      this.hyperArmorMat.opacity = 0;
+    }
 
-    // 敌方处决靶心环 & 危技红光星芒
     const canRiposte = e.state === 'deflected' || e.state === 'staggered';
     this.riposteHalo.material.opacity = canRiposte ? 0.78 + Math.sin(t * 16) * 0.2 : 0;
     this.riposteHalo.scale.setScalar(1.0 + Math.sin(t * 14) * 0.12);
@@ -2935,7 +3108,6 @@ class FantasySkinnedActionLab {
     this.dangerStar.lookAt(this.camera.position);
     this.dangerStar.rotateZ(t * 5.0);
 
-    // 强制更新骨骼世界矩阵，采集 Catmull-Rom 刀光丝带
     this.playerFighter.root.updateMatrixWorld(true);
     this.enemyFighter.root.updateMatrixWorld(true);
 
@@ -2946,7 +3118,8 @@ class FantasySkinnedActionLab {
     if (p.state === 'attack' && pDef && pDef.trailStart !== undefined) {
       playerTrailOn = p.actionFrame >= pDef.trailStart && p.actionFrame <= pDef.trailEnd;
       if (pDef.id === 'guard_counter' && p.enchant === 'steel') pTrailHex = 0xff7e32;
-    } else if (p.state === 'deflect' && pDef) {
+      if (pDef.id === 'overhead' && p.enchant === 'steel') pTrailHex = 0xff6432;
+    } else if (p.state === 'offset_slash' && pDef) {
       playerTrailOn = p.actionFrame >= pDef.trailStart && p.actionFrame <= pDef.trailEnd;
       pTrailHex = 0xfff0a0;
     } else if (p.state === 'riposte') {
@@ -2954,12 +3127,12 @@ class FantasySkinnedActionLab {
       pTrailHex = p.actionFrame >= 34 ? 0xff5a32 : 0xffcc58;
     }
     this.playerRibbon.setActive(playerTrailOn, pTrailHex, pTipHex);
-    this.playerRibbon.update(Math.max(dt, 0.001), this.playerFighter.weaponAnchors);
+    this.playerRibbon.update(Math.max(simDt, 0.001), this.playerFighter.weaponAnchors);
 
     const eDef = e.moveDef;
     const enemyTrailOn = e.state === 'attack' && eDef && e.moveFrame >= eDef.startup - 4 && e.moveFrame <= eDef.startup + eDef.active + 5;
     this.enemyRibbon.setActive(enemyTrailOn, 0xff3b4e, 0xffc688);
-    this.enemyRibbon.update(Math.max(dt, 0.001), this.enemyFighter.weaponAnchors);
+    this.enemyRibbon.update(Math.max(simDt, 0.001), this.enemyFighter.weaponAnchors);
   }
 
   // =========================================================================
@@ -2971,7 +3144,7 @@ class FantasySkinnedActionLab {
     const dist = this.player.pos.distanceTo(this.enemy.pos);
 
     const inRiposte = this.player.state === 'riposte' && this.player.actionFrame >= 10 && this.player.actionFrame <= 50;
-    this.feedback.cinematicZoom = lerp(this.feedback.cinematicZoom, inRiposte ? -1.6 : 0, dt <= 0 ? 1 : clamp(dt * 6.5, 0, 1));
+    this.feedback.cinematicZoom = lerp(this.feedback.cinematicZoom, inRiposte ? -1.55 : 0, dt <= 0 ? 1 : clamp(dt * 6.5, 0, 1));
     this.feedback.cinematicRollDeg = lerp(this.feedback.cinematicRollDeg, inRiposte ? 5.0 : 0, dt <= 0 ? 1 : clamp(dt * 6.5, 0, 1));
 
     const radius = clamp(this.orbitDist + dist * 0.2 + this.feedback.cinematicZoom, 3.9, 11.2);
@@ -3005,7 +3178,7 @@ class FantasySkinnedActionLab {
   }
 
   // =========================================================================
-  // 14. 右侧 60fps 帧表、蒙皮剪辑与七通道遥测 HUD 同步
+  // 14. 右侧 60fps 帧表、Capcom 惯性混合与七通道遥测 HUD 同步
   // =========================================================================
   _syncHUD() {
     const e = this.enemy;
@@ -3013,6 +3186,7 @@ class FantasySkinnedActionLab {
     const fb = this.feedback;
     const pClip = this.playerFighter.runner.currentName || 'Sword_Idle';
     const eClip = this.enemyFighter.runner.currentName || 'Sword_Idle';
+    const blends = this.playerFighter.runner.getInertialStats().blendCount;
 
     this.dom.bossHpFill.style.width = `${((e.hp / e.maxHp) * 100).toFixed(1)}%`;
     this.dom.bossHpTrail.style.width = `${((e.hpTrail / e.maxHp) * 100).toFixed(1)}%`;
@@ -3021,13 +3195,13 @@ class FantasySkinnedActionLab {
     this.dom.bossPoiseFill.style.width = `${((e.poise / e.maxPoise) * 100).toFixed(1)}%`;
     this.dom.bossPoiseFill.classList.toggle('broken', e.state === 'deflected' || e.state === 'staggered');
     this.dom.bossPoiseText.textContent = e.state === 'deflected'
-      ? `荡刃大硬直 ${e.deflectedTimer.toFixed(1)}s`
+      ? `相杀掀翻 ${e.deflectedTimer.toFixed(1)}s`
       : e.state === 'staggered'
         ? `破韧硬直 ${e.staggerTimer.toFixed(1)}s`
         : `${Math.round(e.poise)} / ${e.maxPoise}`;
 
     if (e.state === 'deflected') {
-      this.dom.bossStateTag.textContent = '★ 偏斜大硬直 Hit_Knockback (按 R 处决)';
+      this.dom.bossStateTag.textContent = '★ 相杀掀翻 Hit_Knockback (按 R 处决)';
       this.dom.bossStateTag.className = 'boss-state-tag stagger';
     } else if (e.state === 'staggered') {
       this.dom.bossStateTag.textContent = '★ 破韧 Idle_Shield_Break (按 R 处决)';
@@ -3051,7 +3225,7 @@ class FantasySkinnedActionLab {
       pills.push('<span class="el-pill riposte">💀 按 R 发动两段贯胸拔剑处决</span>');
     }
     if (p.guardCounterWindow > 0) {
-      pills.push('<span class="el-pill riposte">🔥 按 K 爆发 360° 格挡防御反击</span>');
+      pills.push('<span class="el-pill riposte">🔥 角力就绪 · 按 K 震开 360° 防反</span>');
     }
     if (e.burnStack > 0) pills.push(`<span class="el-pill fire">🔥 灼烧 ${Math.round(e.burnStack)}%</span>`);
     if (e.frostStack > 0) pills.push(`<span class="el-pill ice">❄️ 霜冻 ${Math.round(e.frostStack)}%</span>`);
@@ -3062,23 +3236,26 @@ class FantasySkinnedActionLab {
     this.dom.playerHpText.textContent = `${Math.round(p.hp)} / ${p.maxHp}`;
     this.dom.playerStFill.style.width = `${((p.stamina / p.maxStamina) * 100).toFixed(1)}%`;
 
-    const flags = [`<span class="pflag ik">Clip: ${pClip}</span>`];
+    const flags = [
+      `<span class="pflag ik">IK:${p.twoHandMode}</span>`,
+      `<span class="pflag ik">${pClip}</span>`,
+    ];
     if ((p.state === 'quickstep' || p.state === 'roll') && p.actionDef && p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
-      flags.push(`<span class="pflag iframe">${p.state === 'quickstep' ? '11f 垫步无敌' : '13f 翻滚无敌'}</span>`);
+      flags.push(`<span class="pflag iframe">${p.state === 'quickstep' ? 'Dodge 无敌' : 'Roll 无敌'}</span>`);
     }
-    if (p.state === 'block') flags.push('<span class="pflag guard">持续格挡 Sword_Block</span>');
-    if (p.state === 'deflect' && p.actionDef && p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
-      flags.push('<span class="pflag deflect">45° 偏斜窗</span>');
+    if (p.state === 'block') flags.push('<span class="pflag guard">角力格挡 Ricasso</span>');
+    if (p.state === 'offset_slash' && p.actionDef && p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
+      flags.push('<span class="pflag deflect">相杀上捞窗</span>');
     }
     if (p.state === 'attack' && p.actionDef && p.actionDef.specialKind === 'armor' && p.actionFrame >= p.actionDef.specialStart && p.actionFrame <= p.actionDef.specialEnd) {
-      flags.push('<span class="pflag armor">8–24f 金光霸体</span>');
+      flags.push('<span class="pflag armor">三阶真蓄霸体</span>');
     }
     if (fb.hitstopRemaining > 0) {
-      flags.push(`<span class="pflag hitstop">顿帧 ${Math.ceil(fb.hitstopRemaining / FRAME_DT)}f</span>`);
+      flags.push(`<span class="pflag hitstop">活体顿帧 ${Math.ceil(fb.hitstopRemaining / FRAME_DT)}f</span>`);
     }
     this.dom.playerFlags.innerHTML = flags.join('');
 
-    this.dom.ikStatusBox.innerHTML = `真 3D 蒙皮骨骼状态：<b>${this.skinnedMeshCount} SkinnedMesh · 65 骨 AnimationMixer</b><br/>当前剪辑：<b>${pClip}</b> · 对手：<b>${eClip}</b>`;
+    this.dom.ikStatusBox.innerHTML = `Capcom 八大支柱：<b>C2 惯性混合 ${blends} 次 · 双手 IK [${p.twoHandMode}]</b><br/>当前剪辑：<b>${pClip}</b> · 真实步幅累计：<b>${this.rootMotionAccum.toFixed(2)}m</b>`;
 
     if (fb.lastCallout.timer > 0) {
       this.dom.calloutBanner.classList.add('show');
@@ -3101,7 +3278,7 @@ class FantasySkinnedActionLab {
       this.dom.fbActive.textContent = `${def.active}f`;
       this.dom.fbRecovery.textContent = `${def.recovery}f`;
       this.dom.fbCursor.style.left = `${((f / total) * 100).toFixed(1)}%`;
-      this.dom.framePhaseLabel.textContent = f < def.startup ? '阶段: Startup 前摇' : f < def.startup + def.active ? '阶段: Active 有效判定' : '阶段: Recovery 收招';
+      this.dom.framePhaseLabel.textContent = f < def.startup ? '阶段: Startup 慢蓄' : f < def.startup + def.active ? '阶段: Active 鞭甩判定' : '阶段: Recovery 拖刀/_Rec';
       if (def.specialKind) {
         this.dom.fbSpecial.style.display = 'block';
         this.dom.fbSpecial.className = `fb-special ${def.specialKind}`;
@@ -3111,14 +3288,14 @@ class FantasySkinnedActionLab {
         this.dom.fbSpecial.style.display = 'none';
       }
     } else if (p.state === 'block') {
-      this.dom.frameActionName.textContent = '持续格挡 Sword_Block (按住 L / 右键)';
+      this.dom.frameActionName.textContent = '半剑角力格挡 Power Clash (Ricasso)';
       this.dom.framePhaseLabel.textContent = '阶段: 免伤 85% · 接招 4f 滑退 0.45m';
       this.dom.frameCounter.textContent = 'HOLD';
       this.dom.fbStartup.style.width = '12%';
       this.dom.fbActive.style.width = '76%';
       this.dom.fbRecovery.style.width = '12%';
       this.dom.fbStartup.textContent = '举剑';
-      this.dom.fbActive.textContent = 'Sword_Block 格挡';
+      this.dom.fbActive.textContent = 'Ricasso 角力格挡';
       this.dom.fbRecovery.textContent = '收';
       this.dom.fbSpecial.style.display = 'block';
       this.dom.fbSpecial.className = 'fb-special guard';
@@ -3126,8 +3303,8 @@ class FantasySkinnedActionLab {
       this.dom.fbSpecial.style.width = '76%';
       this.dom.fbCursor.style.left = '50%';
     } else {
-      this.dom.frameActionName.textContent = '持剑戒备 Sword_Idle';
-      this.dom.framePhaseLabel.textContent = '阶段: 可瞬发招式 / 消费缓冲';
+      this.dom.frameActionName.textContent = `集中模式 · ${pClip}`;
+      this.dom.framePhaseLabel.textContent = pClip.endsWith('_Rec') ? '阶段: _Rec 卸力收势回架' : '阶段: 可瞬发招式 / 消费缓冲';
       this.dom.frameCounter.textContent = '0 / 0f';
       this.dom.fbStartup.style.width = '33%';
       this.dom.fbActive.style.width = '18%';
@@ -3156,12 +3333,12 @@ class FantasySkinnedActionLab {
       : `空 · 命中 ${fb.bufferHits}`;
     this.dom.mFlash.textContent = `${flashes} / 3 s⁻¹`;
     this.dom.mFlash.className = flashes >= 3 ? 'v warn' : 'v ok';
-    this.dom.mIkState.textContent = `${pClip} · ${e.state === 'deflected' ? '荡刃硬直' : e.state === 'down' ? '倒地' : e.state === 'rising' ? '起身' : '对峙'}`;
+    this.dom.mIkState.textContent = `${blends}次 · ${p.twoHandMode}`;
   }
 }
 
 async function boot() {
-  const lab = new FantasySkinnedActionLab();
+  const lab = new FantasyCapcomActionLab();
   await lab.init();
 }
 

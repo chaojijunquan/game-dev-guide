@@ -7,14 +7,16 @@ verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本：
   3. 12 份 field-cases-*.md 实战经验零丢失检查（总计 >= 1730 条，支持 --source-zip 逐类核验）
   4. 24 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
   5. 11 个可执行 CLI 脚本存在性与语法检查
-  6. 4 个 HTML 交互实验室、离线 Three.js ES 模块依赖、rig_loader.js 与 16 份 CC0 .glb 3D 资产（总计 < 8 MB）存在性与合法性检查
+  6. 4 个 HTML 交互实验室、离线 Three.js ES 模块依赖、rig_loader.js、ual_root_motion.json 与 16 份 CC0 .glb 3D 资产（ual_combat_rig >= 70 剪辑，总计 < 8 MB）存在性与合法性检查
   7. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
   8. 11 张多帧 GIF + 1 张实验室截图 + 30 张浅/深双套高清图解 PNG 存在性与尺寸检查
 """
 from __future__ import annotations
 
 import argparse
+import json
 import re
+import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -142,6 +144,7 @@ REQUIRED_LAB_FILES: list[str] = [
     "demo/vendor/BufferGeometryUtils.js",
     "demo/vendor/LICENSE-three.txt",
     "demo/assets/models/ATTRIBUTION.md",
+    "demo/assets/models/ual_root_motion.json",
 ]
 
 REQUIRED_GLB_FILES: list[str] = [
@@ -164,6 +167,7 @@ REQUIRED_GLB_FILES: list[str] = [
 ]
 
 MAX_GLB_TOTAL_BYTES = 8 * 1024 * 1024  # 8 MB hard cap
+MIN_RIG_ANIMATIONS = 70
 
 TAGGED_BULLET_RE = re.compile(r"^\s*- \[(?:要求|否决|坑|做法|流程|默认)\]", re.MULTILINE)
 FENCE_RE = re.compile(r"```[\s\S]*?```", re.MULTILINE)
@@ -505,22 +509,58 @@ def check_images_and_pages() -> None:
                 errors.append(f"[DIAGRAM] Cannot open images/diagrams/{theme}/{fname}: {exc}")
 
 
-def check_glb_assets() -> tuple[int, int]:
+def check_glb_assets() -> tuple[int, int, int, int]:
     models_dir = ROOT / "demo" / "assets" / "models"
     if not models_dir.is_dir():
         errors.append("[GLB] Missing demo/assets/models/ directory")
-        return 0, 0
+        return 0, 0, 0, 0
 
+    rig_anim_count = 0
     for fname in REQUIRED_GLB_FILES:
         p = models_dir / fname
         if not p.is_file() or p.stat().st_size < 1024:
             errors.append(f"[GLB] Missing or tiny GLB asset: demo/assets/models/{fname}")
             continue
-        header = p.read_bytes()[:4]
+        raw = p.read_bytes()
+        header = raw[:4]
         if header != b"glTF":
             errors.append(
                 f"[GLB] Invalid binary glTF magic {header!r} in demo/assets/models/{fname}"
             )
+            continue
+        if fname == "ual_combat_rig.glb":
+            try:
+                if len(raw) < 20:
+                    raise ValueError("Truncated GLB header")
+                chunk_len, chunk_type = struct.unpack_from("<II", raw, 12)
+                if chunk_type != 0x4E4F534A:  # 'JSON'
+                    raise ValueError(f"Expected JSON chunk 0x4E4F534A, got {hex(chunk_type)}")
+                gltf = json.loads(raw[20:20 + chunk_len].decode("utf-8"))
+                rig_anim_count = len(gltf.get("animations", []))
+                if rig_anim_count < MIN_RIG_ANIMATIONS:
+                    errors.append(
+                        f"[GLB] demo/assets/models/ual_combat_rig.glb has {rig_anim_count} animations "
+                        f"(< {MIN_RIG_ANIMATIONS} required)"
+                    )
+            except Exception as exc:
+                errors.append(f"[GLB] Failed to parse ual_combat_rig.glb JSON chunk: {exc}")
+
+    rm_count = 0
+    rm_path = models_dir / "ual_root_motion.json"
+    if not rm_path.is_file():
+        errors.append("[GLB] Missing demo/assets/models/ual_root_motion.json")
+    else:
+        try:
+            rm_data = json.loads(rm_path.read_text(encoding="utf-8"))
+            if not isinstance(rm_data, dict) or len(rm_data) < MIN_RIG_ANIMATIONS:
+                errors.append(
+                    f"[GLB] demo/assets/models/ual_root_motion.json invalid or too few entries "
+                    f"({len(rm_data) if isinstance(rm_data, dict) else type(rm_data).__name__})"
+                )
+            else:
+                rm_count = len(rm_data)
+        except Exception as exc:
+            errors.append(f"[GLB] Cannot parse demo/assets/models/ual_root_motion.json: {exc}")
 
     all_glbs = sorted(models_dir.glob("*.glb"))
     total_bytes = sum(p.stat().st_size for p in all_glbs)
@@ -529,7 +569,7 @@ def check_glb_assets() -> tuple[int, int]:
             f"[GLB] Total size of demo/assets/models/*.glb is {total_bytes / (1024 * 1024):.2f} MB "
             f"(>= {MAX_GLB_TOTAL_BYTES / (1024 * 1024):.0f} MB limit)"
         )
-    return len(all_glbs), total_bytes
+    return len(all_glbs), total_bytes, rig_anim_count, rm_count
 
 
 def main() -> None:
@@ -551,7 +591,7 @@ def main() -> None:
     check_cli_scripts()
     check_markdown_links()
     check_images_and_pages()
-    glb_count, glb_bytes = check_glb_assets()
+    glb_count, glb_bytes, rig_anim_count, rm_count = check_glb_assets()
 
     if errors:
         print(f"[FAIL] Repository gate failed with {len(errors)} error(s):")
@@ -565,7 +605,8 @@ def main() -> None:
         f"15 self-contained skills (<=60 lines, strict frontmatter), "
         f"{total_entries} field-case entries{zip_note}, "
         "24 byte-synced engine examples, 11 valid CLI scripts, "
-        f"4 HTML labs + Three.js ES modules + rig_loader + {glb_count} CC0 GLB models ({glb_bytes / (1024 * 1024):.2f} MB < 8 MB), "
+        f"4 HTML labs + Three.js ES modules + rig_loader + {glb_count} CC0 GLB models "
+        f"({rig_anim_count} animations, {rm_count} root-motion curves, {glb_bytes / (1024 * 1024):.2f} MB < 8 MB), "
         "0 broken Markdown links/anchors, 42 valid visual assets (30 PNG diagrams + 11 multi-frame GIFs + 1 lab screenshot)."
     )
 

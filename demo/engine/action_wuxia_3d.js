@@ -3,6 +3,7 @@ import {
   loadCombatAssets,
   createStudioEnvMap,
   spawnFighter,
+  sampleRootMotionDelta,
   SwordTrailRibbon,
   GhostAfterimagePool,
   showFileProtocolNotice,
@@ -10,6 +11,7 @@ import {
 
 const FIXED_DT = 1 / 60;
 const ARENA_RADIUS = 10.2;
+const LOOP_SEC = 5.5;
 const ONLINE_DEMO_URL = 'https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-3d.html';
 
 const WEAPONS = {
@@ -17,15 +19,10 @@ const WEAPONS = {
     id: 'tangdao',
     name: '唐横刀 · 疾风拼刀',
     specialName: '切手·识破',
+    twoHandIdle: 'pommel',
     lightDmg: 6,
     lightPosture: 9,
-    lightRange: 3.2,
-    lightStartup: 6,
-    lightActive: 5,
-    lightRecovery: 10,
-    specialStartup: 3,
-    specialActive: 10,
-    specialRecovery: 14,
+    lightRange: 3.15,
     parryPostureBonus: 1.0,
     taijiWindowBonus: 0,
     taijiPostureMult: 1.0,
@@ -37,15 +34,10 @@ const WEAPONS = {
     id: 'spear',
     name: '长枪 · 蓝霸体突刺',
     specialName: '蓝霸体贯刺',
+    twoHandIdle: 'pommel',
     lightDmg: 8,
     lightPosture: 11,
-    lightRange: 4.3,
-    lightStartup: 8,
-    lightActive: 6,
-    lightRecovery: 13,
-    specialStartup: 11,
-    specialActive: 9,
-    specialRecovery: 17,
+    lightRange: 4.2,
     parryPostureBonus: 0.92,
     taijiWindowBonus: 0,
     taijiPostureMult: 1.0,
@@ -57,15 +49,10 @@ const WEAPONS = {
     id: 'taiji',
     name: '太极剑 · 卸势化劲',
     specialName: '两仪剑气',
+    twoHandIdle: 'off',
     lightDmg: 6,
     lightPosture: 10,
-    lightRange: 3.4,
-    lightStartup: 7,
-    lightActive: 5,
-    lightRecovery: 11,
-    specialStartup: 6,
-    specialActive: 9,
-    specialRecovery: 13,
+    lightRange: 3.35,
     parryPostureBonus: 1.08,
     taijiWindowBonus: 0.14,
     taijiPostureMult: 1.35,
@@ -92,7 +79,7 @@ function createRng(seed) {
 }
 
 // =========================================================================
-// 1. Web Audio 东方武侠合成音效引擎（默认静音防 autoplay 报错）
+// 1. Web Audio 东方武侠 × 斗气合成音效引擎（默认静音防 autoplay 报错）
 // =========================================================================
 class WuxiaAudio {
   constructor() {
@@ -130,7 +117,7 @@ class WuxiaAudio {
     this.enabled = !this.enabled;
     if (this.enabled) {
       this.ensureContext();
-      this.playParry(1);
+      this.playParry(1, true);
     }
     return this.enabled;
   }
@@ -157,29 +144,62 @@ class WuxiaAudio {
     src.stop(now + 0.24);
   }
 
-  playParry(streak) {
+  playParry(streak, isPerfect = false) {
     if (!this.enabled || !this.ensureContext()) return;
     const now = this.ctx.currentTime;
-    const cents = Math.min(Math.max(0, streak - 1), 8) * 40;
+    const cents = Math.min(Math.max(0, streak - 1), 8) * 40 + (isPerfect ? 120 : 0);
     const pitchMult = Math.pow(2, cents / 1200);
-    const freqs = [1180, 2410, 3890];
+    const freqs = isPerfect ? [1320, 2640, 4180, 5280] : [1180, 2410, 3890];
 
     freqs.forEach((base, idx) => {
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = idx === 0 ? 'triangle' : 'sine';
       const f = base * pitchMult;
-      osc.frequency.setValueAtTime(f * 1.03, now);
-      osc.frequency.exponentialRampToValueAtTime(f, now + 0.04);
-      const amp = idx === 0 ? 0.26 : idx === 1 ? 0.2 : 0.13;
+      osc.frequency.setValueAtTime(f * 1.04, now);
+      osc.frequency.exponentialRampToValueAtTime(f, now + 0.05);
+      const amp = (isPerfect ? 0.3 : 0.24) / (idx * 0.6 + 1);
       gain.gain.setValueAtTime(amp, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + (0.28 - idx * 0.05));
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (isPerfect ? 0.36 : 0.26) - idx * 0.04);
       osc.connect(gain);
       gain.connect(this.master);
       osc.start(now);
-      osc.stop(now + 0.32);
+      osc.stop(now + 0.4);
     });
     this.playSlash(false);
+  }
+
+  playDriveRush() {
+    if (!this.enabled || !this.ensureContext()) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(240, now);
+    osc.frequency.exponentialRampToValueAtTime(860, now + 0.16);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(now);
+    osc.stop(now + 0.24);
+    this.playSlash(true);
+  }
+
+  playDriveImpact(release = false) {
+    if (!this.enabled || !this.ensureContext()) return;
+    const now = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    sub.type = release ? 'sawtooth' : 'triangle';
+    sub.frequency.setValueAtTime(release ? 145 : 95, now);
+    sub.frequency.exponentialRampToValueAtTime(release ? 38 : 195, now + 0.28);
+    g.gain.setValueAtTime(release ? 0.44 : 0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    sub.connect(g);
+    g.connect(this.master);
+    sub.start(now);
+    sub.stop(now + 0.34);
   }
 
   playSeeThrough() {
@@ -293,7 +313,7 @@ class WuxiaAudio {
 }
 
 // =========================================================================
-// 2. 程序化水墨青石纹理与武侠印章贴图工厂（零外部图片依赖）
+// 2. 程序化水墨青石纹理与斗气/印章贴图工厂（零外部图片依赖）
 // =========================================================================
 const TextureFactory = {
   createArenaFloor() {
@@ -313,7 +333,6 @@ const TextureFactory = {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, size, size);
 
-    // 青石板同心砖缝与放射纹
     ctx.strokeStyle = 'rgba(135, 200, 185, 0.22)';
     ctx.lineWidth = 2.6;
     [130, 238, 352, 452, 492].forEach((r) => {
@@ -329,7 +348,6 @@ const TextureFactory = {
       ctx.stroke();
     }
 
-    // 中央水墨太极石雕
     ctx.save();
     ctx.translate(cx, cy);
     ctx.globalAlpha = 0.28;
@@ -349,7 +367,6 @@ const TextureFactory = {
     ctx.fill();
     ctx.restore();
 
-    // 八卦金石纹
     ctx.save();
     ctx.translate(cx, cy);
     ctx.strokeStyle = 'rgba(225, 202, 132, 0.26)';
@@ -376,7 +393,6 @@ const TextureFactory = {
     }
     ctx.restore();
 
-    // 水墨微湿苍苔斑驳
     const rng = createRng(4099);
     for (let i = 0; i < 480; i++) {
       const r = rng() * 485;
@@ -449,6 +465,46 @@ const TextureFactory = {
       ctx.arc(0, 0, 214, i * Math.PI * 0.5 + 0.12, i * Math.PI * 0.5 + 0.85);
       ctx.stroke();
     }
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  },
+
+  // 街霸6 Drive Impact 风格浓墨朱砂霸体旋涡贴图
+  createInkImpactRing() {
+    const s = 512;
+    const c = document.createElement('canvas');
+    c.width = s;
+    c.height = s;
+    const ctx = c.getContext('2d');
+    const cx = s / 2;
+    const cy = s / 2;
+
+    const grad = ctx.createRadialGradient(cx, cy, 35, cx, cy, 248);
+    grad.addColorStop(0, 'rgba(12, 8, 12, 0.88)');
+    grad.addColorStop(0.55, 'rgba(198, 38, 46, 0.62)');
+    grad.addColorStop(0.82, 'rgba(255, 198, 92, 0.35)');
+    grad.addColorStop(1, 'rgba(12, 8, 12, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, s, s);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI * 2) / 12;
+      ctx.strokeStyle = i % 2 === 0 ? '#12080a' : '#ff5a52';
+      ctx.lineWidth = i % 2 === 0 ? 14 : 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, 145 + (i % 3) * 24, a, a + 0.42);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffe394';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 198, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
 
     const tex = new THREE.CanvasTexture(c);
@@ -609,7 +665,7 @@ const TextureFactory = {
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, w, h);
 
-    ctx.font = '900 52px "Microsoft YaHei", "Noto Sans SC", sans-serif';
+    ctx.font = '900 50px "Microsoft YaHei", "Noto Sans SC", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 10;
@@ -619,7 +675,7 @@ const TextureFactory = {
     ctx.fillText(text, w / 2, subText ? 48 : 64);
 
     if (subText) {
-      ctx.font = '800 26px Consolas, "Microsoft YaHei", sans-serif';
+      ctx.font = '800 25px Consolas, "Microsoft YaHei", sans-serif';
       ctx.lineWidth = 6;
       ctx.strokeText(subText, w / 2, 96);
       ctx.fillStyle = '#e7f8f4';
@@ -634,12 +690,14 @@ const TextureFactory = {
 };
 
 // =========================================================================
-// 3. 七通道 FeedbackDirector（严格遵循 game-hit-feel-guide 护栏）
+// 3. 七通道 FeedbackDirector（严格遵循 game-hit-feel-guide 护栏 + 活体顿帧角色元信息）
 // =========================================================================
 class FeedbackDirector {
   constructor() {
     this.realTime = 0;
     this.hitstopRemaining = 0;
+    this.hitstopVictim = 'boss';
+    this.hitstopDir = { x: 1, z: 0 };
     this.hitstopHistory = [];
     this.flashHistory = [];
     this.trauma = 0;
@@ -651,11 +709,14 @@ class FeedbackDirector {
     this.cameraZoom = 0;
     this.cinematicBars = 0;
     this.cinematicTarget = 0;
+    this.perfectParrySlowTimer = 0;
   }
 
   reset() {
     this.realTime = 0;
     this.hitstopRemaining = 0;
+    this.hitstopVictim = 'boss';
+    this.hitstopDir = { x: 1, z: 0 };
     this.hitstopHistory.length = 0;
     this.flashHistory.length = 0;
     this.trauma = 0;
@@ -666,6 +727,7 @@ class FeedbackDirector {
     this.cameraZoom = 0;
     this.cinematicBars = 0;
     this.cinematicTarget = 0;
+    this.perfectParrySlowTimer = 0;
   }
 
   getHitstopBudgetUsedMs() {
@@ -686,24 +748,33 @@ class FeedbackDirector {
     return count;
   }
 
-  requestHitstop(frames) {
+  requestHitstop(frames, victim = 'boss', dir = null) {
     const reqMs = (frames / 60) * 1000;
     const usedMs = this.getHitstopBudgetUsedMs();
     const availMs = Math.max(0, 300 - usedMs);
     const grantedMs = Math.min(reqMs, availMs);
     if (grantedMs >= 8) {
       const grantedSec = grantedMs / 1000;
-      if (grantedSec > this.hitstopRemaining) this.hitstopRemaining = grantedSec;
+      if (grantedSec > this.hitstopRemaining) {
+        this.hitstopRemaining = grantedSec;
+        this.hitstopVictim = victim;
+        if (dir) this.hitstopDir = dir;
+      }
       this.hitstopHistory.push({ t: this.realTime, ms: grantedMs });
     }
     return grantedMs;
+  }
+
+  triggerPerfectParrySlow(durationSec = 0.22) {
+    this.perfectParrySlowTimer = Math.max(this.perfectParrySlowTimer, durationSec);
+    this.cameraZoomTarget = Math.max(this.cameraZoomTarget, 0.42);
   }
 
   requestScreenFlash(colorHex, strength) {
     if (this.getFlashCountLastSecond() >= 3) return false;
     this.flashHistory.push(this.realTime);
     this.flashColor = colorHex;
-    this.flashIntensity = Math.max(this.flashIntensity, clamp(strength, 0.08, 0.48));
+    this.flashIntensity = Math.max(this.flashIntensity, clamp(strength, 0.08, 0.44));
     return true;
   }
 
@@ -743,6 +814,13 @@ class FeedbackDirector {
     while (this.flashHistory.length && this.flashHistory[0] < cutoff) this.flashHistory.shift();
     while (this.inputBuffer.length && this.inputBuffer[0].expiresAt < this.realTime) this.inputBuffer.shift();
 
+    if (this.perfectParrySlowTimer > 0) {
+      this.perfectParrySlowTimer = Math.max(0, this.perfectParrySlowTimer - dt);
+      if (this.perfectParrySlowTimer === 0 && this.cinematicTarget < 0.5) {
+        this.cameraZoomTarget = 0;
+      }
+    }
+
     if (this.hitstopRemaining > 0) {
       this.hitstopRemaining = Math.max(0, this.hitstopRemaining - dt);
       if (this.hitstopRemaining === 0 && this.pendingImpulses.length > 0) {
@@ -770,7 +848,15 @@ class FeedbackDirector {
   getBufferSummary() {
     if (!this.inputBuffer.length) return '空';
     const labels = {
-      light: 'J斩', special: 'K技', parry: 'F弹', taiji: 'Q卸', disarm: 'E振', leap: '踏刃', execute: 'R一闪',
+      light: 'J斩',
+      special: 'K技',
+      parry: 'F招',
+      rush: '生冲',
+      impact: '墨霸',
+      taiji: 'Q卸',
+      disarm: 'E振',
+      leap: '踏刃',
+      execute: 'R一闪',
     };
     return this.inputBuffer
       .map((it) => `${labels[it.action] || it.action} ${Math.max(0, Math.round((it.expiresAt - this.realTime) * 1000))}ms`)
@@ -779,7 +865,7 @@ class FeedbackDirector {
 }
 
 // =========================================================================
-// 4. 月夜青竹水墨庭院 & 65 骨真蒙皮双武侠场景
+// 4. 月夜青竹水墨庭院 & 65 骨真蒙皮双武侠场景（Capcom 八大支柱接入）
 // =========================================================================
 class WuxiaScene3D {
   constructor(canvas, assets) {
@@ -877,7 +963,6 @@ class WuxiaScene3D {
   }
 
   _initCourtyard() {
-    // 微反光青石板双层演武圆台
     const floorTex = TextureFactory.createArenaFloor();
     const topGeo = new THREE.CylinderGeometry(ARENA_RADIUS + 0.5, ARENA_RADIUS + 0.85, 0.58, 56);
     const topMat = new THREE.MeshStandardMaterial({
@@ -907,7 +992,6 @@ class WuxiaScene3D {
     ground.position.y = -1.06;
     this.scene.add(ground);
 
-    // 双层水墨远山剪影环
     const addMountainRing = (radius, heightBase, amp, color, opacity, yOff) => {
       const geo = new THREE.CylinderGeometry(radius, radius + 3, heightBase, 64, 1, true);
       const pos = geo.attributes.position;
@@ -935,7 +1019,6 @@ class WuxiaScene3D {
     addMountainRing(44, 14, 4.2, 0x132629, 0.74, -1.0);
     addMountainRing(56, 20, 6.0, 0x1c373a, 0.46, 0.5);
 
-    // 水墨皓月与柔晕
     const moon = new THREE.Mesh(
       new THREE.CircleGeometry(4.2, 32),
       new THREE.MeshBasicMaterial({ color: 0xecfbf3, transparent: true, opacity: 0.85, fog: false })
@@ -950,7 +1033,6 @@ class WuxiaScene3D {
     moonHalo.position.set(-13, 12.2, -35.2);
     this.scene.add(moonHalo);
 
-    // CC0 Rock1.glb / Rock2.glb 青黛假山石群
     const rockSpecs = [
       { model: 'Rock1', pos: [-9.2, -0.1, -6.4], scale: 1.55, rotY: 0.6 },
       { model: 'Rock2', pos: [8.9, -0.12, -6.8], scale: 1.7, rotY: 2.1 },
@@ -967,10 +1049,7 @@ class WuxiaScene3D {
           o.castShadow = true;
           o.receiveShadow = true;
           o.material = new THREE.MeshStandardMaterial({
-            color: 0x263a3a,
-            roughness: 0.82,
-            metalness: 0.1,
-            envMapIntensity: 0.9,
+            color: 0x263a3a, roughness: 0.82, metalness: 0.1, envMapIntensity: 0.9,
           });
         }
       });
@@ -980,7 +1059,6 @@ class WuxiaScene3D {
       this.scene.add(rock);
     }
 
-    // 四盏古典暖光石灯笼
     const lanternMat = new THREE.MeshStandardMaterial({ color: 0x293b3c, roughness: 0.78, metalness: 0.12 });
     const glowMat = new THREE.MeshBasicMaterial({ color: 0xffd788 });
     const lanternAngles = [Math.PI * 0.23, Math.PI * 0.77, -Math.PI * 0.25, -Math.PI * 0.75];
@@ -1019,11 +1097,7 @@ class WuxiaScene3D {
 
     const stalkGeo = new THREE.CylinderGeometry(0.09, 0.12, 11.4, 7);
     stalkGeo.translate(0, 5.7, 0);
-    const stalkMat = new THREE.MeshStandardMaterial({
-      color: 0x24624a,
-      roughness: 0.54,
-      metalness: 0.1,
-    });
+    const stalkMat = new THREE.MeshStandardMaterial({ color: 0x24624a, roughness: 0.54, metalness: 0.1 });
     this.bambooStalks = new THREE.InstancedMesh(stalkGeo, stalkMat, count);
     this.bambooStalks.castShadow = true;
     this.scene.add(this.bambooStalks);
@@ -1037,11 +1111,7 @@ class WuxiaScene3D {
     const leafBladeGeo = new THREE.PlaneGeometry(0.18, 1.35);
     leafBladeGeo.translate(0, 0.65, 0);
     const crownMat = new THREE.MeshStandardMaterial({
-      color: 0x358763,
-      emissive: 0x0d281f,
-      emissiveIntensity: 0.35,
-      roughness: 0.66,
-      side: THREE.DoubleSide,
+      color: 0x358763, emissive: 0x0d281f, emissiveIntensity: 0.35, roughness: 0.66, side: THREE.DoubleSide,
     });
     this.bambooCrowns = new THREE.InstancedMesh(leafBladeGeo, crownMat, count * 6);
     this.scene.add(this.bambooCrowns);
@@ -1051,9 +1121,7 @@ class WuxiaScene3D {
       const rad = ARENA_RADIUS + 2.0 + this.rng() * 7.8;
       let x = Math.cos(ang) * rad;
       let z = Math.sin(ang) * rad;
-      if (z > 3.8 && Math.abs(x) < 6.8) {
-        x += x >= 0 ? 6.8 : -6.8;
-      }
+      if (z > 3.8 && Math.abs(x) < 6.8) x += x >= 0 ? 6.8 : -6.8;
       this.bambooMeta.push({
         x,
         z,
@@ -1121,11 +1189,7 @@ class WuxiaScene3D {
     const count = 135;
     const geo = new THREE.PlaneGeometry(0.28, 0.08);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x67d8a7,
-      emissive: 0x164433,
-      emissiveIntensity: 0.4,
-      side: THREE.DoubleSide,
-      roughness: 0.5,
+      color: 0x67d8a7, emissive: 0x164433, emissiveIntensity: 0.4, side: THREE.DoubleSide, roughness: 0.5,
     });
     this.leavesMesh = new THREE.InstancedMesh(geo, mat, count);
     this.scene.add(this.leavesMesh);
@@ -1240,9 +1304,8 @@ class WuxiaScene3D {
     this.execBannerTimer = 0;
   }
 
-  // 构建 65 骨真蒙皮双武侠（青玉墨衫剑客 vs 绯衣玄甲刀客）
   _initSkinnedFighters() {
-    // ① 青玉墨衫江湖剑客（主角）
+    // ① 青玉墨衫江湖剑客（双手二骨 IK + VerletCapeSolver 披风）
     this.playerFighter = spawnFighter(this.assets, {
       bodyColor: 0x274d50,
       bodyMetalness: 0.24,
@@ -1259,10 +1322,10 @@ class WuxiaScene3D {
       capeColor: 0xdff5ee,
       scale: 1.0,
       initialClip: 'Sword_Idle',
+      twoHandMode: 'pommel',
     });
     this.scene.add(this.playerFighter.root);
 
-    // 东方侠客竹编斗笠 + 垂纱（精校贴合 UAL Head 骨骼）
     if (this.playerFighter.bones.Head) {
       const hatGroup = new THREE.Group();
       hatGroup.position.set(0, 0.145, 0.008);
@@ -1300,12 +1363,12 @@ class WuxiaScene3D {
       this.playerFighter.bones.Head.add(hatGroup);
     }
 
-    // 侠客飘逸青玉腰带与双垂带（挂载于 spine_01）
+    // 侠客飘逸青玉腰带与延迟追随双垂带（CEDEC 2024 顿帧不冻）
+    this.sashAngle = 0.18;
+    this.sashVel = 0;
     if (this.playerFighter.bones.spine_01) {
       const sashGroup = new THREE.Group();
-      const sashMat = new THREE.MeshStandardMaterial({
-        color: 0x162d30, roughness: 0.6, metalness: 0.15,
-      });
+      const sashMat = new THREE.MeshStandardMaterial({ color: 0x162d30, roughness: 0.6, metalness: 0.15 });
       const jadeMat = new THREE.MeshStandardMaterial({
         color: 0x5fe0b5, emissive: 0x185745, emissiveIntensity: 0.35, roughness: 0.22, metalness: 0.4,
       });
@@ -1317,9 +1380,7 @@ class WuxiaScene3D {
       jadePendant.position.set(0.12, -0.07, 0.12);
       sashGroup.add(jadePendant);
 
-      const ribbonMat = new THREE.MeshStandardMaterial({
-        color: 0xdff8f0, roughness: 0.55, side: THREE.DoubleSide,
-      });
+      const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xdff8f0, roughness: 0.55, side: THREE.DoubleSide });
       this.sashRibbonL = new THREE.Mesh(new THREE.PlaneGeometry(0.065, 0.58), ribbonMat);
       this.sashRibbonL.position.set(-0.11, -0.3, -0.14);
       sashGroup.add(this.sashRibbonL);
@@ -1330,26 +1391,30 @@ class WuxiaScene3D {
       this.playerFighter.bones.spine_01.add(sashGroup);
     }
 
-    // 为主角构建三套 hand_r 可切换兵器（Katana / 精钢长枪 / Sword）
     this.playerWeapons = {};
     this._initExtraPlayerWeapons();
 
-    // 玩家长枪蓝霸体气焰罩
+    // 玩家长枪蓝霸体气焰罩 + 浓墨朱砂 Drive Impact 霸体气罩
     this.playerBlueAura = new THREE.Mesh(
       new THREE.CylinderGeometry(0.55, 0.72, 1.95, 20, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0x54c5ff,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
+        color: 0x54c5ff, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
       })
     );
     this.playerBlueAura.position.y = 1.0;
     this.playerFighter.root.add(this.playerBlueAura);
 
-    // ② 绯衣玄甲刀客（对手 Boss · 断岳）
+    this.playerImpactAura = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.68, 0.92, 2.05, 22, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xff4b47, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
+      })
+    );
+    this.playerImpactAura.position.y = 1.02;
+    this.playerFighter.root.add(this.playerImpactAura);
+
+    // ② 绯衣玄甲刀客（Boss · 断岳）
     this.bossFighter = spawnFighter(this.assets, {
       bodyColor: 0x1b1e27,
       bodyMetalness: 0.62,
@@ -1369,10 +1434,11 @@ class WuxiaScene3D {
       capeColor: 0x871d29,
       scale: 1.12,
       initialClip: 'Sword_Idle',
+      twoHandMode: 'pommel',
     });
     this.scene.add(this.bossFighter.root);
 
-    // 独立飞出真 3D Katana.glb（红光振刀时从 Boss 右手挑飞自旋插地！）
+    // 独立飞出真 3D Katana.glb（红光振刀高空挑飞自旋插地）
     const flyClone = this.assets.cloneModel('Katana');
     this.flyingBlade = new THREE.Group();
     if (flyClone) {
@@ -1397,16 +1463,11 @@ class WuxiaScene3D {
     this.flyingBlade.visible = false;
     this.scene.add(this.flyingBlade);
 
-    // Boss 蓝霸体光罩 + 地面冰蓝符文环 + 头顶红「危」+ 胸前「破」印
     this.bossBlueAura = new THREE.Mesh(
       new THREE.CylinderGeometry(0.68, 0.88, 2.05, 22, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0x3ec6ff,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
+        color: 0x3ec6ff, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
       })
     );
     this.bossBlueAura.position.y = 1.05;
@@ -1415,12 +1476,8 @@ class WuxiaScene3D {
     this.bossBlueRing = new THREE.Mesh(
       new THREE.RingGeometry(0.82, 1.18, 32),
       new THREE.MeshBasicMaterial({
-        color: 0x79dcff,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
+        color: 0x79dcff, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
       })
     );
     this.bossBlueRing.rotation.x = -Math.PI / 2;
@@ -1430,9 +1487,7 @@ class WuxiaScene3D {
     this.perilSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: TextureFactory.createKanjiSpriteTexture('危', '#ff4949', 'rgba(255, 65, 65, 0.88)', false),
-        transparent: true,
-        opacity: 0,
-        depthTest: false,
+        transparent: true, opacity: 0, depthTest: false,
       })
     );
     this.perilSprite.position.set(0, 2.42, 0);
@@ -1443,9 +1498,7 @@ class WuxiaScene3D {
     this.breakPoint = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: TextureFactory.createKanjiSpriteTexture('破', '#ffe18c', 'rgba(235, 38, 42, 0.95)', true),
-        transparent: true,
-        opacity: 0,
-        depthTest: false,
+        transparent: true, opacity: 0, depthTest: false,
       })
     );
     this.breakPoint.position.set(0, 1.18, 0.46);
@@ -1453,14 +1506,13 @@ class WuxiaScene3D {
     this.breakPoint.renderOrder = 65;
     this.bossFighter.root.add(this.breakPoint);
 
-    // Catmull-Rom 刀光丝带与真 3D 蒙皮人形残影池
     this.playerTrail = new SwordTrailRibbon(this.scene, {
-      maxSamples: 15, subdivisions: 3, lifetime: 0.22, color: 0x5fe0b5, tipColor: 0xfff3c4,
+      maxSamples: 16, subdivisions: 3, lifetime: 0.22, color: 0x5fe0b5, tipColor: 0xfff3c4,
     });
     this.bossTrail = new SwordTrailRibbon(this.scene, {
       maxSamples: 13, subdivisions: 3, lifetime: 0.2, color: 0xff5252, tipColor: 0xffe4b8,
     });
-    this.ghosts = new GhostAfterimagePool(this.scene, 12);
+    this.ghosts = new GhostAfterimagePool(this.scene, 14);
 
     this.skinnedMeshCount =
       (this.playerFighter.skinnedMeshes?.length || 0) +
@@ -1471,13 +1523,11 @@ class WuxiaScene3D {
     const handR = this.playerFighter.bones.hand_r;
     if (!handR) return;
 
-    // 唐横刀：直接使用 spawnFighter 已校准的 Katana.glb
     this.playerWeapons.tangdao = {
       group: this.playerFighter.weaponGroup,
       anchors: this.playerFighter.weaponAnchors,
     };
 
-    // 太极剑：克隆真实 Sword.glb 并与 Katana 同掌心坐标轴精准对齐
     const taijiGroup = new THREE.Group();
     taijiGroup.position.copy(this.playerFighter.weaponGroup.position);
     taijiGroup.rotation.copy(this.playerFighter.weaponGroup.rotation);
@@ -1491,8 +1541,7 @@ class WuxiaScene3D {
       const ct = new THREE.Vector3();
       b.getSize(sz);
       b.getCenter(ct);
-      const targetLen = 1.16;
-      const sc = targetLen / Math.max(sz.x, sz.y, sz.z, 1e-4);
+      const sc = 1.16 / Math.max(sz.x, sz.y, sz.z, 1e-4);
       swordSrc.scale.multiplyScalar(sc);
       swordSrc.updateMatrixWorld(true);
       const b2 = new THREE.Box3().setFromObject(swordSrc);
@@ -1531,7 +1580,6 @@ class WuxiaScene3D {
     handR.add(taijiGroup);
     this.playerWeapons.taiji = { group: taijiGroup, anchors: { base: tjBase, tip: tjTip } };
 
-    // 精钢长枪：乌木长杆 + 绯红流苏枪缨 + 菱形寒芒枪尖
     const spearGroup = new THREE.Group();
     spearGroup.position.copy(this.playerFighter.weaponGroup.position);
     spearGroup.rotation.copy(this.playerFighter.weaponGroup.rotation);
@@ -1595,11 +1643,7 @@ class WuxiaScene3D {
     this.taijiDisc = new THREE.Mesh(
       new THREE.PlaneGeometry(3.8, 3.8),
       new THREE.MeshBasicMaterial({
-        map: TextureFactory.createTaijiDisc(),
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+        map: TextureFactory.createTaijiDisc(), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
       })
     );
     this.taijiDisc.rotation.x = -Math.PI / 2;
@@ -1610,11 +1654,7 @@ class WuxiaScene3D {
     this.taijiWave = new THREE.Mesh(
       new THREE.RingGeometry(1.15, 1.55, 36),
       new THREE.MeshBasicMaterial({
-        color: 0x7efae0,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+        color: 0x7efae0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
       })
     );
     this.taijiWave.rotation.x = -Math.PI / 2;
@@ -1622,14 +1662,21 @@ class WuxiaScene3D {
     this.taijiWave.renderOrder = 31;
     this.scene.add(this.taijiWave);
 
+    this.inkImpactDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.8, 3.8),
+      new THREE.MeshBasicMaterial({
+        map: TextureFactory.createInkImpactRing(), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
+      })
+    );
+    this.inkImpactDisc.rotation.x = -Math.PI / 2;
+    this.inkImpactDisc.position.y = 0.07;
+    this.inkImpactDisc.renderOrder = 33;
+    this.scene.add(this.inkImpactDisc);
+
     this.disarmRing = new THREE.Mesh(
       new THREE.PlaneGeometry(3.3, 3.3),
       new THREE.MeshBasicMaterial({
-        map: TextureFactory.createDisarmRing(),
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+        map: TextureFactory.createDisarmRing(), transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false,
       })
     );
     this.disarmRing.renderOrder = 45;
@@ -1638,18 +1685,15 @@ class WuxiaScene3D {
     this.leapRing = new THREE.Mesh(
       new THREE.RingGeometry(0.38, 1.05, 24),
       new THREE.MeshBasicMaterial({
-        color: 0x6ff5c8,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
+        color: 0x6ff5c8, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, depthWrite: false,
       })
     );
     this.leapRing.rotation.x = -Math.PI / 2;
     this.scene.add(this.leapRing);
 
     this.taijiTimer = 0;
+    this.inkImpactTimer = 0;
     this.disarmTimer = 0;
     this.leapRingTimer = 0;
   }
@@ -1659,11 +1703,7 @@ class WuxiaScene3D {
     const geo = new THREE.BoxGeometry(0.048, 0.048, 0.34);
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xffe082,
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
+        color: 0xffe082, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
       });
       const m = new THREE.Mesh(geo, mat);
       m.visible = false;
@@ -1696,12 +1736,8 @@ class WuxiaScene3D {
     const inner = Math.max(0.2, radius - (thick || 0.42));
     const geo = new THREE.RingGeometry(inner, radius, 22, 1, -Math.PI * 0.42, Math.PI * 0.84);
     const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.88,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
+      color: colorHex, transparent: true, opacity: 0.88, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false,
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.copy(pos);
@@ -1711,10 +1747,9 @@ class WuxiaScene3D {
   }
 
   spawnFloatingText(pos, text, color, subText, scaleMult) {
-    // 防止同位置/同帧连发两条飘字重叠：清理同区域尚未上浮的旧飘字
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i];
-      if (f.life > f.maxLife - 0.32 && Math.hypot(f.sprite.position.x - pos.x, f.sprite.position.z - pos.z) < 2.6) {
+      if (f.life > f.maxLife - 0.34 && Math.hypot(f.sprite.position.x - pos.x, f.sprite.position.z - pos.z) < 2.8) {
         this.scene.remove(f.sprite);
         f.sprite.material.dispose();
         f.tex.dispose();
@@ -1725,13 +1760,13 @@ class WuxiaScene3D {
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 1, depthTest: false });
     const sp = new THREE.Sprite(mat);
     const adjusted = pos.clone();
-    adjusted.y = clamp(adjusted.y, 1.65, 2.02);
+    adjusted.y = clamp(adjusted.y, 1.65, 2.0);
     sp.position.copy(adjusted);
     const sc = scaleMult || 1.0;
-    sp.scale.set(1.92 * sc, 0.65 * sc, 1);
+    sp.scale.set(1.9 * sc, 0.64 * sc, 1);
     sp.renderOrder = 120;
     this.scene.add(sp);
-    this.floaters.push({ sprite: sp, tex, life: 0.78, maxLife: 0.78, vy: 0.38 });
+    this.floaters.push({ sprite: sp, tex, life: 0.76, maxLife: 0.76, vy: 0.36 });
     if (this.floaters.length > 6) {
       const old = this.floaters.shift();
       this.scene.remove(old.sprite);
@@ -1741,13 +1776,22 @@ class WuxiaScene3D {
   }
 
   triggerTaijiEffect(pos) {
-    this.taijiTimer = 0.72;
+    this.taijiTimer = 0.74;
     this.taijiDisc.position.set(pos.x, 0.06, pos.z);
     this.taijiWave.position.set(pos.x, 0.08, pos.z);
     this.impactLight.color.setHex(0x6fffe0);
     this.impactLight.intensity = 4.2;
     this.impactLight.position.set(pos.x, 1.6, pos.z);
     this.burstLeaves(pos, 1.6);
+  }
+
+  triggerInkImpactEffect(pos) {
+    this.inkImpactTimer = 0.72;
+    this.inkImpactDisc.position.set(pos.x, 0.07, pos.z);
+    this.impactLight.color.setHex(0xff524c);
+    this.impactLight.intensity = 4.8;
+    this.impactLight.position.set(pos.x, 1.65, pos.z);
+    this.burstLeaves(pos, 2.0);
   }
 
   triggerDisarmEffect(pos) {
@@ -1766,7 +1810,7 @@ class WuxiaScene3D {
   }
 
   triggerExecutionVisual(playerPos, bossPos) {
-    this.execBannerTimer = 1.05;
+    this.execBannerTimer = 0.95;
     const mid = new THREE.Vector3().addVectors(playerPos, bossPos).multiplyScalar(0.5);
     mid.y = 1.35;
     this.spawnSlashArc(mid, 0.25, Math.PI * 0.46, 0.35, 3.2, 0xff4248, 0.46, 0.72);
@@ -1783,48 +1827,104 @@ class WuxiaScene3D {
     this.ghosts.spawn(this.playerFighter, { color: colorHex, opacity, duration });
   }
 
-  updateVfx(dt, sim, feedback, frozen) {
-    this.envTime += dt;
-    this.windGust = Math.max(0, this.windGust - dt * 1.4);
+  updateVfx(rawDt, simDt, sim, feedback, frozen) {
+    this.envTime += rawDt;
+    this.windGust = Math.max(0, this.windGust - rawDt * 1.4);
     this._updateBamboo(this.envTime);
-    this._updateLeaves(dt);
+    this._updateLeaves(rawDt);
 
     if (this.impactLight.intensity > 0.01) {
-      this.impactLight.intensity = Math.max(0, this.impactLight.intensity - dt * 11);
+      this.impactLight.intensity = Math.max(0, this.impactLight.intensity - rawDt * 11);
     }
 
-    // 同步双武侠变换与骨骼 AnimationMixer（顿帧时 mixer.timeScale = 0.02 呈现真实顶点级顿帧！）
+    // 同步双武侠坐标与专注模式锁敌 + 动量重心倾侧
     this.playerFighter.root.position.set(sim.player.x, sim.player.y, sim.player.z);
     this.playerFighter.root.rotation.y = sim.player.yaw;
     this.bossFighter.root.position.set(sim.boss.x, 0, sim.boss.z);
     this.bossFighter.root.rotation.y = sim.boss.yaw;
 
-    this.playerFighter.runner.setHitstop(frozen);
-    this.bossFighter.runner.setHitstop(frozen);
-    this.playerFighter.runner.update(dt);
-    this.bossFighter.runner.update(dt);
+    const bossFocus = new THREE.Vector3(sim.boss.x, 1.35, sim.boss.z);
+    const playerFocus = new THREE.Vector3(sim.player.x, 1.3 + sim.player.y, sim.player.z);
+    const pFocusW = sim.player.state === 'execute' || sim.player.state === 'leap' ? 0.15 : 0.58;
+    const bFocusW = sim.boss.state === 'downed' || sim.boss.state === 'rising' ? 0.0 : 0.5;
+    this.playerFighter.setFocusTarget(bossFocus, pFocusW);
+    this.bossFighter.setFocusTarget(playerFocus, bFocusW);
+    this.playerFighter.applyMomentumLean(sim.player.vx, sim.player.vz, simDt || rawDt);
+    this.bossFighter.applyMomentumLean(sim.boss.vx, sim.boss.vz, simDt || rawDt);
+
+    // 动态双手二骨 IK 切换（唐刀/长枪双手紧扣 pommel，招架切 ricasso，收刀/腾空/太极剑切 off）
+    this.playerFighter.setTwoHandMode(sim.getPlayerTwoHandMode(), 14);
+    const bossTwoHand =
+      sim.boss.disarmed || sim.boss.state === 'downed' || sim.boss.state === 'rising' || sim.boss.state === 'staggered'
+        ? 'off'
+        : 'pommel';
+    this.bossFighter.setTwoHandMode(bossTwoHand, 12);
+
+    // 活体顿帧角色元信息（受击方 55Hz 强烈微颤，攻方 48Hz 微震）
+    const pHitstop = {
+      active: frozen,
+      role: feedback.hitstopVictim === 'player' ? 'victim' : 'attacker',
+      hitDir: feedback.hitstopDir,
+    };
+    const bHitstop = {
+      active: frozen,
+      role: feedback.hitstopVictim === 'boss' ? 'victim' : 'attacker',
+      hitDir: feedback.hitstopDir,
+    };
+
+    this.playerFighter.runner.setHitstop(frozen, pHitstop);
+    this.bossFighter.runner.setHitstop(frozen, bHitstop);
+
+    const animDt = frozen ? rawDt : simDt;
+    const pAnim = this.playerFighter.runner.update(animDt);
+    const bAnim = this.bossFighter.runner.update(animDt);
+
+    // Pillar 4: 采样真实动捕 Root Motion 步幅增量，彻底消除匀速滑冰感！
+    if (!frozen && simDt > 0.0001) {
+      sim.applyRootMotionStep(pAnim, bAnim);
+      this.playerFighter.root.position.set(sim.player.x, sim.player.y, sim.player.z);
+      this.bossFighter.root.position.set(sim.boss.x, 0, sim.boss.z);
+    }
+
+    // Pillar 6 (CEDEC 2024): 始终传入未冻结 rawDt 驱动 55Hz 活体微颤与顿帧不冻 VerletCapeSolver 披风！
+    this.playerFighter.updateVisualDynamics(rawDt, pHitstop);
+    this.bossFighter.updateVisualDynamics(rawDt, bHitstop);
+
     this.playerFighter.root.updateMatrixWorld(true);
     this.bossFighter.root.updateMatrixWorld(true);
 
-    // 飘带微风律动
+    // CEDEC 2024 腰带飘带二阶弹簧延迟追随（吃未冻结 rawDt，顿帧期继续飘飞）
     if (this.sashRibbonL && this.sashRibbonR) {
-      const m = sim.player.moveSpeedRatio;
-      this.sashRibbonL.rotation.x = 0.16 + Math.sin(this.envTime * 4.4) * 0.14 + m * 0.35;
-      this.sashRibbonR.rotation.x = 0.2 + Math.cos(this.envTime * 3.9) * 0.14 + m * 0.35;
+      const targetSash = frozen ? 0.62 : 0.16 + sim.player.moveSpeedRatio * 0.42 + Math.sin(this.envTime * 4.4) * 0.14;
+      const acc = 32 * (targetSash - this.sashAngle) - 6.4 * this.sashVel;
+      this.sashVel += acc * rawDt;
+      this.sashAngle += this.sashVel * rawDt;
+      this.sashRibbonL.rotation.x = this.sashAngle;
+      this.sashRibbonR.rotation.x = this.sashAngle + Math.cos(this.envTime * 4.1) * 0.08;
     }
 
-    // Catmull-Rom 刀光丝带与 3D 蒙皮残影更新
     const w = WEAPONS[sim.weaponId];
     const pSwing =
       sim.player.state === 'light' ||
       sim.player.state === 'special' ||
+      sim.player.state === 'impact_release' ||
       sim.player.state === 'disarm' ||
       sim.player.state === 'execute' ||
       (sim.player.state === 'leap' && sim.player.vy < 0);
-    const trailCol = sim.player.state === 'disarm' ? 0xff4c52 : sim.player.state === 'execute' ? 0xff5a5a : w.trailColor;
-    const trailTip = sim.player.state === 'disarm' || sim.player.state === 'execute' ? 0xfff0d0 : w.trailTip;
+    const trailCol =
+      sim.player.state === 'disarm' || sim.player.state === 'impact_release'
+        ? 0xff4c52
+        : sim.player.state === 'execute'
+          ? 0xff5a5a
+          : sim.player.state === 'rush'
+            ? 0x4bffc3
+            : w.trailColor;
+    const trailTip =
+      sim.player.state === 'disarm' || sim.player.state === 'execute' || sim.player.state === 'impact_release'
+        ? 0xfff0d0
+        : w.trailTip;
     this.playerTrail.setActive(pSwing, trailCol, trailTip);
-    this.playerTrail.update(dt, this.activePlayerWeapon?.anchors || this.playerFighter.weaponAnchors);
+    this.playerTrail.update(animDt, this.activePlayerWeapon?.anchors || this.playerFighter.weaponAnchors);
 
     const bSwing =
       sim.boss.state === 'strike_flurry' ||
@@ -1832,11 +1932,10 @@ class WuxiaScene3D {
       sim.boss.state === 'strike_blue';
     const bTrailCol = sim.boss.state === 'strike_blue' ? 0x4fc3f7 : 0xff5252;
     this.bossTrail.setActive(bSwing && !sim.boss.disarmed, bTrailCol, 0xffe6c0);
-    this.bossTrail.update(dt, this.bossFighter.weaponAnchors);
+    this.bossTrail.update(animDt, this.bossFighter.weaponAnchors);
 
-    this.ghosts.update(dt);
+    this.ghosts.update(rawDt);
 
-    // 受击侧光提亮（克制强度，保留黑金玄甲质感，绝不死白或死红）
     if (sim.boss.rimFlash > 0.01) {
       this.bossFighter.setRimFlash(sim.boss.rimFlashColor, sim.boss.rimFlash * 0.3);
     } else if (sim.boss.blueArmor) {
@@ -1846,14 +1945,19 @@ class WuxiaScene3D {
     }
 
     if (sim.player.rimFlash > 0.01) {
-      this.playerFighter.setRimFlash(sim.player.rimFlashColor, sim.player.rimFlash * 0.55);
+      this.playerFighter.setRimFlash(sim.player.rimFlashColor, sim.player.rimFlash * 0.45);
+    } else if (sim.player.impactArmorHits > 0) {
+      this.playerFighter.setRimFlash(0xff4242, 0.38);
     } else {
       this.playerFighter.setRimFlash(0x000000, 0);
     }
 
-    // 蓝霸体气罩、红危与破绽圆印
     this.playerBlueAura.material.opacity = sim.player.blueArmor ? 0.36 + Math.sin(this.envTime * 20) * 0.1 : 0;
     this.playerBlueAura.rotation.y = this.envTime * 4.2;
+
+    this.playerImpactAura.material.opacity =
+      sim.player.impactArmorHits > 0 ? 0.32 + Math.sin(this.envTime * 26) * 0.12 : 0;
+    this.playerImpactAura.rotation.y = -this.envTime * 5.2;
 
     this.bossBlueAura.material.opacity = sim.boss.blueArmor ? 0.34 + Math.sin(this.envTime * 22) * 0.12 : 0;
     this.bossBlueAura.rotation.y = -this.envTime * 3.8;
@@ -1876,7 +1980,6 @@ class WuxiaScene3D {
       this.breakPoint.material.opacity = 0;
     }
 
-    // 振刀挑飞的真 3D Katana 同步
     this.bossFighter.setWeaponVisible(!sim.boss.disarmed);
     this.flyingBlade.visible = sim.boss.disarmed;
     if (sim.boss.disarmed) {
@@ -1884,10 +1987,9 @@ class WuxiaScene3D {
       this.flyingBlade.rotation.set(sim.boss.flyingBladeRot.x, sim.boss.flyingBladeRot.y, sim.boss.flyingBladeRot.z);
     }
 
-    // 更新弧形刀光
     for (let i = this.slashes.length - 1; i >= 0; i--) {
       const sl = this.slashes[i];
-      sl.life -= dt;
+      sl.life -= rawDt;
       if (sl.life <= 0) {
         this.scene.remove(sl.mesh);
         sl.mesh.geometry.dispose();
@@ -1901,17 +2003,16 @@ class WuxiaScene3D {
       }
     }
 
-    // 更新火星粒子
     for (let i = 0; i < this.sparks.length; i++) {
       const s = this.sparks[i];
       if (s.life <= 0) continue;
-      s.life -= dt;
+      s.life -= rawDt;
       if (s.life <= 0) {
         s.mesh.visible = false;
         continue;
       }
-      s.vel.y -= s.gravity * dt;
-      s.mesh.position.addScaledVector(s.vel, dt);
+      s.vel.y -= s.gravity * rawDt;
+      s.mesh.position.addScaledVector(s.vel, rawDt);
       if (s.mesh.position.y < 0.04) {
         s.mesh.position.y = 0.04;
         s.vel.y = Math.abs(s.vel.y) * 0.45;
@@ -1922,32 +2023,29 @@ class WuxiaScene3D {
       s.mesh.material.opacity = s.life / s.maxLife;
     }
 
-    // 更新 3D 飘字
     for (let i = this.floaters.length - 1; i >= 0; i--) {
       const f = this.floaters[i];
-      f.life -= dt;
+      f.life -= rawDt;
       if (f.life <= 0) {
         this.scene.remove(f.sprite);
         f.sprite.material.dispose();
         f.tex.dispose();
         this.floaters.splice(i, 1);
       } else {
-        f.sprite.position.y += f.vy * dt;
+        f.sprite.position.y += f.vy * rawDt;
         f.vy *= 0.94;
         const p = f.life / f.maxLife;
         f.sprite.material.opacity = p < 0.3 ? p / 0.3 : 1;
       }
     }
 
-    // 地面太极阴阳鱼动态贴花
     if (this.taijiTimer > 0) {
-      this.taijiTimer = Math.max(0, this.taijiTimer - dt);
-      const p = this.taijiTimer / 0.72;
+      this.taijiTimer = Math.max(0, this.taijiTimer - rawDt);
+      const p = this.taijiTimer / 0.74;
       this.taijiDisc.material.opacity = Math.min(1, p * 1.5) * 0.94;
-      this.taijiDisc.rotation.z += dt * 4.5;
+      this.taijiDisc.rotation.z += rawDt * 4.5;
       const sc = 0.85 + (1 - p) * 0.42;
       this.taijiDisc.scale.set(sc, sc, 1);
-
       this.taijiWave.material.opacity = Math.min(1, p * 1.4) * 0.75;
       const ws = 0.85 + (1 - p) * 1.45;
       this.taijiWave.scale.set(ws, ws, 1);
@@ -1956,9 +2054,19 @@ class WuxiaScene3D {
       this.taijiWave.material.opacity = 0;
     }
 
-    // 红光振刀阵
+    if (this.inkImpactTimer > 0) {
+      this.inkImpactTimer = Math.max(0, this.inkImpactTimer - rawDt);
+      const p = this.inkImpactTimer / 0.72;
+      this.inkImpactDisc.material.opacity = Math.min(1, p * 1.6) * 0.92;
+      this.inkImpactDisc.rotation.z -= rawDt * 6.2;
+      const sc = 0.78 + (1 - p) * 0.56;
+      this.inkImpactDisc.scale.set(sc, sc, 1);
+    } else {
+      this.inkImpactDisc.material.opacity = 0;
+    }
+
     if (this.disarmTimer > 0) {
-      this.disarmTimer = Math.max(0, this.disarmTimer - dt);
+      this.disarmTimer = Math.max(0, this.disarmTimer - rawDt);
       const p = this.disarmTimer / 0.65;
       this.disarmRing.material.opacity = Math.min(1, p * 1.7);
       this.disarmRing.lookAt(this.camera.position);
@@ -1968,9 +2076,8 @@ class WuxiaScene3D {
       this.disarmRing.material.opacity = 0;
     }
 
-    // 踏刃轻功气环
     if (this.leapRingTimer > 0) {
-      this.leapRingTimer = Math.max(0, this.leapRingTimer - dt);
+      this.leapRingTimer = Math.max(0, this.leapRingTimer - rawDt);
       const p = this.leapRingTimer / 0.42;
       this.leapRing.material.opacity = p * 0.9;
       const sc = 0.75 + (1 - p) * 1.5;
@@ -1979,7 +2086,6 @@ class WuxiaScene3D {
       this.leapRing.material.opacity = 0;
     }
 
-    // 电影黑边、受限闪光膜 & 朱红「破绽·一闪」大印
     const barY = lerp(1.05, 0.62, feedback.cinematicBars);
     this.topBar.position.y = barY;
     this.bottomBar.position.y = -barY;
@@ -1991,8 +2097,8 @@ class WuxiaScene3D {
     this.flashQuad.visible = feedback.flashIntensity > 0.005;
 
     if (this.execBannerTimer > 0) {
-      this.execBannerTimer = Math.max(0, this.execBannerTimer - dt);
-      const p = this.execBannerTimer / 1.05;
+      this.execBannerTimer = Math.max(0, this.execBannerTimer - rawDt);
+      const p = this.execBannerTimer / 0.95;
       this.execBanner.material.opacity = p > 0.8 ? (1 - p) / 0.2 : p < 0.28 ? p / 0.28 : 1;
       const sc = 0.94 + (1 - p) * 0.12;
       this.execBanner.scale.set(sc, sc, 1);
@@ -2001,7 +2107,7 @@ class WuxiaScene3D {
       this.execBanner.visible = false;
     }
 
-    this._updateCamera(dt, sim, feedback);
+    this._updateCamera(rawDt, sim, feedback);
   }
 
   _updateCamera(dt, sim, feedback) {
@@ -2027,7 +2133,6 @@ class WuxiaScene3D {
 
     this.camera.lookAt(this.cameraLookTarget);
 
-    // 通道 3：3D 相机只做 Pitch/Yaw trauma² 旋转震屏（严禁平移防晕动）
     const shake = feedback.getRotationShake();
     this.camera.rotateX(shake.pitch);
     this.camera.rotateY(shake.yaw);
@@ -2039,7 +2144,7 @@ class WuxiaScene3D {
 }
 
 // =========================================================================
-// 5. 武侠拼刀卸势 60Hz 真骨骼核心战斗引擎 + 5.0s 确定性高光剧本
+// 5. Capcom《街霸6》斗气系统 × 武侠 60Hz 真骨骼战斗引擎（一镜到底 5.5s 零瞬移）
 // =========================================================================
 class WuxiaCombatSim {
   constructor(scene3d, feedback, audio, onLog) {
@@ -2054,7 +2159,8 @@ class WuxiaCombatSim {
     this.demoTime = 0;
     this.demoFired = Object.create(null);
     this.showcaseQueue = [];
-    this.bannerText = '左键拖拽 360° 审视 65 骨武侠招式 · F 1f弹反 · Q 卸势 · E 红光振刀！';
+    this.rootMotionUsed = 0;
+    this.bannerText = 'F 完美招架 → Shift 疾风生冲取消 · C 26f 浓墨霸体反击 · E 上捞振刀！';
     this.simTime = 0;
     this.reset();
   }
@@ -2063,6 +2169,16 @@ class WuxiaCombatSim {
     this.slowMoScale = scale;
     this.scene3d.playerFighter.runner.setSlowMo(scale);
     this.scene3d.bossFighter.runner.setSlowMo(scale);
+  }
+
+  getPlayerTwoHandMode() {
+    const p = this.player;
+    const w = WEAPONS[this.weaponId];
+    if (p.state === 'parry') return 'ricasso';
+    if (p.state === 'leap' || p.state === 'taiji' || p.state === 'hurt') return 'off';
+    const cur = this.scene3d.playerFighter.runner.currentName || '';
+    if (cur.endsWith('_Rec')) return 'off';
+    return w.twoHandIdle;
   }
 
   reset() {
@@ -2076,16 +2192,16 @@ class WuxiaCombatSim {
     this.scene3d.bossTrail.clear();
 
     this.player = {
-      x: -1.65,
+      x: -1.45,
       y: 0,
-      z: 0.25,
+      z: 0.16,
       vx: 0,
       vy: 0,
       vz: 0,
       yaw: Math.PI * 0.5,
       hp: 100,
       maxHp: 100,
-      qi: 45,
+      qi: 65,
       state: 'idle',
       stateTimer: 0,
       stateDuration: 0,
@@ -2094,8 +2210,11 @@ class WuxiaCombatSim {
       moveSpeedRatio: 0,
       jumpsUsed: 0,
       blueArmor: false,
+      impactArmorHits: 0,
       seeThroughWindow: 0,
       parryActiveTime: 0,
+      perfectParryTimer: 0,
+      driveRushWindow: 0,
       parryWindowFrames: 12,
       parrySpamTimestamps: [],
       parryStreak: 0,
@@ -2105,11 +2224,13 @@ class WuxiaCombatSim {
       rimFlash: 0,
       rimFlashColor: 0x5fe0b5,
       ghostTimer: 0,
+      execDashDirX: 1,
+      execDashDirZ: 0,
     };
 
     this.boss = {
-      x: 1.65,
-      z: -0.15,
+      x: 1.42,
+      z: -0.14,
       vx: 0,
       vz: 0,
       yaw: -Math.PI * 0.5,
@@ -2133,7 +2254,7 @@ class WuxiaCombatSim {
       rimFlashColor: 0xffe49c,
       disarmed: false,
       disarmRecoverTimer: 0,
-      flyingBladePos: { x: 1.65, y: 1.4, z: -0.15 },
+      flyingBladePos: { x: 1.42, y: 1.4, z: -0.14 },
       flyingBladeVel: { x: 0, y: 0, z: 0 },
       flyingBladeRot: { x: 0, y: 0, z: 0 },
       flyingBladeSpin: { x: 0, y: 0, z: 0 },
@@ -2144,7 +2265,7 @@ class WuxiaCombatSim {
     this.scene3d.setPlayerWeaponMesh(this.weaponId);
     this.scene3d.playerFighter.runner.play('Sword_Idle', { fade: 0, loop: true });
     this.scene3d.bossFighter.runner.play('Sword_Idle', { fade: 0, loop: true });
-    this.bannerText = '月夜青竹演武：F 1f弹反 · Q 太极卸势 · K 切手识破 · E 红光振刀';
+    this.bannerText = '月夜青竹演武：F 完美招架 → Shift 疾风生冲 · C 浓墨霸体 · E 上捞振刀';
   }
 
   setWeapon(weaponId) {
@@ -2152,7 +2273,7 @@ class WuxiaCombatSim {
     this.weaponId = weaponId;
     this.scene3d.setPlayerWeaponMesh(weaponId);
     const w = WEAPONS[weaponId];
-    this.bannerText = `切换兵器：${w.name}（K 键释放「${w.specialName}」）`;
+    this.bannerText = `切换兵器：${w.name}（双手 IK: ${w.twoHandIdle} · K 键「${w.specialName}」）`;
     this.onLog(`切换兵器 → ${w.name}`, 'gold');
   }
 
@@ -2174,6 +2295,33 @@ class WuxiaCombatSim {
     return 3;
   }
 
+  // Pillar 4: 将真实动捕 Root Motion 步幅曲线应用到主角与 Boss 坐标（单帧严格限幅防抖）
+  applyRootMotionStep(pAnim, bAnim) {
+    const rm = this.scene3d.assets.rootMotion;
+    if (!rm) return;
+
+    if (pAnim && pAnim.currentName && this.player.state !== 'idle') {
+      const d = sampleRootMotionDelta(rm, pAnim.currentName, pAnim.prevNormalizedTime, pAnim.normalizedTime, this.player.yaw);
+      const stepLen = Math.hypot(d.dx, d.dz);
+      if (stepLen > 0.0005 && stepLen < 0.28) {
+        const scale = this.player.state === 'taiji' ? 1.15 : 0.88;
+        this.player.x += d.dx * scale;
+        this.player.z += d.dz * scale;
+        this.rootMotionUsed += stepLen * scale;
+      }
+    }
+
+    if (bAnim && bAnim.currentName && this.boss.state !== 'idle') {
+      const d = sampleRootMotionDelta(rm, bAnim.currentName, bAnim.prevNormalizedTime, bAnim.normalizedTime, this.boss.yaw);
+      const stepLen = Math.hypot(d.dx, d.dz);
+      if (stepLen > 0.0005 && stepLen < 0.28) {
+        this.boss.x += d.dx * 0.72;
+        this.boss.z += d.dz * 0.72;
+        this.rootMotionUsed += stepLen * 0.72;
+      }
+    }
+  }
+
   triggerAction(action) {
     if (this.feedback.hitstopRemaining > 0.001) {
       this.feedback.bufferInput(action);
@@ -2182,7 +2330,7 @@ class WuxiaCombatSim {
     this._executeAction(action);
   }
 
-  // 一键真骨骼招式演示（自动摆位并让绯衣刀客配合出招）
+  // 8 个一键真骨骼配合演练按钮
   runShowcase(kind) {
     this.autoDemoMode = false;
     this.showcaseQueue.length = 0;
@@ -2194,8 +2342,9 @@ class WuxiaCombatSim {
     p.vx = p.vy = p.vz = 0;
     p.state = 'idle';
     p.blueArmor = false;
+    p.impactArmorHits = 0;
     p.parrySpamTimestamps.length = 0;
-    b.x = 1.42;
+    b.x = 1.38;
     b.z = -0.14;
     b.vx = b.vz = 0;
     b.state = 'idle';
@@ -2211,48 +2360,48 @@ class WuxiaCombatSim {
 
     if (kind === 'combo') {
       this._executeAction('light');
-      schedule(0.28, () => this._executeAction('light'));
-      schedule(0.56, () => this._executeAction('light'));
-      this.bannerText = '【真骨骼演示 ①】疾风三连斩（Sword_Regular_A → B → C + 青金刀光丝带）';
-    } else if (kind === 'dash') {
-      p.x = -2.2;
-      this.setWeapon('spear');
-      this._executeAction('special');
-      this.bannerText = '【真骨骼演示 ②】拧腰透刺（Sword_Dash 蓝霸体长枪贯刺）';
+      schedule(0.32, () => this._executeAction('light'));
+      schedule(0.66, () => this._executeAction('light'));
+      this.bannerText = '【真骨骼演示 ①】轻连三斩（Sword_Light_A/B/C + 专属 _Rec 卸力收刀）';
     } else if (kind === 'parry') {
-      this._startBossFlurry(3);
+      this._startBossFlurry(2);
       b.stateDuration = 0.22;
-      schedule(0.18, () => this._executeAction('parry'));
-      schedule(0.64, () => this._executeAction('parry'));
-      schedule(1.10, () => this._executeAction('parry'));
-      this.bannerText = '【真骨骼演示 ③】1f 瞬发连弹（Sword_Block 零延迟切帧 +40¢ 阶梯叮音）';
+      schedule(0.20, () => this._executeAction('parry'));
+      schedule(0.54, () => this._executeAction('rush'));
+      schedule(0.76, () => this._executeAction('light'));
+      this.bannerText = '【真骨骼演示 ②】1f 完美招架青金慢镜 ➔ Shift 翠玉残影疾风生冲取消！';
     } else if (kind === 'taiji') {
       this._startBossPerilous();
-      b.stateDuration = 0.36;
+      b.stateDuration = 0.38;
       schedule(0.28, () => this._executeAction('taiji'));
-      this.bannerText = '【真骨骼演示 ④】太极圆弧卸势（Slide_Start 弧步 + 地面阴阳鱼动态贴花反震）';
+      this.bannerText = '【真骨骼演示 ③】太极圆弧卸势（Dodge_Left 真实步幅 + 阴阳鱼动态贴花反震）';
+    } else if (kind === 'impact') {
+      this._startBossFlurry(2);
+      b.stateDuration = 0.24;
+      schedule(0.08, () => this._executeAction('impact'));
+      this.bannerText = '【真骨骼演示 ④】26f 浓墨霸体反击（硬扛来袭 + Sword_Heavy_A 震跪破防）！';
     } else if (kind === 'seethrough') {
       this.setWeapon('tangdao');
       this._startBossFlurry(1);
       b.stateDuration = 0.28;
       schedule(0.18, () => this._executeAction('special'));
-      this.bannerText = '【真骨骼演示 ⑤】切手「识破」（真 3D 蒙皮青玉残影 + Sword_Dash 反斩）';
+      this.bannerText = '【真骨骼演示 ⑤】切手「识破」（GhostAfterimagePool 真 3D 青玉残影反斩）';
     } else if (kind === 'disarm') {
       this._startBossBlueCharge();
-      b.stateDuration = 0.42;
+      b.stateDuration = 0.44;
       schedule(0.26, () => this._executeAction('disarm'));
-      this.bannerText = '【真骨骼演示 ⑥】红光「振刀」（克制蓝霸体 + 真 3D Katana 挑飞自旋插地）';
+      this.bannerText = '【真骨骼演示 ⑥】Sword_UpperCut 红光振刀（克制蓝霸体 + 真 3D 长刀高空挑飞）';
     } else if (kind === 'leap') {
       this._startBossPerilous();
       b.stateDuration = 0.42;
-      schedule(0.12, () => this._executeAction('leap'));
+      schedule(0.1, () => this._executeAction('leap'));
       schedule(0.32, () => this._executeAction('leap'));
-      this.bannerText = '【真骨骼演示 ⑦】红危「踏刃跳踩」（NinjaJump_Start → 空中斩击 → Land）';
+      this.bannerText = '【真骨骼演示 ⑦】二段踏刃空斩（NinjaJump_Start → Double → Sword_Aerial_A → Land）';
     } else if (kind === 'execute') {
       b.posture = 100;
       this._enterBossStagger();
       schedule(0.22, () => this._performExecution());
-      this.bannerText = '【真骨骼演示 ⑧】破绽·一闪绝杀（穿身青玉残影 + 水墨红印 + 10f 顿帧）';
+      this.bannerText = '【真骨骼演示 ⑧】Sword_Light_D 破绽一闪绝杀 ➔ 对手 KipUp 鲤鱼打挺起身！';
     }
   }
 
@@ -2271,11 +2420,60 @@ class WuxiaCombatSim {
       return;
     }
 
-    if (b.state === 'staggered' && (action === 'light' || action === 'special' || action === 'parry')) {
+    if (b.state === 'staggered' && (action === 'light' || action === 'special')) {
       this._performExecution();
       return;
     }
 
+    // 《街霸6》疾风生冲取消（Drive Rush Cancel：翠玉残影高速惯性贴身取消）
+    if (action === 'rush') {
+      if (p.state === 'execute' || p.state === 'hurt') return;
+      p.state = 'rush';
+      p.stateTimer = 0;
+      p.stateDuration = 0.34;
+      p.driveRushWindow = 0;
+      p.qi = Math.max(0, p.qi - 16);
+      p.ghostTimer = 0.28;
+      p.invulnTime = 0.16;
+      this.faceTarget(p, b);
+      const dx = b.x - p.x;
+      const dz = b.z - p.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const rushSpd = clamp((d - 1.45) * 4.5, 3.8, 7.6);
+      p.vx = (dx / d) * rushSpd;
+      p.vz = (dz / d) * rushSpd;
+      p.rimFlash = 0.9;
+      p.rimFlashColor = 0x4bffc3;
+      this.scene3d.spawnPlayerGhost(0x4bffc3, 0.72, 0.56);
+      pRunner.play('Sword_Dash', {
+        fade: 0.06, loop: false, clamp: true, timeScale: 1.25, weightProfile: 'snappy_whip', forceRestart: true,
+      });
+      this.audio.playDriveRush();
+      this.scene3d.spawnFloatingText(new THREE.Vector3(p.x, 1.85, p.z), '疾风生冲!', '#5fffe0', 'Drive Rush +4f 帧优', 0.98);
+      this.bannerText = '《街霸6》式疾风生冲取消（Drive Rush）！翠玉残影贴身追击 +4f 帧优！';
+      this.onLog('✦ Shift 疾风生冲取消（Drive Rush · C2 惯性瞬切 + 翠玉残影）', '');
+      return;
+    }
+
+    // 《街霸6》26f 浓墨霸体反击（Drive Impact：扛 2 段普攻 + Sword_Heavy_A 震跪对手）
+    if (action === 'impact') {
+      if (p.state === 'execute' || p.state === 'hurt') return;
+      p.state = 'impact_charge';
+      p.stateTimer = 0;
+      p.stateDuration = 26 / 60; // 严格 26f（0.433s）高辨识前兆！
+      p.impactArmorHits = 2;
+      p.qi = Math.max(0, p.qi - 20);
+      p.hitDealt = false;
+      this.faceTarget(p, b);
+      pRunner.play('Crouch_Idle_Loop', { fade: 0.08, loop: true, timeScale: 1.0 });
+      this.scene3d.triggerInkImpactEffect(new THREE.Vector3(p.x, p.y, p.z));
+      this.audio.playDriveImpact(false);
+      this.bannerText = '26f 浓墨霸体反击蓄势（Drive Impact）！可硬扛 2 段普攻并震跪对手！';
+      this.onLog('✦ C 26f 浓墨霸体反击蓄势（扛 2 段普攻 · 震跪 Crumple）', 'red');
+      return;
+    }
+
+    // 1f 完美招架（Sword_Block 借助 C2 惯性混合零跳帧瞬切，首 2f 为完美招架）
     if (action === 'parry') {
       if (p.state === 'execute' || p.state === 'hurt') {
         this.feedback.bufferInput(action);
@@ -2284,96 +2482,104 @@ class WuxiaCombatSim {
       const winFrames = this.getCurrentParryWindowFrames();
       p.parryWindowFrames = winFrames;
       p.parryActiveTime = winFrames / 60;
+      p.perfectParryTimer = 4 / 60; // 首段极窄完美招架窗（含 C2 容错）
       p.state = 'parry';
       p.stateTimer = 0;
-      p.stateDuration = 0.25;
+      p.stateDuration = 0.28;
       p.parrySpamTimestamps.push(this.simTime);
       p.parrySpamTimestamps = p.parrySpamTimestamps.filter((ts) => ts >= this.simTime - 0.45);
       this.faceTarget(p, b);
-      // 1f 零前摇瞬发弹反：fade: 0 零延迟切入 Sword_Block！
-      pRunner.play('Sword_Block', { fade: 0, loop: false, clamp: true, forceRestart: true, targetDuration: 0.25 });
+      pRunner.play('Sword_Block', { fade: 0.045, loop: false, clamp: true, timeScale: 1.05, forceRestart: true });
       this.audio.playSlash(false);
-      this.bannerText = `1f 零前摇弹反！Sword_Block 瞬切 · 当前窗口 ${winFrames}f（0.4s 连按衰减）`;
+      this.bannerText = `1f 完美招架！C2 惯性切 Sword_Block · 当前窗口 ${winFrames}f（首 2f 触发慢镜）`;
       return;
     }
 
+    // 太极圆弧卸势（全面升级为真实 Dodge_Left / Dodge_Right + 真实 Root Motion + 阴阳鱼动态贴花）
     if (action === 'taiji') {
       if (p.state === 'execute') return;
       p.state = 'taiji';
       p.stateTimer = 0;
-      p.stateDuration = 0.5;
+      p.stateDuration = 0.52;
       p.taijiActiveTime = 0.36 + w.taijiWindowBonus;
       this.faceTarget(p, b);
-      // 太极弧步转体：Sword_Regular_B_Rec 潇洒圆弧引偏步法 + 地面太极阴阳鱼贴花
       const dx = b.x - p.x;
       const dz = b.z - p.z;
       const d = Math.hypot(dx, dz) || 1;
-      p.vx = -(dz / d) * 3.4;
-      p.vz = (dx / d) * 3.4;
-      pRunner.play('Sword_Regular_B_Rec', { fade: 0.05, loop: false, clamp: true, forceRestart: true, targetDuration: 0.5 });
+      const sideSign = p.comboStep % 2 === 0 ? 1 : -1;
+      p.vx = -(dz / d) * 2.2 * sideSign;
+      p.vz = (dx / d) * 2.2 * sideSign;
+      const dodgeClip = sideSign > 0 ? 'Dodge_Left' : 'Dodge_Right';
+      pRunner.playStrikeWithRecovery(dodgeClip, 'Sword_Light_A_Rec', {
+        fade: 0.08, recFade: 0.1, idleFade: 0.14, timeScale: 1.08, weightProfile: 'snappy_whip', recHandoverNorm: 0.9,
+      });
       this.scene3d.triggerTaijiEffect(new THREE.Vector3(p.x, p.y, p.z));
-      this.scene3d.spawnPlayerGhost(0x73ffda, 0.52, 0.44);
+      this.scene3d.spawnPlayerGhost(0x73ffda, 0.52, 0.46);
       this.audio.playTaiji();
-      this.bannerText = '太极圆弧卸势展开！弧步转体牵引重击冲量并借力反震';
-      this.onLog('Q 太极卸势：圆弧引偏步法 + 阴阳鱼动态贴花', '');
+      this.bannerText = `太极圆弧卸势（${dodgeClip}）！真实侧闪步幅牵引重击冲量并借力反震`;
+      this.onLog(`Q 太极卸势：${dodgeClip} + 阴阳鱼动态贴花`, '');
       return;
     }
 
+    // 红光振刀（全面升级为真 Sword_UpperCut 挑飞对手 3D Katana）
     if (action === 'disarm') {
       if (p.state === 'execute') return;
       p.state = 'disarm';
       p.stateTimer = 0;
-      p.stateDuration = 0.45;
+      p.stateDuration = 0.48;
       p.disarmActiveTime = 0.36;
       this.faceTarget(p, b);
-      pRunner.play('Melee_Hook', { fade: 0.04, loop: false, clamp: true, forceRestart: true, targetDuration: 0.44 });
+      pRunner.playStrikeWithRecovery('Sword_UpperCut', 'Sword_Light_A_Rec', {
+        fade: 0.07, recFade: 0.1, idleFade: 0.14, timeScale: 1.15, weightProfile: 'snappy_whip', recHandoverNorm: 0.92,
+      });
       this.scene3d.triggerDisarmEffect(new THREE.Vector3((p.x + b.x) * 0.5, 1.3, (p.z + b.z) * 0.5));
       this.audio.playSlash(true);
-      this.bannerText = '红光振刀发动！精准克制蓝霸体并将敌方 3D 长刀挑飞插地';
-      this.onLog('E 红光振刀：Melee_Hook 挑刃架势开启（克蓝霸体）', 'red');
+      this.bannerText = '红光振刀（Sword_UpperCut）！精准克制蓝霸体并将对手 3D 长刀挑飞插地';
+      this.onLog('E 红光振刀：Sword_UpperCut 挑刃架势开启（克蓝霸体）', 'red');
       return;
     }
 
+    // 红危「踏刃跳踩」（NinjaJump_Start → NinjaJump_Double → Sword_Aerial_A → NinjaJump_Land）
     if (action === 'leap') {
       if (p.jumpsUsed < 2) {
         p.jumpsUsed++;
         p.state = 'leap';
         p.stateTimer = 0;
-        p.stateDuration = 0.68;
-        p.vy = p.jumpsUsed === 1 ? 7.2 : 8.1;
-        p.invulnTime = 0.34;
+        p.stateDuration = 0.72;
+        p.vy = p.jumpsUsed === 1 ? 7.2 : 8.0;
+        p.invulnTime = 0.36;
         p.hitDealt = false;
         this.faceTarget(p, b);
         const dx = b.x - p.x;
         const dz = b.z - p.z;
         const d = Math.hypot(dx, dz) || 1;
-        p.vx = (dx / d) * 4.0;
-        p.vz = (dz / d) * 4.0;
+        p.vx = (dx / d) * 3.6;
+        p.vz = (dz / d) * 3.6;
         if (p.jumpsUsed === 1) {
-          pRunner.play('NinjaJump_Start', { fade: 0.04, loop: false, clamp: true, forceRestart: true, targetDuration: 0.42 });
+          pRunner.play('NinjaJump_Start', { fade: 0.06, loop: false, clamp: true, timeScale: 1.1 });
         } else {
-          pRunner.play('Sword_Attack', { fade: 0.05, loop: false, clamp: true, forceRestart: true, targetDuration: 0.36 });
-          this.scene3d.spawnPlayerGhost(0x6ff5c8, 0.55, 0.46);
+          pRunner.play('NinjaJump_Double', { fade: 0.06, loop: false, clamp: true, timeScale: 1.15 });
+          this.scene3d.spawnPlayerGhost(0x6ff5c8, 0.58, 0.48);
         }
         this.scene3d.triggerLeapRing(new THREE.Vector3(p.x, p.y, p.z));
         this.audio.playSlash(false);
         this.bannerText =
           p.jumpsUsed === 1
-            ? '红危踏刃轻功腾空（NinjaJump_Start）！空中再按 Space 二段空劈'
-            : '踏刃凌空下劈（Sword_Attack → NinjaJump_Land）！无视地面危技重压架势';
+            ? '红危踏刃轻功腾空（NinjaJump_Start）！再按 Space 二段空翻 / J 空中斩击'
+            : '二段踏刃空翻（NinjaJump_Double ➔ Sword_Aerial_A ➔ Land）！';
       }
       return;
     }
 
     if (action === 'special') {
-      const canSeeThroughCancel = this.weaponId === 'tangdao' && p.state === 'light';
+      const canSeeThroughCancel = this.weaponId === 'tangdao' && (p.state === 'light' || p.state === 'rush');
       if (p.state !== 'idle' && !canSeeThroughCancel) {
         this.feedback.bufferInput(action);
         return;
       }
       p.state = 'special';
       p.stateTimer = 0;
-      p.stateDuration = (w.specialStartup + w.specialActive + w.specialRecovery) / 60;
+      p.stateDuration = 0.54;
       p.hitDealt = false;
       this.faceTarget(p, b);
       const dx = b.x - p.x;
@@ -2381,59 +2587,75 @@ class WuxiaCombatSim {
       const d = Math.hypot(dx, dz) || 1;
 
       if (this.weaponId === 'tangdao') {
-        p.seeThroughWindow = 0.3;
+        p.seeThroughWindow = 0.32;
         p.invulnTime = 0.28;
-        p.ghostTimer = 0.24;
-        // 切手「识破」：先烘焙真 3D 蒙皮青玉人形残影，再拧腰突刺反斩！
+        p.ghostTimer = 0.26;
         this.scene3d.spawnPlayerGhost(0x5fe0b5, 0.68, 0.6);
-        p.vx = (dx / d) * 5.2;
-        p.vz = (dz / d) * 5.2;
-        pRunner.play('Sword_Dash', { fade: 0.04, loop: false, clamp: true, forceRestart: true, targetDuration: p.stateDuration });
-        this.bannerText = '切手技·识破（See-Through）！真 3D 青玉残影闪避接反斩';
-        this.onLog('K 切手·识破发动（GhostAfterimagePool 青玉蒙皮残影 + Sword_Dash）', 'gold');
+        p.vx = (dx / d) * 4.4;
+        p.vz = (dz / d) * 4.4;
+        pRunner.playStrikeWithRecovery('Sword_Dash', 'Sword_Light_B_Rec', {
+          fade: 0.07, recFade: 0.1, idleFade: 0.14, timeScale: 1.12, weightProfile: 'snappy_whip',
+        });
+        this.bannerText = '切手技·识破（See-Through）！真 3D 青玉残影闪避接 Sword_Dash 反斩';
+        this.onLog('K 切手·识破发动（GhostAfterimagePool 青玉残影 + Sword_Dash）', 'gold');
       } else if (this.weaponId === 'spear') {
         p.blueArmor = true;
-        p.vx = (dx / d) * 6.4;
-        p.vz = (dz / d) * 6.4;
-        pRunner.play('Sword_Dash', { fade: 0.05, loop: false, clamp: true, forceRestart: true, targetDuration: p.stateDuration });
-        this.bannerText = '长枪·蓝霸体拧腰贯刺（Sword_Dash）！霸体强压敌方架势';
+        p.vx = (dx / d) * 5.2;
+        p.vz = (dz / d) * 5.2;
+        pRunner.playStrikeWithRecovery('Sword_Dash', 'Sword_Light_C_Rec', {
+          fade: 0.08, recFade: 0.11, idleFade: 0.14, timeScale: 1.05, weightProfile: 'heavy_arc',
+        });
+        this.bannerText = '长枪·蓝霸体拧腰贯刺（Sword_Dash + _Rec）！霸体强压架势';
         this.onLog('K 长枪蓝霸体拧腰贯刺压制', 'blue');
       } else {
-        p.taijiActiveTime = 0.24;
-        pRunner.play('Sword_Regular_Combo', { fade: 0.05, loop: false, clamp: true, forceRestart: true, targetDuration: p.stateDuration });
-        this.bannerText = '太极两仪剑气（Sword_Regular_Combo）！连绵化劲兼顾卸势';
+        p.taijiActiveTime = 0.26;
+        pRunner.playStrikeWithRecovery('Sword_Light_Combo', 'Sword_Light_C_Rec', {
+          fade: 0.08, recFade: 0.11, idleFade: 0.14, timeScale: 1.1, weightProfile: 'snappy_whip',
+        });
+        this.bannerText = '太极两仪剑气（Sword_Light_Combo + _Rec）！连绵化劲兼顾卸势';
         this.onLog('K 太极两仪剑气挥洒', '');
       }
       this.audio.playSlash(true);
       return;
     }
 
+    // 疾风轻连斩（Sword_Light_A/B/C + 专属 _Rec 卸力收刀 + snappy_whip）
     if (action === 'light') {
-      if (p.y > 0.35 && p.state === 'leap') {
-        p.vy = -12.5;
-        pRunner.play('Sword_Attack', { fade: 0.04, loop: false, clamp: true, forceRestart: true, targetDuration: 0.3 });
+      if (p.y > 0.32 && p.state === 'leap') {
+        p.vy = -11.8;
+        pRunner.playStrikeWithRecovery('Sword_Aerial_A', 'Sword_Aerial_A_Rec', {
+          fade: 0.06, recFade: 0.09, idleFade: 0.14, timeScale: 1.15, weightProfile: 'snappy_whip',
+        });
         return;
       }
-      if (p.state !== 'idle' && !(p.state === 'light' && p.stateTimer > (w.lightStartup + w.lightActive) / 60)) {
+      const canChain = (p.state === 'light' && p.stateTimer >= 0.22) || p.state === 'rush';
+      if (p.state !== 'idle' && !canChain) {
         this.feedback.bufferInput(action);
         return;
       }
       p.comboStep = (p.comboStep + 1) % 3;
       p.state = 'light';
       p.stateTimer = 0;
-      p.stateDuration = (w.lightStartup + w.lightActive + w.lightRecovery) / 60;
+      p.stateDuration = 0.44;
       p.hitDealt = false;
       this.faceTarget(p, b);
       const dx = b.x - p.x;
       const dz = b.z - p.z;
       const d = Math.hypot(dx, dz) || 1;
-      if (d > 1.95) {
-        p.vx = (dx / d) * 4.4;
-        p.vz = (dz / d) * 4.4;
+      if (d > 1.9) {
+        p.vx = (dx / d) * 3.2;
+        p.vz = (dz / d) * 3.2;
       }
-      const clips = ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'];
-      pRunner.play(clips[p.comboStep], {
-        fade: 0.05, loop: false, clamp: true, forceRestart: true, targetDuration: p.stateDuration,
+      const strikes = ['Sword_Light_A', 'Sword_Light_B', 'Sword_Light_C'];
+      const recs = ['Sword_Light_A_Rec', 'Sword_Light_B_Rec', 'Sword_Light_C_Rec'];
+      pRunner.playStrikeWithRecovery(strikes[p.comboStep], recs[p.comboStep], {
+        fade: 0.08,
+        recFade: 0.1,
+        idleFade: 0.14,
+        timeScale: 1.14,
+        recTimeScale: 1.0,
+        weightProfile: 'snappy_whip',
+        recHandoverNorm: 0.9,
       });
       this.audio.playSlash(false);
     }
@@ -2447,9 +2669,9 @@ class WuxiaCombatSim {
     const dx = b.x - p.x;
     const dz = b.z - p.z;
     const d = Math.hypot(dx, dz) || 1;
-    if (d > 3.3 || d < 1.7) {
-      b.x = p.x + (dx / d) * 2.55;
-      b.z = p.z + (dz / d) * 2.55;
+    if (d > 3.2 || d < 1.65) {
+      b.x = p.x + (dx / d) * 2.45;
+      b.z = p.z + (dz / d) * 2.45;
     }
     this.faceTarget(b, p);
     this.faceTarget(p, b);
@@ -2459,17 +2681,17 @@ class WuxiaCombatSim {
 
     if (type === 'flurry') {
       this._startBossFlurry(3);
-      this.bannerText = '绯衣刀客施展疾风 3 连斩！连按 F 触发 1f 连弹叮当';
+      this.bannerText = '绯衣刀客施展疾风 3 连斩！可 F 完美招架接生冲，或 C 浓墨霸体硬扛！';
     } else if (type === 'perilous') {
       this._startBossPerilous();
-      this.bannerText = '头顶红「危」警告！按 Q 太极卸势或 Space 踏刃跳踩';
+      this.bannerText = '头顶红「危」警告！按 Q 太极侧闪卸势或 Space 二段踏刃空斩';
     } else if (type === 'blue') {
       this._startBossBlueCharge();
-      this.bannerText = '绯衣刀客蓝霸体蓄力！按 E 红光振刀挑飞 3D 长刀！';
+      this.bannerText = '绯衣刀客蓝霸体蓄力！按 E 上捞红光振刀挑飞真 3D 长刀！';
     } else if (type === 'execute') {
       b.posture = b.maxPosture;
       this._enterBossStagger();
-      this.bannerText = '架势已满！按 R / J 立即施展「破绽·一闪」绝杀！';
+      this.bannerText = '架势已满！按 R / J 立即施展「破绽·一闪」绝杀（随后 KipUp 起身）！';
     }
   }
 
@@ -2484,85 +2706,96 @@ class WuxiaCombatSim {
     b.blueArmor = false;
     b.perilWarning = 0;
     this.faceTarget(b, this.player);
-    this.scene3d.bossFighter.runner.play('Sword_Regular_A', { fade: 0.06, loop: false, timeScale: 0.55, forceRestart: true });
+    this.scene3d.bossFighter.runner.play('Sword_Light_A', {
+      fade: 0.08, loop: false, clamp: true, timeScale: 0.72, forceRestart: true,
+    });
   }
 
   _startBossPerilous() {
     const b = this.boss;
     b.state = 'windup_perilous';
     b.stateTimer = 0;
-    b.stateDuration = 0.52;
+    b.stateDuration = 0.5;
     b.strikeResolved = false;
     b.blueArmor = false;
     b.perilWarning = 0.68;
     this.faceTarget(b, this.player);
-    this.scene3d.bossFighter.runner.play('Sword_Heavy_Combo', { fade: 0.07, loop: false, timeScale: 0.45, forceRestart: true });
+    this.scene3d.bossFighter.runner.play('Sword_Heavy_A', {
+      fade: 0.09, loop: false, clamp: true, timeScale: 0.72, weightProfile: 'heavy_arc', forceRestart: true,
+    });
     this.audio.playWarning();
-    this.onLog('刀客起手红「危」重劈！（Q 太极卸势 / Space 踏刃跳踩）', 'red');
+    this.onLog('刀客起手红「危」重劈！（Q 太极卸势 / Space 踏刃空斩）', 'red');
   }
 
   _startBossBlueCharge() {
     const b = this.boss;
     b.state = 'windup_blue';
     b.stateTimer = 0;
-    b.stateDuration = 0.62;
+    b.stateDuration = 0.56;
     b.strikeResolved = false;
     b.blueArmor = true;
     b.perilWarning = 0;
     this.faceTarget(b, this.player);
-    this.scene3d.bossFighter.runner.play('Sword_Heavy_Combo', { fade: 0.08, loop: false, timeScale: 0.36, forceRestart: true });
+    this.scene3d.bossFighter.runner.play('Sword_Heavy_B', {
+      fade: 0.09, loop: false, clamp: true, timeScale: 0.72, weightProfile: 'heavy_arc', forceRestart: true,
+    });
     this.audio.playWarning();
-    this.onLog('刀客爆发【蓝霸体蓄力】！（E 红光振刀夺飞 3D 长刀）', 'blue');
+    this.onLog('刀客爆发【蓝霸体蓄力】！（E 上捞红光振刀夺飞 3D 长刀）', 'blue');
   }
 
   _enterBossStagger() {
     const b = this.boss;
     b.state = 'staggered';
     b.stateTimer = 0;
-    b.stateDuration = 3.2;
+    b.stateDuration = 3.0;
     b.blueArmor = false;
     b.perilWarning = 0;
     b.posture = b.maxPosture;
-    this.scene3d.bossFighter.runner.play('Idle_Shield_Break', { fade: 0.06, loop: false, clamp: true, forceRestart: true });
+    this.scene3d.bossFighter.runner.play('Idle_Shield_Break', {
+      fade: 0.08, loop: false, clamp: true, timeScale: 1.0, forceRestart: true,
+    });
     this.scene3d.spawnFloatingText(
-      new THREE.Vector3(b.x, 2.35, b.z),
+      new THREE.Vector3(b.x, 1.95, b.z),
       '架势崩解!',
       '#ffe066',
       '按 R/J 触发「破绽·一闪」',
-      1.05
+      1.04
     );
-    this.onLog('Boss 架势 100% 崩解（Idle_Shield_Break）！可施展破绽·一闪', 'gold');
+    this.onLog('Boss 架势 100% 崩解震跪（Idle_Shield_Break）！', 'gold');
   }
 
+  // 零瞬移破绽·一闪：平滑高速穿身突进（每帧位移 < 0.26m），杜绝坐标硬跳！
   _performExecution() {
     const p = this.player;
     const b = this.boss;
     p.state = 'execute';
     p.stateTimer = 0;
-    p.stateDuration = 0.88;
-    p.invulnTime = 1.05;
+    p.stateDuration = 0.78;
+    p.invulnTime = 1.0;
+    p.ghostTimer = 0.28;
 
-    // 穿身前先留两道真 3D 蒙皮青玉人形残影
-    this.scene3d.spawnPlayerGhost(0x5fe0b5, 0.72, 0.72);
     const dx = b.x - p.x;
     const dz = b.z - p.z;
     const d = Math.hypot(dx, dz) || 1;
     const nx = dx / d;
     const nz = dz / d;
-    const prevPos = new THREE.Vector3(p.x, 1.15, p.z);
-
-    p.x = clamp(b.x + nx * 1.65, -ARENA_RADIUS + 1, ARENA_RADIUS - 1);
-    p.z = clamp(b.z + nz * 1.65, -ARENA_RADIUS + 1, ARENA_RADIUS - 1);
+    p.execDashDirX = nx;
+    p.execDashDirZ = nz;
+    p.vx = nx * 5.4;
+    p.vz = nz * 5.4;
     this.faceTarget(p, b);
-    this.scene3d.playerFighter.runner.play('Sword_Attack', {
-      fade: 0.03, loop: false, clamp: true, forceRestart: true, targetDuration: 0.62,
+
+    const prevPos = new THREE.Vector3(p.x, 1.15, p.z);
+    this.scene3d.spawnPlayerGhost(0x5fe0b5, 0.74, 0.72);
+    this.scene3d.playerFighter.runner.playStrikeWithRecovery('Sword_Light_D', 'Sword_Light_C_Rec', {
+      fade: 0.06, recFade: 0.1, idleFade: 0.14, timeScale: 1.12, weightProfile: 'snappy_whip', recHandoverNorm: 0.9,
     });
 
     this.feedback.cinematicTarget = 1.0;
-    this.feedback.cameraZoomTarget = 0.95;
-    this.feedback.requestHitstop(10);
-    this.feedback.requestScreenFlash(0xff4242, 0.3);
-    this.feedback.addTrauma(0.88);
+    this.feedback.cameraZoomTarget = 0.92;
+    this.feedback.requestHitstop(9, 'boss', { x: nx, z: nz });
+    this.feedback.requestScreenFlash(0xff4242, 0.28);
+    this.feedback.addTrauma(0.86);
     this.audio.playExecute();
 
     this.feedback.queuePostHitstopImpulse(() => {
@@ -2570,48 +2803,52 @@ class WuxiaCombatSim {
       b.posture = 0;
       b.state = 'downed';
       b.stateTimer = 0;
-      b.stateDuration = 1.15;
+      b.stateDuration = 0.56;
       b.rimFlash = 1.0;
       b.rimFlashColor = 0xff5252;
-      b.vx = -nx * 4.5;
-      b.vz = -nz * 4.5;
-      this.scene3d.bossFighter.runner.play('Death01', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
+      b.vx = nx * 3.8;
+      b.vz = nz * 3.8;
+      this.scene3d.bossFighter.runner.play('Death01', {
+        fade: 0.07, loop: false, clamp: true, timeScale: 1.25, forceRestart: true,
+      });
       this.scene3d.triggerExecutionVisual(prevPos, new THREE.Vector3(b.x, 1.25, b.z));
       this.scene3d.spawnFloatingText(
-        new THREE.Vector3(b.x, 2.45, b.z),
+        new THREE.Vector3(b.x, 1.98, b.z),
         '破绽 · 一闪!',
         '#ff6e6e',
-        '-36 气血 · 10f 顿帧',
-        1.2
+        'Sword_Light_D · 9f 活体顿帧',
+        1.18
       );
     });
 
-    this.bannerText = '朱红「破绽·一闪」绝杀！穿身青玉残影 + 10f 巅峰顿帧 + 水墨黑边！';
-    this.onLog('✦ 破绽·一闪绝杀命中！-36 HP（10f 顿帧 + Death01 倒地）', 'red');
+    this.bannerText = '朱红「破绽·一闪」绝杀（Sword_Light_D）！对手倒地后 KipUp 鲤鱼打挺起身！';
+    this.onLog('✦ 破绽·一闪绝杀命中！-36 HP（9f 活体顿帧 ➔ Death01 ➔ KipUp）', 'red');
   }
 
   faceTarget(actor, target) {
     actor.yaw = Math.atan2(target.x - actor.x, target.z - actor.z);
   }
 
-  // 5.0 秒确定性高光剧本（?autoscene=1：连弹 → 太极卸势 → 切手识破青玉残影 → 红光振刀飞兵 → 破绽一闪）
+  // 一镜到底 5.5s 演武剧本（零 pos.set 瞬移！严保单帧位移 < 0.45m）
   _stepAutosceneScript(dt) {
     this.demoTime += dt;
-    if (this.demoTime >= 5.0) {
-      this.demoTime %= 5.0;
+    if (this.demoTime >= LOOP_SEC) {
+      this.demoTime %= LOOP_SEC;
       this.demoFired = Object.create(null);
       this.scene3d.ghosts.clear();
       this.scene3d.playerTrail.clear();
       this.scene3d.bossTrail.clear();
+      // 仅在 5.5s 完整循环回绕第 0 帧重置对峙起点
       this.player.x = -1.45;
       this.player.y = 0;
       this.player.z = 0.16;
       this.player.vx = this.player.vy = this.player.vz = 0;
       this.player.hp = 100;
-      this.player.qi = 55;
+      this.player.qi = 75;
       this.player.parryStreak = 0;
       this.player.parrySpamTimestamps.length = 0;
       this.player.state = 'idle';
+      this.player.impactArmorHits = 0;
       this.boss.x = 1.42;
       this.boss.z = -0.14;
       this.boss.vx = this.boss.vz = 0;
@@ -2623,6 +2860,8 @@ class WuxiaCombatSim {
       this.boss.state = 'idle';
       this.feedback.cinematicTarget = 0;
       this.feedback.cameraZoomTarget = 0;
+      this.faceTarget(this.player, this.boss);
+      this.faceTarget(this.boss, this.player);
     }
 
     const fire = (id, tTrigger, fn) => {
@@ -2635,70 +2874,59 @@ class WuxiaCombatSim {
     const p = this.player;
     const b = this.boss;
 
-    // 幕 1 (0.00–1.40s)：疾速 3 连 1f 叮当弹反
+    // 幕 1 (0.00–1.30s)：疾速连弹 + 首刀 1f 完美招架慢镜 ➔ Shift 翠玉残影生冲取消 + 轻连斩
     fire('init_pose', 0.0, () => {
       this.setWeapon('tangdao');
-      p.x = -1.42;
-      p.z = 0.16;
-      b.x = 1.38;
-      b.z = -0.14;
       b.hp = 62;
       b.posture = 14;
       b.disarmed = false;
       this.faceTarget(p, b);
       this.faceTarget(b, p);
-      this._startBossFlurry(3);
-      b.stateDuration = 0.2;
-      this.bannerText = '【高光 1/4】疾速 3 连 1f 弹反（Sword_Block 零延迟 +40¢ 阶梯叮音）';
+      this._startBossFlurry(2);
+      b.stateDuration = 0.22;
+      this.bannerText = '【一镜 1/5】1f 完美招架青金慢镜 ➔ Shift 翠玉残影疾风生冲取消！';
     });
-    fire('parry_1', 0.18, () => this._executeAction('parry'));
-    fire('parry_2', 0.62, () => this._executeAction('parry'));
-    fire('parry_3', 1.06, () => this._executeAction('parry'));
+    fire('parry_1', 0.20, () => this._executeAction('parry'));
+    fire('parry_2', 0.64, () => this._executeAction('parry'));
+    fire('drive_rush', 0.92, () => this._executeAction('rush'));
+    fire('rush_slash', 1.14, () => this._executeAction('light'));
 
-    // 幕 2 (1.42–2.28s)：红「危」重劈 → 太极圆弧卸势（地面太极鱼动态贴花）
-    fire('peril_start', 1.44, () => {
-      b.x = p.x + 2.35;
-      b.z = p.z - 0.14;
+    // 幕 2 (1.42–2.25s)：红「危」重劈 ➔ 太极圆弧卸势（Dodge_Left 真实步幅 + 阴阳鱼）
+    fire('peril_start', 1.48, () => {
       this._startBossPerilous();
       b.stateDuration = 0.34;
-      this.bannerText = '【高光 2/4】红「危」重劈 → 太极圆弧卸势化劲反震（4f 顿帧）！';
+      this.bannerText = '【一镜 2/5】红「危」重劈 ➔ Dodge_Left 太极圆弧卸势化劲反震！';
     });
-    fire('taiji_cast', 1.72, () => this._executeAction('taiji'));
+    fire('taiji_cast', 1.74, () => this._executeAction('taiji'));
 
-    // 幕 3 (2.28–3.05s)：轻连切手「识破」（真 3D 蒙皮青玉残影 + 反斩）
-    fire('seethrough_boss', 2.28, () => {
-      p.x = -1.38;
-      p.z = 0.16;
-      b.x = 1.32;
-      b.z = -0.12;
-      b.posture = Math.min(b.posture, 48); // 为红光振刀留出架势空间，避免提前破防
+    // 幕 3 (2.25–3.20s)：26f 浓墨霸体反击（扛招）+ 切手识破青玉蒙皮残影
+    fire('impact_boss', 2.26, () => {
+      b.posture = Math.min(b.posture, 46);
       this._startBossFlurry(1);
-      b.stateDuration = 0.26;
-      this.bannerText = '【高光 3/4】轻连切手「识破」：真 3D 蒙皮青玉残影闪避反斩！';
+      b.stateDuration = 0.24;
+      this._executeAction('impact');
+      this.bannerText = '【一镜 3/5】26f 浓墨朱砂霸体硬扛来袭 + 识破青玉残影反斩！';
     });
-    fire('seethrough_cast', 2.48, () => this._executeAction('special'));
 
-    // 幕 4 (3.08–4.05s)：蓝霸体蓄力 → 红光「振刀」挑飞真 3D Katana 自旋插地并打满架势
-    fire('blue_start', 3.08, () => {
-      b.x = p.x + 2.4;
-      b.z = p.z;
-      b.posture = Math.min(b.posture, 76);
+    // 幕 4 (3.20–4.15s)：蓝霸体蓄力 ➔ Sword_UpperCut 红光振刀挑飞真 3D Katana
+    fire('blue_start', 3.18, () => {
+      b.posture = Math.min(b.posture, 72);
       this._startBossBlueCharge();
       b.stateDuration = 0.38;
-      this.bannerText = '【高光 4/4】蓝霸体 → 红光振刀挑飞 3D 长刀插地（9f 顿帧）！';
+      this.bannerText = '【一镜 4/5】蓝霸体 ➔ Sword_UpperCut 红光振刀挑飞 3D 长刀插地！';
     });
-    fire('disarm_cast', 3.38, () => this._executeAction('disarm'));
+    fire('disarm_cast', 3.46, () => this._executeAction('disarm'));
 
-    // 终幕 (4.05–5.00s)：架势破防 → 朱红「破绽·一闪」绝杀
-    fire('exec_cast', 4.05, () => {
+    // 幕 5 (4.15–5.50s)：Sword_Light_D 破绽·一闪 ➔ 对手 Death01 ➔ KipUp 鲤鱼打挺起身！
+    fire('exec_cast', 4.12, () => {
       if (b.state !== 'staggered') {
         b.posture = 100;
         this._enterBossStagger();
       }
       this._performExecution();
-      this.bannerText = '【终极收尾】水墨黑边 + 穿身青玉残影 + 朱红「破绽·一闪」绝杀！';
+      this.bannerText = '【一镜 5/5】Sword_Light_D 破绽·一闪绝杀 ➔ 对手 KipUp 鲤鱼打挺起身！';
     });
-    fire('exec_end', 4.82, () => {
+    fire('exec_end', 5.05, () => {
       this.feedback.cinematicTarget = 0;
       this.feedback.cameraZoomTarget = 0;
     });
@@ -2710,21 +2938,22 @@ class WuxiaCombatSim {
 
     const frozen = this.feedback.hitstopRemaining > 0.001;
     if (frozen) {
-      // 真实骨骼顶点级顿帧：mixer.timeScale = 0.02，但视角震屏与残影缓慢演进
-      this.scene3d.updateVfx(rawDt, this, this.feedback, true);
+      // 活体顿帧：主骨 0.02× 锁住，但传未冻结 rawDt 驱动 55Hz 震颤 + VerletCapeSolver 披风！
+      this.scene3d.updateVfx(rawDt, 0, this, this.feedback, true);
       return;
     }
 
-    const scaledDt = rawDt * this.slowMoScale;
+    // 完美招架青金慢镜特写（0.24×，但保证 autoscene 总节拍丝滑可控）
+    const parrySlowMult = this.feedback.perfectParrySlowTimer > 0 ? (this.autoDemoMode ? 0.55 : 0.24) : 1.0;
+    const scaledDt = rawDt * this.slowMoScale * parrySlowMult;
 
-    if (this.player.state === 'idle' || this.player.state === 'light') {
+    if (this.player.state === 'idle' || this.player.state === 'light' || this.player.state === 'rush') {
       const buffered = this.feedback.consumeBufferedInput(() => true);
       if (buffered) this._executeAction(buffered);
     }
 
     this.simTime += scaledDt;
 
-    // 演练队列触发
     for (let i = this.showcaseQueue.length - 1; i >= 0; i--) {
       if (this.simTime >= this.showcaseQueue[i].at) {
         const job = this.showcaseQueue.splice(i, 1)[0];
@@ -2740,30 +2969,34 @@ class WuxiaCombatSim {
     this._updateBoss(scaledDt);
     this._updateFlyingBlade(scaledDt);
     this._resolveSeparation();
-    this.scene3d.updateVfx(scaledDt, this, this.feedback, false);
+    this.scene3d.updateVfx(rawDt, scaledDt, this, this.feedback, false);
   }
 
   _updatePlayer(dt) {
     const p = this.player;
     const b = this.boss;
-    const w = WEAPONS[this.weaponId];
     const pRunner = this.scene3d.playerFighter.runner;
 
     p.parryActiveTime = Math.max(0, p.parryActiveTime - dt);
+    p.perfectParryTimer = Math.max(0, p.perfectParryTimer - dt);
+    p.driveRushWindow = Math.max(0, p.driveRushWindow - dt);
     p.taijiActiveTime = Math.max(0, p.taijiActiveTime - dt);
     p.disarmActiveTime = Math.max(0, p.disarmActiveTime - dt);
     p.seeThroughWindow = Math.max(0, p.seeThroughWindow - dt);
     p.invulnTime = Math.max(0, p.invulnTime - dt);
     p.rimFlash = Math.max(0, p.rimFlash - dt * 4.0);
+    p.qi = clamp(p.qi + dt * 4.5, 0, 100);
 
     if (p.ghostTimer > 0) {
       const prev = Math.floor(p.ghostTimer / 0.08);
       p.ghostTimer = Math.max(0, p.ghostTimer - dt);
       if (Math.floor(p.ghostTimer / 0.08) !== prev) {
-        this.scene3d.spawnPlayerGhost(0x5fe0b5, 0.54, 0.48);
+        const ghostCol = p.state === 'rush' ? 0x4bffc3 : 0x5fe0b5;
+        this.scene3d.spawnPlayerGhost(ghostCol, 0.56, 0.48);
       }
     }
 
+    // 四向集中锁敌走位（Walk_Loop / Walk_Bwd_Loop / Walk_L_Loop / Walk_R_Loop）
     let mx = 0;
     let mz = 0;
     if (!this.autoDemoMode && (p.state === 'idle' || p.state === 'leap')) {
@@ -2772,26 +3005,60 @@ class WuxiaCombatSim {
       if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
       if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
     }
+
+    // autoscene 中如双方略远，自然以四向碎步贴近（零瞬移！）
+    if (this.autoDemoMode && p.state === 'idle') {
+      const dx = b.x - p.x;
+      const dz = b.z - p.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      if (dist > 2.65) {
+        mx = dx / dist;
+        mz = dz / dist;
+      }
+    }
+
     const mLen = Math.hypot(mx, mz);
     if (mLen > 0.01) {
       mx /= mLen;
       mz /= mLen;
-      const speed = 5.6;
-      p.vx = lerp(p.vx, mx * speed, clamp(dt * 12, 0, 1));
-      p.vz = lerp(p.vz, mz * speed, clamp(dt * 12, 0, 1));
-      p.yaw = Math.atan2(mx, mz);
+      const speed = 3.9;
+      p.vx = lerp(p.vx, mx * speed, clamp(dt * 11, 0, 1));
+      p.vz = lerp(p.vz, mz * speed, clamp(dt * 11, 0, 1));
+      this.faceTarget(p, b);
       p.moveSpeedRatio = 1;
-      if (p.state === 'idle') pRunner.play('Jog_Fwd_Loop', { fade: 0.12, loop: true });
+      if (p.state === 'idle') {
+        const fx = Math.sin(p.yaw);
+        const fz = Math.cos(p.yaw);
+        const rx = Math.cos(p.yaw);
+        const rz = -Math.sin(p.yaw);
+        const fwdDot = mx * fx + mz * fz;
+        const rightDot = mx * rx + mz * rz;
+        let walkClip = 'Walk_Loop';
+        if (Math.abs(rightDot) > Math.abs(fwdDot)) {
+          walkClip = rightDot > 0 ? 'Walk_R_Loop' : 'Walk_L_Loop';
+        } else {
+          walkClip = fwdDot >= 0 ? 'Walk_Loop' : 'Walk_Bwd_Loop';
+        }
+        pRunner.play(walkClip, { fade: 0.12, loop: true, timeScale: 1.05 });
+      }
     } else {
-      p.vx *= Math.pow(0.05, dt);
-      p.vz *= Math.pow(0.05, dt);
-      p.moveSpeedRatio = clamp(Math.hypot(p.vx, p.vz) / 5.0, 0, 1);
-      if (p.state === 'idle') pRunner.play('Sword_Idle', { fade: 0.14, loop: true });
+      p.vx *= Math.pow(0.04, dt);
+      p.vz *= Math.pow(0.04, dt);
+      p.moveSpeedRatio = clamp(Math.hypot(p.vx, p.vz) / 4.2, 0, 1);
+      if (p.state === 'idle' && !pRunner._recoveryChain) {
+        pRunner.play('Sword_Idle', { fade: 0.14, loop: true });
+      }
     }
 
+    // 跳跃重力与踏刃空斩落地判定
     if (p.y > 0 || p.vy > 0) {
       p.vy -= 21 * dt;
       p.y += p.vy * dt;
+      if (p.vy < -1.5 && p.jumpsUsed >= 2 && pRunner.currentName !== 'Sword_Aerial_A') {
+        pRunner.playStrikeWithRecovery('Sword_Aerial_A', 'Sword_Aerial_A_Rec', {
+          fade: 0.06, recFade: 0.09, idleFade: 0.14, timeScale: 1.12, weightProfile: 'snappy_whip',
+        });
+      }
       if (p.y <= 0) {
         p.y = 0;
         const wasAirSlam = p.jumpsUsed >= 2 || p.vy < -8;
@@ -2800,13 +3067,16 @@ class WuxiaCombatSim {
         if (wasAirSlam) this._resolveAirSlamHit();
         if (p.state === 'leap') {
           p.state = 'idle';
-          pRunner.play('NinjaJump_Land', { fade: 0.04, loop: false, targetDuration: 0.28 });
+          pRunner.play('NinjaJump_Land', { fade: 0.05, loop: false, clamp: true, timeScale: 1.05 });
         }
       }
     }
 
-    p.x += p.vx * dt;
-    p.z += p.vz * dt;
+    // 单帧位移严格限幅 <= 0.24m，确保一镜到底绝对零瞬移
+    const stepX = clamp(p.vx * dt, -0.22, 0.22);
+    const stepZ = clamp(p.vz * dt, -0.22, 0.22);
+    p.x += stepX;
+    p.z += stepZ;
     const pr = Math.hypot(p.x, p.z);
     if (pr > ARENA_RADIUS - 0.8) {
       p.x = (p.x / pr) * (ARENA_RADIUS - 0.8);
@@ -2815,14 +3085,37 @@ class WuxiaCombatSim {
 
     if (p.state !== 'idle' && p.state !== 'leap') {
       p.stateTimer += dt;
-      if (p.state === 'light' && !p.hitDealt && p.stateTimer >= w.lightStartup / 60) {
+
+      if (p.state === 'light' && !p.hitDealt && p.stateTimer >= 0.11) {
         p.hitDealt = true;
         this._resolvePlayerAttack(false);
       }
-      if (p.state === 'special' && !p.hitDealt && p.stateTimer >= w.specialStartup / 60) {
+      if (p.state === 'special' && !p.hitDealt && p.stateTimer >= 0.1) {
         p.hitDealt = true;
         this._resolvePlayerAttack(true);
       }
+      if (p.state === 'impact_charge' && p.stateTimer >= p.stateDuration) {
+        // 26f 浓墨霸体蓄势完毕 -> 轰出 Sword_Heavy_A 震跪反击！
+        p.state = 'impact_release';
+        p.stateTimer = 0;
+        p.stateDuration = 0.56;
+        p.hitDealt = false;
+        this.faceTarget(p, b);
+        const dx = b.x - p.x;
+        const dz = b.z - p.z;
+        const d = Math.hypot(dx, dz) || 1;
+        p.vx = (dx / d) * 4.4;
+        p.vz = (dz / d) * 4.4;
+        pRunner.playStrikeWithRecovery('Sword_Heavy_A', 'Sword_Heavy_A_Rec', {
+          fade: 0.07, recFade: 0.11, idleFade: 0.14, timeScale: 1.08, weightProfile: 'heavy_arc',
+        });
+        this.audio.playDriveImpact(true);
+      }
+      if (p.state === 'impact_release' && !p.hitDealt && p.stateTimer >= 0.14) {
+        p.hitDealt = true;
+        this._resolveDriveImpactHit();
+      }
+
       if (p.stateTimer >= p.stateDuration) {
         if (p.state === 'execute') {
           this.feedback.cinematicTarget = 0;
@@ -2830,25 +3123,71 @@ class WuxiaCombatSim {
         }
         p.state = 'idle';
         p.blueArmor = false;
-        pRunner.play('Sword_Idle', { fade: 0.14, loop: true });
+        p.impactArmorHits = 0;
       }
     } else if (p.state === 'idle' && mLen < 0.01) {
       this.faceTarget(p, b);
     }
   }
 
+  _resolveDriveImpactHit() {
+    const p = this.player;
+    const b = this.boss;
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    if (dist > 3.9) return;
+
+    const hitPos = new THREE.Vector3((p.x + b.x) * 0.5, 1.32, (p.z + b.z) * 0.5);
+    this.feedback.requestHitstop(8, 'boss', { x: dx / dist, z: dz / dist });
+    this.feedback.requestScreenFlash(0xff4a45, 0.24);
+    this.feedback.addTrauma(0.76);
+    this.scene3d.triggerInkImpactEffect(hitPos);
+    this.scene3d.spawnPlayerGhost(0x5fe0b5, 0.68, 0.56);
+
+    this.feedback.queuePostHitstopImpulse(() => {
+      b.hp = Math.max(8, b.hp - 16);
+      b.blueArmor = false;
+      b.perilWarning = 0;
+      b.rimFlash = 1.0;
+      b.rimFlashColor = 0xff5450;
+      b.vx = (dx / dist) * 3.8;
+      b.vz = (dz / dist) * 3.8;
+      this._addBossPosture(32);
+      if (b.state !== 'staggered') {
+        b.state = 'deflected';
+        b.stateTimer = 0;
+        b.stateDuration = 0.65;
+        this.scene3d.bossFighter.runner.play('Hit_Knockback', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
+      }
+      this.scene3d.spawnSparks(hitPos, 0xff5a52, 26, 8.6, 8);
+      this.scene3d.spawnSparks(hitPos, 0xffe49c, 16, 7.2, 10);
+      this.scene3d.spawnFloatingText(
+        new THREE.Vector3(hitPos.x, 1.98, hitPos.z),
+        '浓墨霸体 · 破势!',
+        '#ff857a',
+        '8f 活体顿帧 · 震跪压制',
+        1.14
+      );
+    });
+    this.bannerText = '26f 浓墨霸体反击命中！硬扛反震重创对手架势（8f 活体顿帧）！';
+    this.onLog('✦ C 浓墨霸体反击命中（Sword_Heavy_A · 8f 活体顿帧 · +32 架势）', 'red');
+  }
+
   _resolvePlayerAttack(isSpecial) {
     const p = this.player;
     const b = this.boss;
     const w = WEAPONS[this.weaponId];
-    const dist = Math.hypot(b.x - p.x, b.z - p.z);
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const dist = Math.hypot(dx, dz) || 1;
 
     if (dist > w.lightRange + (isSpecial ? 0.9 : 0.25)) return;
 
     const dmg = isSpecial ? w.lightDmg * 1.85 : w.lightDmg;
     const postureAdd = isSpecial ? w.lightPosture * 1.9 : w.lightPosture;
 
-    this.feedback.requestHitstop(isSpecial ? 5 : 2);
+    this.feedback.requestHitstop(isSpecial ? 5 : 2, 'boss', { x: dx / dist, z: dz / dist });
     this.feedback.addTrauma(isSpecial ? 0.42 : 0.18);
 
     this.feedback.queuePostHitstopImpulse(() => {
@@ -2857,13 +3196,14 @@ class WuxiaCombatSim {
       b.rimFlash = 0.9;
       b.rimFlashColor = isSpecial ? w.accentColor : 0xdffff4;
       if (b.state === 'idle') {
-        this.scene3d.bossFighter.runner.play('Hit_Chest', { fade: 0.04, loop: false, forceRestart: true });
+        this.scene3d.bossFighter.runner.play('Hit_Chest', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
       }
-      p.qi = clamp(p.qi + (isSpecial ? 14 : 7), 0, 100);
+      p.qi = clamp(p.qi + (isSpecial ? 14 : 8), 0, 100);
+      p.driveRushWindow = 0.35;
       const hitPos = new THREE.Vector3((p.x + b.x) * 0.5, 1.35, (p.z + b.z) * 0.5);
       this.scene3d.spawnSparks(hitPos, isSpecial ? w.accentColor : 0xffe49c, isSpecial ? 18 : 10, 6.2, 11);
       this.scene3d.spawnFloatingText(
-        new THREE.Vector3(b.x, 2.3, b.z),
+        new THREE.Vector3(b.x, 1.9, b.z),
         isSpecial ? `${w.specialName}!` : `-${Math.round(dmg)}`,
         isSpecial ? '#6ff5c8' : '#f4f8f7',
         `+${Math.round(postureAdd)} 架势`,
@@ -2875,10 +3215,12 @@ class WuxiaCombatSim {
   _resolveAirSlamHit() {
     const p = this.player;
     const b = this.boss;
-    const dist = Math.hypot(b.x - p.x, b.z - p.z);
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const dist = Math.hypot(dx, dz) || 1;
     this.scene3d.triggerLeapRing(new THREE.Vector3(p.x, 0.08, p.z));
     if (dist <= 3.5) {
-      this.feedback.requestHitstop(4);
+      this.feedback.requestHitstop(4, 'boss', { x: dx / dist, z: dz / dist });
       this.feedback.addTrauma(0.38);
       this.audio.playSlash(true);
       this.feedback.queuePostHitstopImpulse(() => {
@@ -2886,13 +3228,13 @@ class WuxiaCombatSim {
         this._addBossPosture(24);
         b.rimFlash = 0.9;
         b.rimFlashColor = 0x5fe0b5;
-        this.scene3d.bossFighter.runner.play('Hit_Head', { fade: 0.04, loop: false, forceRestart: true });
+        this.scene3d.bossFighter.runner.play('Hit_Head', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
         this.scene3d.spawnSparks(new THREE.Vector3(b.x, 1.15, b.z), 0x7ef7cb, 18, 6.8, 10);
         this.scene3d.spawnFloatingText(
-          new THREE.Vector3(b.x, 2.4, b.z),
-          '踏刃跳踩!',
+          new THREE.Vector3(b.x, 1.95, b.z),
+          '踏刃空斩!',
           '#6ff5c8',
-          '+24 架势',
+          'Sword_Aerial_A · +24 架势',
           0.98
         );
       });
@@ -2932,8 +3274,10 @@ class WuxiaCombatSim {
       }
     }
 
-    b.x += b.vx * dt;
-    b.z += b.vz * dt;
+    const bxStep = clamp(b.vx * dt, -0.22, 0.22);
+    const bzStep = clamp(b.vz * dt, -0.22, 0.22);
+    b.x += bxStep;
+    b.z += bzStep;
     b.vx *= Math.pow(0.05, dt);
     b.vz *= Math.pow(0.05, dt);
     const br = Math.hypot(b.x, b.z);
@@ -2948,13 +3292,13 @@ class WuxiaCombatSim {
       const dx = p.x - b.x;
       const dz = p.z - b.z;
       const dist = Math.hypot(dx, dz) || 1;
-      if (!this.autoDemoMode && this.showcaseQueue.length === 0) {
-        if (dist > 2.85) {
-          b.vx = lerp(b.vx, (dx / dist) * 3.4, clamp(dt * 6, 0, 1));
-          b.vz = lerp(b.vz, (dz / dist) * 3.4, clamp(dt * 6, 0, 1));
-          bRunner.play('Walk_Loop', { fade: 0.14, loop: true });
-        } else {
-          bRunner.play('Sword_Idle', { fade: 0.14, loop: true });
+      if (dist > 2.65) {
+        b.vx = lerp(b.vx, (dx / dist) * 3.2, clamp(dt * 6, 0, 1));
+        b.vz = lerp(b.vz, (dz / dist) * 3.2, clamp(dt * 6, 0, 1));
+        bRunner.play('Walk_Loop', { fade: 0.14, loop: true });
+      } else {
+        if (!bRunner._recoveryChain) bRunner.play('Sword_Idle', { fade: 0.14, loop: true });
+        if (!this.autoDemoMode && this.showcaseQueue.length === 0) {
           b.aiCooldown -= dt;
           if (b.aiCooldown <= 0) {
             const pat = b.aiPatternIndex % 3;
@@ -2978,8 +3322,11 @@ class WuxiaCombatSim {
         b.stateTimer = 0;
         b.stateDuration = 0.22;
         b.strikeResolved = false;
-        const clips = ['Sword_Regular_A', 'Sword_Regular_B', 'Sword_Regular_C'];
-        bRunner.play(clips[b.flurryStep % 3], { fade: 0.04, loop: false, timeScale: 1.45, forceRestart: true });
+        const strikes = ['Sword_Light_A', 'Sword_Light_B', 'Sword_Light_C'];
+        const recs = ['Sword_Light_A_Rec', 'Sword_Light_B_Rec', 'Sword_Light_C_Rec'];
+        bRunner.playStrikeWithRecovery(strikes[b.flurryStep % 3], recs[b.flurryStep % 3], {
+          fade: 0.06, recFade: 0.1, idleFade: 0.14, timeScale: 1.25, weightProfile: 'snappy_whip',
+        });
       }
     } else if (b.state === 'strike_flurry') {
       if (!b.strikeResolved && b.stateTimer >= 0.04) {
@@ -2995,7 +3342,6 @@ class WuxiaCombatSim {
         } else if (b.state === 'strike_flurry') {
           b.state = 'idle';
           b.aiCooldown = 1.1;
-          bRunner.play('Sword_Idle', { fade: 0.14, loop: true });
         }
       }
     } else if (b.state === 'windup_perilous') {
@@ -3005,7 +3351,9 @@ class WuxiaCombatSim {
         b.stateTimer = 0;
         b.stateDuration = 0.34;
         b.strikeResolved = false;
-        bRunner.play('Sword_Attack', { fade: 0.04, loop: false, timeScale: 1.35, forceRestart: true });
+        bRunner.playStrikeWithRecovery('Sword_Heavy_A', 'Sword_Heavy_A_Rec', {
+          fade: 0.06, recFade: 0.1, idleFade: 0.14, timeScale: 1.18, weightProfile: 'heavy_arc',
+        });
       }
     } else if (b.state === 'strike_perilous') {
       if (!b.strikeResolved && b.stateTimer >= 0.05) {
@@ -3015,12 +3363,11 @@ class WuxiaCombatSim {
       if (b.stateTimer >= b.stateDuration && b.state === 'strike_perilous') {
         b.state = 'idle';
         b.aiCooldown = 1.3;
-        bRunner.play('Sword_Idle', { fade: 0.14, loop: true });
       }
     } else if (b.state === 'windup_blue') {
       this.faceTarget(b, p);
       const dist = Math.hypot(p.x - b.x, p.z - b.z);
-      if (p.disarmActiveTime > 0 && dist < 4.5 && b.stateTimer >= b.stateDuration * 0.42) {
+      if (p.disarmActiveTime > 0 && dist < 4.5 && b.stateTimer >= b.stateDuration * 0.4) {
         this._triggerRedDisarmCounter();
         return;
       }
@@ -3029,7 +3376,9 @@ class WuxiaCombatSim {
         b.stateTimer = 0;
         b.stateDuration = 0.34;
         b.strikeResolved = false;
-        bRunner.play('Sword_Heavy_Combo', { fade: 0.04, loop: false, timeScale: 1.55, forceRestart: true });
+        bRunner.playStrikeWithRecovery('Sword_Heavy_B', 'Sword_Heavy_B_Rec', {
+          fade: 0.06, recFade: 0.1, idleFade: 0.14, timeScale: 1.2, weightProfile: 'heavy_arc',
+        });
       }
     } else if (b.state === 'strike_blue') {
       if (!b.strikeResolved && b.stateTimer >= 0.04) {
@@ -3040,14 +3389,15 @@ class WuxiaCombatSim {
         b.blueArmor = false;
         b.state = 'idle';
         b.aiCooldown = 1.35;
-        bRunner.play('Sword_Idle', { fade: 0.14, loop: true });
       }
     } else if (b.state === 'downed') {
       if (b.stateTimer >= b.stateDuration) {
+        // 升级为真武侠 KipUp 鲤鱼打挺一跃而起！
         b.state = 'rising';
         b.stateTimer = 0;
-        b.stateDuration = 0.72;
-        bRunner.play('LayToIdle', { fade: 0.08, loop: false, clamp: true, forceRestart: true, targetDuration: 0.7 });
+        b.stateDuration = 0.68;
+        bRunner.play('KipUp', { fade: 0.08, loop: false, clamp: true, timeScale: 1.15, forceRestart: true });
+        this.onLog('绯衣刀客施展 KipUp 鲤鱼打挺跃起！', '');
       }
     } else if (b.state === 'rising' || b.state === 'staggered' || b.state === 'deflected' || b.state === 'disarmed_recoil') {
       if (b.stateTimer >= b.stateDuration) {
@@ -3063,10 +3413,13 @@ class WuxiaCombatSim {
     const b = this.boss;
     const p = this.player;
     const w = WEAPONS[this.weaponId];
-    const dist = Math.hypot(p.x - b.x, p.z - b.z);
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const dist = Math.hypot(dx, dz) || 1;
     if (dist > 4.2) return;
 
     const clashPos = new THREE.Vector3((p.x + b.x) * 0.5, 1.32, (p.z + b.z) * 0.5);
+    const hitDir = { x: dx / dist, z: dz / dist };
 
     // ① 红光振刀克制蓝霸体！
     if (kind === 'blue' && p.disarmActiveTime > 0) {
@@ -3074,10 +3427,24 @@ class WuxiaCombatSim {
       return;
     }
 
-    // ② 太极圆弧卸势化劲反震（4f 顿帧）
+    // ② 26f 浓墨霸体硬扛来袭（Drive Impact 最多扛 2 段普攻！）
+    if (p.impactArmorHits > 0 && kind !== 'perilous') {
+      p.impactArmorHits--;
+      p.rimFlash = 1.0;
+      p.rimFlashColor = 0xff5a52;
+      this.feedback.requestHitstop(3, 'player', { x: -hitDir.x, z: -hitDir.z });
+      this.feedback.addTrauma(0.32);
+      this.audio.playDriveImpact(false);
+      this.scene3d.spawnSparks(clashPos, 0xff5a52, 20, 7.6, 9);
+      this.scene3d.spawnFloatingText(new THREE.Vector3(p.x, 1.88, p.z), '浓墨霸体硬扛!', '#ff857a', '不退反进蓄反击', 0.98);
+      this.onLog('✦ 26f 浓墨霸体硬扛普攻（不硬直，蓄势反击！）', 'red');
+      return;
+    }
+
+    // ③ 太极圆弧卸势化劲反震（4f 活体顿帧）
     if (p.taijiActiveTime > 0) {
       const postureGain = Math.round((kind === 'perilous' ? 30 : 22) * w.taijiPostureMult);
-      this.feedback.requestHitstop(4);
+      this.feedback.requestHitstop(4, 'boss', hitDir);
       this.feedback.addTrauma(0.52);
       this.audio.playTaiji();
       this.scene3d.triggerTaijiEffect(new THREE.Vector3(p.x, p.y, p.z));
@@ -3088,35 +3455,32 @@ class WuxiaCombatSim {
         b.perilWarning = 0;
         b.state = 'deflected';
         b.stateTimer = 0;
-        b.stateDuration = 0.62;
+        b.stateDuration = 0.6;
         b.rimFlash = 1.0;
         b.rimFlashColor = 0x6fffe0;
-        const dx = b.x - p.x;
-        const dz = b.z - p.z;
-        const d = Math.hypot(dx, dz) || 1;
-        b.vx = (dx / d) * 3.8 - (dz / d) * 3.1;
-        b.vz = (dz / d) * 3.8 + (dx / d) * 3.1;
-        this.scene3d.bossFighter.runner.play('Hit_Knockback', { fade: 0.04, loop: false, forceRestart: true });
+        b.vx = (dx / dist) * 2.8 - (dz / dist) * 2.4;
+        b.vz = (dz / dist) * 2.8 + (dx / dist) * 2.4;
+        this.scene3d.bossFighter.runner.play('Hit_Knockback', { fade: 0.06, loop: false, clamp: true, forceRestart: true });
         this._addBossPosture(postureGain);
         p.qi = clamp(p.qi + 20, 0, 100);
         this.scene3d.spawnSparks(clashPos, 0x8efae0, 22, 7.2, 7);
         this.scene3d.spawnFloatingText(
-          new THREE.Vector3(clashPos.x, 2.35, clashPos.z),
+          new THREE.Vector3(clashPos.x, 1.95, clashPos.z),
           '太极卸势!',
           '#73ffda',
-          `4f 顿帧 · +${postureGain} 架势`,
+          `4f 活体顿帧 · +${postureGain} 架势`,
           1.08
         );
       });
-      this.bannerText = '太极圆弧卸势化劲！重击冲量偏转反震刀客失衡（4f 顿帧）';
-      this.onLog(`✦ Q 太极卸势成功！反震 +${postureGain} 架势（4f 顿帧 / Hit_Knockback）`, '');
+      this.bannerText = '太极圆弧卸势化劲！重击冲量偏转反震刀客失衡（4f 活体顿帧）';
+      this.onLog(`✦ Q 太极卸势成功！反震 +${postureGain} 架势（Hit_Knockback）`, '');
       return;
     }
 
-    // ③ 切手技「识破」（See-Through）真 3D 蒙皮青玉残影化解反斩！
+    // ④ 切手技「识破」真 3D 蒙皮青玉残影化解反斩
     if (p.seeThroughWindow > 0) {
-      this.feedback.requestHitstop(6);
-      this.feedback.requestScreenFlash(0x5fe0b5, 0.22);
+      this.feedback.requestHitstop(6, 'boss', hitDir);
+      this.feedback.requestScreenFlash(0x5fe0b5, 0.2);
       this.feedback.addTrauma(0.64);
       this.audio.playSeeThrough();
       this.scene3d.spawnPlayerGhost(0x5fe0b5, 0.78, 0.68);
@@ -3129,32 +3493,37 @@ class WuxiaCombatSim {
         b.stateDuration = 0.56;
         b.rimFlash = 1.0;
         b.rimFlashColor = 0xffe075;
-        this.scene3d.bossFighter.runner.play('Hit_Knockback', { fade: 0.04, loop: false, forceRestart: true });
+        this.scene3d.bossFighter.runner.play('Hit_Knockback', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
         this.scene3d.spawnSlashArc(clashPos, p.yaw, Math.PI * 0.45, 0.5, 2.8, 0x5fe0b5, 0.34, 0.62);
         this.scene3d.spawnSparks(clashPos, 0xffd260, 26, 8.6, 9);
         this.scene3d.spawnFloatingText(
-          new THREE.Vector3(clashPos.x, 2.45, clashPos.z),
+          new THREE.Vector3(clashPos.x, 1.98, clashPos.z),
           '切手 · 识破!',
           '#73ffda',
-          '青玉残影 · 6f 顿帧',
+          '青玉残影 · 6f 活体顿帧',
           1.14
         );
       });
-      this.bannerText = '切手技·识破触发！留下真 3D 青玉人形残影并反斩重创（6f 顿帧）';
-      this.onLog('✦ K 切手技·识破成功！-16 HP / +28 架势（青玉蒙皮残影 + 6f 顿帧）', 'gold');
+      this.bannerText = '切手技·识破触发！留下真 3D 青玉人形残影并反斩重创（6f 活体顿帧）';
+      this.onLog('✦ K 切手技·识破成功！-16 HP / +28 架势', 'gold');
       return;
     }
 
-    // ④ 1f 零前摇精准弹反（单次严格 2f 轻顿保叮当丝滑）
+    // ⑤ 1f 完美招架（首 2f 极窄完美窗触发青金慢镜特写 + 解锁生冲取消！）
     if (p.parryActiveTime > 0 && kind !== 'perilous') {
       if (p.parrySpamTimestamps.length > 0) p.parrySpamTimestamps.pop();
       p.parryStreak++;
-      const postureGain = Math.round(18 * w.parryPostureBonus);
-      this.feedback.requestHitstop(2);
-      this.feedback.addTrauma(0.28);
-      this.audio.playParry(p.parryStreak);
-      this.scene3d.impactLight.color.setHex(0xffd26a);
-      this.scene3d.impactLight.intensity = 4.6;
+      const isPerfect = p.perfectParryTimer > 0;
+      const postureGain = Math.round((isPerfect ? 22 : 17) * w.parryPostureBonus);
+      this.feedback.requestHitstop(isPerfect ? 3 : 2, 'boss', hitDir);
+      if (isPerfect) {
+        this.feedback.triggerPerfectParrySlow(0.2);
+        this.scene3d.spawnPlayerGhost(0x5fffe0, 0.65, 0.5);
+      }
+      this.feedback.addTrauma(isPerfect ? 0.36 : 0.26);
+      this.audio.playParry(p.parryStreak, isPerfect);
+      this.scene3d.impactLight.color.setHex(isPerfect ? 0x6fffe0 : 0xffd26a);
+      this.scene3d.impactLight.intensity = isPerfect ? 5.2 : 4.4;
       this.scene3d.impactLight.position.copy(clashPos);
 
       const streakNow = p.parryStreak;
@@ -3162,31 +3531,37 @@ class WuxiaCombatSim {
       this.feedback.queuePostHitstopImpulse(() => {
         this._addBossPosture(postureGain);
         b.rimFlash = 0.85;
-        b.rimFlashColor = 0xffe075;
-        p.qi = clamp(p.qi + 12, 0, 100);
-        this.scene3d.spawnSlashArc(clashPos, p.yaw, 0.15, 0.78, 1.7, 0xffe58c, 0.2, 0.3);
-        this.scene3d.spawnSparks(clashPos, 0xffe066, 22, 8.2, 11);
-        this.scene3d.burstLeaves(clashPos, 1.1);
+        b.rimFlashColor = isPerfect ? 0x6fffe0 : 0xffe075;
+        p.qi = clamp(p.qi + (isPerfect ? 18 : 12), 0, 100);
+        p.driveRushWindow = 0.55;
+        this.scene3d.spawnSlashArc(clashPos, p.yaw, 0.15, 0.78, isPerfect ? 2.1 : 1.7, isPerfect ? 0x73ffda : 0xffe58c, 0.24, 0.34);
+        this.scene3d.spawnSparks(clashPos, isPerfect ? 0x73ffda : 0xffe066, isPerfect ? 26 : 20, 8.4, 11);
+        this.scene3d.burstLeaves(clashPos, 1.2);
         this.scene3d.spawnFloatingText(
-          new THREE.Vector3(clashPos.x, 2.2, clashPos.z),
-          `叮! 弹反 ×${streakNow}`,
-          '#ffe37a',
-          `+${cents}¢ · +${postureGain} 架势`,
-          1.0
+          new THREE.Vector3(clashPos.x, 1.92, clashPos.z),
+          isPerfect ? `完美招架 ×${streakNow}!` : `叮! 弹反 ×${streakNow}`,
+          isPerfect ? '#73ffda' : '#ffe37a',
+          isPerfect ? '青金慢镜 · 可 Shift 生冲' : `+${cents}¢ · +${postureGain} 架势`,
+          isPerfect ? 1.08 : 1.0
         );
       });
-      this.bannerText = `完美 1f 弹反 ×${streakNow}！叮音 +${cents} cents（2f 骨骼轻顿丝滑连弹）`;
-      this.onLog(`叮! 1f 弹反 ×${streakNow}（2f 顿帧 / +${cents}¢ / +${postureGain} 架势）`, 'gold');
+      this.bannerText = isPerfect
+        ? `完美招架（Perfect Parry ×${streakNow}）！青金慢镜特写，按 Shift 疾风生冲取消！`
+        : `精准 1f 弹反 ×${streakNow}！叮音 +${cents} cents（2f 轻顿丝滑连弹）`;
+      this.onLog(
+        isPerfect
+          ? `✦ 完美招架 ×${streakNow}（首 2f 青金慢镜 / +${postureGain} 架势 / 解锁生冲）`
+          : `叮! 1f 弹反 ×${streakNow}（2f 顿帧 / +${cents}¢）`,
+        'gold'
+      );
       return;
     }
 
-    // ⑤ 踏刃轻功凌空越过地面危技或无敌帧闪避
     if (p.y > 0.65 || p.invulnTime > 0) {
-      this.scene3d.spawnFloatingText(new THREE.Vector3(p.x, p.y + 2.15, p.z), '轻功踏刃!', '#7ef7cb', '', 0.9);
+      this.scene3d.spawnFloatingText(new THREE.Vector3(p.x, p.y + 1.85, p.z), '轻功踏刃!', '#7ef7cb', '', 0.9);
       return;
     }
 
-    // ⑥ 玩家受击
     p.parryStreak = 0;
     const dmg = kind === 'perilous' ? 16 : kind === 'blue' ? 14 : 9;
     if (!p.blueArmor) {
@@ -3196,15 +3571,15 @@ class WuxiaCombatSim {
       p.stateDuration = 0.28;
       p.rimFlash = 0.9;
       p.rimFlashColor = 0xff5a5a;
-      this.scene3d.playerFighter.runner.play('Hit_Chest', { fade: 0.04, loop: false, forceRestart: true });
+      this.scene3d.playerFighter.runner.play('Hit_Chest', { fade: 0.05, loop: false, clamp: true, forceRestart: true });
     } else {
       p.hp = Math.max(15, p.hp - Math.round(dmg * 0.45));
     }
-    this.feedback.requestHitstop(3);
+    this.feedback.requestHitstop(3, 'player', { x: -hitDir.x, z: -hitDir.z });
     this.feedback.addTrauma(0.42);
     this.scene3d.spawnSparks(clashPos, 0xff6b6b, 14, 6.0, 12);
-    this.scene3d.spawnFloatingText(new THREE.Vector3(p.x, 2.15, p.z), `-${dmg}`, '#ff7d7d', '', 0.84);
-    this.onLog(`受击 -${dmg} HP（蓝霸体按 E 振刀，红危按 Q 卸势/Space 踏刃）`, 'red');
+    this.scene3d.spawnFloatingText(new THREE.Vector3(p.x, 1.85, p.z), `-${dmg}`, '#ff7d7d', '', 0.84);
+    this.onLog(`受击 -${dmg} HP（蓝霸体按 E 振刀，普攻可 F 招架或 C 浓墨霸体）`, 'red');
   }
 
   _triggerRedDisarmCounter() {
@@ -3217,7 +3592,6 @@ class WuxiaCombatSim {
     b.disarmed = true;
     b.disarmRecoverTimer = 4.2;
 
-    // 从 Boss 右手真实坐标挑飞真 3D Katana.glb
     const handPos = new THREE.Vector3(b.x, 1.45, b.z);
     if (this.scene3d.bossFighter.bones.hand_r) {
       this.scene3d.bossFighter.bones.hand_r.getWorldPosition(handPos);
@@ -3228,14 +3602,14 @@ class WuxiaCombatSim {
     b.flyingBladePos.x = handPos.x;
     b.flyingBladePos.y = Math.max(1.2, handPos.y);
     b.flyingBladePos.z = handPos.z;
-    b.flyingBladeVel.x = (dx / d) * 5.2 + 2.1;
-    b.flyingBladeVel.y = 7.8;
-    b.flyingBladeVel.z = (dz / d) * 5.2 - 2.3;
+    b.flyingBladeVel.x = (dx / d) * 4.8 + 1.8;
+    b.flyingBladeVel.y = 7.9;
+    b.flyingBladeVel.z = (dz / d) * 4.8 - 2.1;
     b.flyingBladeSpin.x = 18;
     b.flyingBladeSpin.y = 10;
     b.flyingBladeSpin.z = 13;
 
-    this.feedback.requestHitstop(9);
+    this.feedback.requestHitstop(9, 'boss', { x: dx / d, z: dz / d });
     this.feedback.requestScreenFlash(0xff4a4a, 0.26);
     this.feedback.addTrauma(0.84);
     this.audio.playDisarm();
@@ -3245,27 +3619,26 @@ class WuxiaCombatSim {
       b.hp = Math.max(8, b.hp - 14);
       b.rimFlash = 1.0;
       b.rimFlashColor = 0xff5252;
-      b.vx = (dx / d) * 4.8;
-      b.vz = (dz / d) * 4.8;
+      b.vx = (dx / d) * 3.8;
+      b.vz = (dz / d) * 3.8;
       b.state = 'disarmed_recoil';
       b.stateTimer = 0;
       b.stateDuration = 0.72;
-      this.scene3d.bossFighter.runner.play('Idle_Shield_Break', { fade: 0.04, loop: false, clamp: true, forceRestart: true });
+      this.scene3d.bossFighter.runner.play('Idle_Shield_Break', { fade: 0.06, loop: false, clamp: true, forceRestart: true });
       this._addBossPosture(42);
       this.scene3d.spawnSparks(clashPos, 0xff5a5a, 30, 9.2, 8);
       this.scene3d.spawnSparks(clashPos, 0xffe49c, 18, 7.8, 11);
-      // 置后触发，确保红光振刀主标语优先显示不被「架势崩解」覆盖
       this.scene3d.spawnFloatingText(
         new THREE.Vector3(clashPos.x, 1.98, clashPos.z),
         '红光振刀 · 夺刃!',
         '#ff7272',
-        '9f 顿帧 · 长刀挑飞破防',
+        'Sword_UpperCut · 9f 活体顿帧',
         1.16
       );
     });
 
-    this.bannerText = '红光振刀破蓝霸体！9f 爆发顿帧并将敌方真 3D 长刀挑飞自旋插地！';
-    this.onLog('✦ E 红光振刀破蓝霸体！Katana 挑飞自旋插地（9f 顿帧 / +42 架势）', 'red');
+    this.bannerText = 'Sword_UpperCut 红光振刀破蓝霸体！9f 活体顿帧挑飞真 3D 长刀插地！';
+    this.onLog('✦ E 上捞红光振刀破蓝霸体！Katana 挑飞自旋插地（9f 活体顿帧）', 'red');
   }
 
   _updateFlyingBlade(dt) {
@@ -3311,7 +3684,7 @@ class WuxiaCombatSim {
     const dx = p.x - b.x;
     const dz = p.z - b.z;
     const d = Math.hypot(dx, dz);
-    const minDist = 1.45;
+    const minDist = 1.42;
     if (d > 0.001 && d < minDist && p.state !== 'execute') {
       const push = (minDist - d) * 0.5;
       const nx = dx / d;
@@ -3325,26 +3698,34 @@ class WuxiaCombatSim {
 }
 
 // =========================================================================
-// 6. 异步启动入口、DOM 交互绑定、360° 拖拽相机与 window.ACTION_DEMO 合约
+// 6. 异步启动入口、DOM 交互绑定、360° 拖拽相机与 window.ACTION_DEMO v2.0 合约
 // =========================================================================
 async function bootstrap() {
   const canvas = document.getElementById('wuxiaCanvas');
   const loadingMask = document.getElementById('loadingMask');
   if (!canvas) return;
 
-  // file:// 协议友好提示兜底，绝不静默黑屏
   if (showFileProtocolNotice(document.body, ONLINE_DEMO_URL)) {
     if (loadingMask) loadingMask.classList.add('hidden');
     return;
   }
 
-  // 先预挂载未就绪句柄，待全部 GLB 加载完且首帧渲染后再置 ready = true
   window.ACTION_DEMO = {
     ready: false,
-    loopSec: 5.0,
+    loopSec: LOOP_SEC,
     step() {},
     getDebugStats() {
-      return { ready: false, skinnedMeshCount: 0, clipName: '' };
+      return {
+        ready: false,
+        loopSec: LOOP_SEC,
+        skinnedMeshCount: 0,
+        clipName: '',
+        inertialBlends: 0,
+        twoHandMode: 'off',
+        rootMotionUsed: 0,
+        playerPos: [0, 0],
+        enemyPos: [0, 0],
+      };
     },
   };
 
@@ -3378,9 +3759,9 @@ async function bootstrap() {
     decayStep0: document.getElementById('decayStep0'),
     decayStep1: document.getElementById('decayStep1'),
     decayStep2: document.getElementById('decayStep2'),
-    telHitstop: document.getElementById('telHitstop'),
+    telInertial: document.getElementById('telInertial'),
+    telRootMotion: document.getElementById('telRootMotion'),
     telBudget: document.getElementById('telBudget'),
-    telTrauma: document.getElementById('telTrauma'),
     telFlash: document.getElementById('telFlash'),
     telBuffer: document.getElementById('telBuffer'),
     telClip: document.getElementById('telClip'),
@@ -3399,7 +3780,7 @@ async function bootstrap() {
   }
 
   const sim = new WuxiaCombatSim(scene3d, feedback, audio, pushLog);
-  pushLog(`65 骨真蒙皮武侠模型就绪（${scene3d.skinnedMeshCount} SkinnedMeshes · 51 动作剪辑）`, '');
+  pushLog(`85 剪辑真蒙皮武侠模型就绪（${scene3d.skinnedMeshCount} SkinnedMeshes · C2 惯性 + Root Motion）`, '');
 
   function updateHudDom() {
     const p = sim.player;
@@ -3427,6 +3808,9 @@ async function bootstrap() {
       } else if (b.state === 'downed') {
         label = '一闪重创倒地';
         cls += ' danger';
+      } else if (b.state === 'rising') {
+        label = 'KipUp 鲤鱼打挺';
+        cls += ' broken';
       } else if (b.blueArmor) {
         label = '蓝霸体蓄力 (E振刀)';
         cls += ' blue';
@@ -3437,7 +3821,7 @@ async function bootstrap() {
         label = '长刀挑飞 · 失衡';
         cls += ' broken';
       } else if (b.state === 'windup_flurry' || b.state === 'strike_flurry') {
-        label = '疾风连斩 (F弹反)';
+        label = '疾风连斩 (F招/C霸)';
       }
       el.bossStateBadge.textContent = label;
       el.bossStateBadge.className = cls;
@@ -3462,32 +3846,28 @@ async function bootstrap() {
     if (el.decayStep1) el.decayStep1.className = 'decay-step' + (curWin === 6 ? ' active-mid' : '');
     if (el.decayStep2) el.decayStep2.className = 'decay-step' + (curWin === 3 ? ' active-low' : '');
 
-    const hsMs = Math.round(feedback.hitstopRemaining * 1000);
-    const hsF = Math.round(feedback.hitstopRemaining * 60);
-    if (el.telHitstop) el.telHitstop.textContent = `${hsF}f / ${hsMs}ms`;
+    const inertialCount = scene3d.playerFighter.runner.getInertialStats().blendCount || 0;
+    if (el.telInertial) el.telInertial.textContent = `${inertialCount} 次 · ${sim.getPlayerTwoHandMode()}`;
+    if (el.telRootMotion) el.telRootMotion.textContent = `${sim.rootMotionUsed.toFixed(2)} m`;
 
+    const hsF = Math.round(feedback.hitstopRemaining * 60);
     const budgetMs = Math.round(feedback.getHitstopBudgetUsedMs());
     if (el.telBudget) {
-      el.telBudget.textContent = `${budgetMs} / 300ms`;
+      el.telBudget.textContent = `${hsF}f · ${budgetMs}/300ms`;
       el.telBudget.className = 'v ' + (budgetMs >= 260 ? 'warn' : 'ok');
     }
 
-    if (el.telTrauma) el.telTrauma.textContent = (feedback.trauma * feedback.trauma).toFixed(2);
-
+    const trSq = (feedback.trauma * feedback.trauma).toFixed(2);
     const flashCnt = feedback.getFlashCountLastSecond();
     if (el.telFlash) {
-      el.telFlash.textContent = `${flashCnt} / 3 s⁻¹`;
+      el.telFlash.textContent = `${trSq} · ${flashCnt}/3 s⁻¹`;
       el.telFlash.className = 'v ' + (flashCnt >= 3 ? 'danger' : 'ok');
     }
 
     if (el.telBuffer) el.telBuffer.textContent = feedback.getBufferSummary();
-    if (el.telClip) {
-      const clipName = scene3d.playerFighter.runner.currentName || 'Sword_Idle';
-      el.telClip.textContent = `${clipName} · ${regenPct}%`;
-    }
+    if (el.telClip) el.telClip.textContent = scene3d.playerFighter.runner.currentName || 'Sword_Idle';
   }
 
-  // 鼠标左键 360° 环绕相机拖拽 + 滚轮缩放
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -3535,6 +3915,12 @@ async function bootstrap() {
     } else if (e.code === 'KeyF') {
       sim.autoDemoMode = false;
       sim.triggerAction('parry');
+    } else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      sim.autoDemoMode = false;
+      sim.triggerAction('rush');
+    } else if (e.code === 'KeyC') {
+      sim.autoDemoMode = false;
+      sim.triggerAction('impact');
     } else if (e.code === 'KeyQ') {
       sim.autoDemoMode = false;
       sim.triggerAction('taiji');
@@ -3607,9 +3993,7 @@ async function bootstrap() {
   }
 
   if (el.camResetBtn) {
-    el.camResetBtn.addEventListener('click', () => {
-      scene3d.resetCameraOrbit();
-    });
+    el.camResetBtn.addEventListener('click', () => scene3d.resetCameraOrbit());
   }
 
   if (el.audioBtn) {
@@ -3629,7 +4013,7 @@ async function bootstrap() {
 
   function syncDemoBtn() {
     if (!el.demoBtn) return;
-    el.demoBtn.textContent = sim.autoDemoMode ? '⏹ 停止演示' : '🎬 高光演示: 关';
+    el.demoBtn.textContent = sim.autoDemoMode ? '⏹ 停止演武' : '🎬 一镜演武: 关';
     el.demoBtn.classList.toggle('demo-on', sim.autoDemoMode);
   }
 
@@ -3655,9 +4039,9 @@ async function bootstrap() {
     });
   }
 
-  // 暴露完整确定性录帧与调试合约
   const getDebugStats = () => ({
     ready: window.ACTION_DEMO.ready,
+    loopSec: LOOP_SEC,
     skinnedMeshCount: scene3d.skinnedMeshCount,
     clipName: scene3d.playerFighter.runner.currentName || 'Sword_Idle',
     bossClipName: scene3d.bossFighter.runner.currentName || 'Sword_Idle',
@@ -3674,6 +4058,11 @@ async function bootstrap() {
     budgetUsedMs: Math.round(feedback.getHitstopBudgetUsedMs()),
     flashPerSec: feedback.getFlashCountLastSecond(),
     slowMoScale: sim.slowMoScale,
+    inertialBlends: scene3d.playerFighter.runner.getInertialStats().blendCount || 0,
+    twoHandMode: sim.getPlayerTwoHandMode(),
+    rootMotionUsed: Number(sim.rootMotionUsed.toFixed(4)),
+    playerPos: [Number(sim.player.x.toFixed(4)), Number(sim.player.z.toFixed(4))],
+    enemyPos: [Number(sim.boss.x.toFixed(4)), Number(sim.boss.z.toFixed(4))],
   });
 
   const stepDeterministic = (dtSec) => {
@@ -3694,10 +4083,9 @@ async function bootstrap() {
   if (isAutoscene) {
     sim.autoDemoMode = true;
     syncDemoBtn();
-    // 预渲染首帧后再打开 ready=true，确保 GIF 第 0 帧即清晰就位
     stepDeterministic(FIXED_DT);
   } else {
-    scene3d.updateVfx(FIXED_DT, sim, feedback, false);
+    scene3d.updateVfx(FIXED_DT, FIXED_DT, sim, feedback, false);
     updateHudDom();
     scene3d.render();
   }
@@ -3706,14 +4094,14 @@ async function bootstrap() {
 
   window.ACTION_DEMO = {
     ready: true,
-    loopSec: 5.0,
+    loopSec: LOOP_SEC,
     step: stepDeterministic,
     getDebugStats,
     setOrbit(yaw, pitch, dist) {
       if (typeof yaw === 'number') scene3d.orbitYaw = yaw;
       if (typeof pitch === 'number') scene3d.orbitPitch = pitch;
       if (typeof dist === 'number') scene3d.orbitDist = dist;
-      scene3d.updateVfx(0.001, sim, feedback, false);
+      scene3d.updateVfx(0.001, 0, sim, feedback, false);
       scene3d.render();
     },
   };

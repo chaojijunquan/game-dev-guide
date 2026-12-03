@@ -1,15 +1,13 @@
 /**
- * rig_loader.js - Shared Three.js ES Module for Real 3D Skinned Humanoid Combat Rigs
+ * rig_loader.js v2.0 - Capcom-Grade 3D Skinned Humanoid Combat & Animation Fluency Engine
  *
- * Exports:
- *   - CLIP_ALIASES
- *   - loadCombatAssets(basePath = './assets/models', extraNames = [])
- *   - createStudioEnvMap(renderer, preset = 'fantasy')
- *   - spawnFighter(assets, config = {})
- *   - ActionClipRunner
- *   - SwordTrailRibbon
- *   - GhostAfterimagePool
- *   - showFileProtocolNotice(container, onlineUrl)
+ * 6 Capcom Fluency Pillars built-in (100% backward-compatible with v1 API):
+ *   1. InertialPoseBlender (David Bollo C2 quintic polynomial inertialization + LoopOnce clamp=true)
+ *   2. ActionClipRunner.playStrikeWithRecovery (Strike -> dedicated _Rec -> Idle lifecycle)
+ *   3. Non-linear Weight Velocity Curves (heavy_arc / snappy_whip / celestial_flow / linear)
+ *   4. sampleRootMotionDelta (true mocap Root Motion displacement from ual_root_motion.json)
+ *   5. Two-Bone Analytical Left-Arm IK (pommel / ricasso) + Focus Mode Upper-Body Tracking + Momentum Lean
+ *   6. Living Hitstop 55Hz Impact Tremor + Unfrozen VerletCapeSolver spring cloth chain (CEDEC 2024)
  */
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
@@ -22,36 +20,140 @@ export const DEFAULT_MODEL_FILES = [
   'Arch', 'Banner', 'Candelabrum_tall', 'Rock1', 'Rock2',
 ];
 
-// Semantic aliases mapping wave-2 gameplay clip requests onto actual UAL1+UAL2 clips
+// Fallback aliases only used if a requested clip name is absent from ual_combat_rig.glb
 export const CLIP_ALIASES = {
   Sword_Heavy_A: 'Sword_Heavy_Combo',
+  Sword_Heavy_A_Rec: 'Sword_Regular_A_Rec',
   Sword_Heavy_B: 'Sword_Regular_B',
+  Sword_Heavy_B_Rec: 'Sword_Regular_B_Rec',
   Sword_Heavy_C: 'Sword_Regular_C',
+  Sword_Heavy_C_Rec: 'Sword_Regular_A_Rec',
   Sword_Heavy_D: 'Sword_Attack',
   Sword_GroundPound: 'Sword_Heavy_Combo',
   Sword_Light_A: 'Sword_Regular_A',
+  Sword_Light_A_Rec: 'Sword_Regular_A_Rec',
   Sword_Light_B: 'Sword_Regular_B',
+  Sword_Light_B_Rec: 'Sword_Regular_B_Rec',
   Sword_Light_C: 'Sword_Regular_C',
+  Sword_Light_C_Rec: 'Sword_Regular_A_Rec',
+  Sword_Light_D: 'Sword_Attack',
   Sword_Light_Combo: 'Sword_Regular_Combo',
   Sword_UpperCut: 'Melee_Hook',
   Sword_Aerial_A: 'NinjaJump_Idle_Loop',
+  Sword_Aerial_A_Rec: 'NinjaJump_Land',
   Sword_Aerial_B: 'Sword_Attack',
   Dodge_Left: 'Slide_Start',
   Dodge_Right: 'Slide_Start',
   BackFlip: 'Roll',
+  JogToFlip: 'Roll',
   KipUp: 'LayToIdle',
   NinjaJump_Double: 'NinjaJump_Idle_Loop',
   IdleToLay: 'Death01',
   Spell_Double_Enter: 'Spell_Simple_Enter',
   Spell_Double_Idle_Loop: 'Spell_Simple_Idle_Loop',
   Spell_Double_Shoot_Loop: 'Spell_Simple_Shoot',
+  Spell_Double_Exit: 'Spell_Simple_Exit',
   MonsterTransformation: 'Spell_Simple_Enter',
 };
 
 const _assetCache = new Map();
+const _IDENTITY_QUAT = new THREE.Quaternion();
 
 /**
- * Load and cache ual_combat_rig.glb plus modular Quaternius CC0 weapon/armor/scene GLBs.
+ * C2 Quintic decay curve w(u) = 1 - 10u^3 + 15u^4 - 6u^5 (w(0)=1, w(1)=0, zero 1st & 2nd derivatives at ends).
+ */
+export function quinticDecay(u) {
+  const t = Math.max(0, Math.min(1, u));
+  const t3 = t * t * t;
+  return 1 - t3 * (10 - 15 * t + 6 * t * t);
+}
+
+/**
+ * Capcom Non-linear Weight Velocity Curves (normalized so integral over [0,1] == 1.0).
+ */
+export const WEIGHT_PROFILES = {
+  linear: () => 1.0,
+  heavy_arc: (u) => {
+    // Windup 0..0.38 @ 0.68x -> Whip 0.38..0.60 @ 1.68x -> Heavy drag 0.60..1.0 @ 0.76x (mean = 0.932)
+    let raw;
+    if (u < 0.34) raw = 0.68;
+    else if (u < 0.42) raw = THREE.MathUtils.lerp(0.68, 1.68, THREE.MathUtils.smoothstep(u, 0.34, 0.42));
+    else if (u < 0.56) raw = 1.68;
+    else if (u < 0.64) raw = THREE.MathUtils.lerp(1.68, 0.76, THREE.MathUtils.smoothstep(u, 0.56, 0.64));
+    else raw = 0.76;
+    return raw / 0.932;
+  },
+  snappy_whip: (u) => {
+    // Snappy start 0..0.28 @ 1.25x -> Cut 0.28..0.55 @ 1.52x -> Zanshin 0.55..1.0 @ 0.85x (mean = 1.143)
+    let raw;
+    if (u < 0.25) raw = 1.25;
+    else if (u < 0.31) raw = THREE.MathUtils.lerp(1.25, 1.52, THREE.MathUtils.smoothstep(u, 0.25, 0.31));
+    else if (u < 0.52) raw = 1.52;
+    else if (u < 0.58) raw = THREE.MathUtils.lerp(1.52, 0.85, THREE.MathUtils.smoothstep(u, 0.52, 0.58));
+    else raw = 0.85;
+    return raw / 1.143;
+  },
+  celestial_flow: (u) => {
+    // Gather 0..0.35 @ 0.78x -> Release 0.35..0.65 @ 1.42x -> Flowing 0.65..1.0 @ 0.90x (mean = 1.014)
+    let raw;
+    if (u < 0.31) raw = 0.78;
+    else if (u < 0.39) raw = THREE.MathUtils.lerp(0.78, 1.42, THREE.MathUtils.smoothstep(u, 0.31, 0.39));
+    else if (u < 0.61) raw = 1.42;
+    else if (u < 0.69) raw = THREE.MathUtils.lerp(1.42, 0.90, THREE.MathUtils.smoothstep(u, 0.61, 0.69));
+    else raw = 0.90;
+    return raw / 1.014;
+  },
+};
+
+/**
+ * Sample world-space Root Motion (dx, dz) increment between prevNormT and currNormT.
+ */
+export function sampleRootMotionDelta(rootMotionMap, clipName, prevNormT, currNormT, facingYaw = 0) {
+  if (!rootMotionMap || !clipName) return { dx: 0, dz: 0, localDx: 0, localDz: 0 };
+  const entry = rootMotionMap[clipName] || rootMotionMap[CLIP_ALIASES[clipName]];
+  if (!entry || !entry.samples || entry.samples.length < 2) {
+    return { dx: 0, dz: 0, localDx: 0, localDz: 0 };
+  }
+  const samples = entry.samples;
+  const n = samples.length;
+  const evalAt = (norm) => {
+    const t = Math.max(0, Math.min(1, norm));
+    const idxF = t * (n - 1);
+    const i0 = Math.floor(idxF);
+    const i1 = Math.min(n - 1, i0 + 1);
+    const frac = idxF - i0;
+    return [
+      samples[i0][0] + (samples[i1][0] - samples[i0][0]) * frac,
+      samples[i0][1] + (samples[i1][1] - samples[i0][1]) * frac,
+    ];
+  };
+
+  let lx = 0;
+  let lz = 0;
+  if (currNormT >= prevNormT) {
+    const p0 = evalAt(prevNormT);
+    const p1 = evalAt(currNormT);
+    lx = p1[0] - p0[0];
+    lz = p1[1] - p0[1];
+  } else {
+    // Handle looping wrap cleanly
+    const p0 = evalAt(prevNormT);
+    const pEnd = samples[n - 1];
+    const pStart = samples[0];
+    const p1 = evalAt(currNormT);
+    lx = (pEnd[0] - p0[0]) + (p1[0] - pStart[0]);
+    lz = (pEnd[1] - p0[1]) + (p1[1] - pStart[1]);
+  }
+
+  const c = Math.cos(facingYaw);
+  const s = Math.sin(facingYaw);
+  const dx = lx * c + lz * s;
+  const dz = -lx * s + lz * c;
+  return { dx, dz, localDx: lx, localDz: lz };
+}
+
+/**
+ * Load and cache ual_combat_rig.glb, ual_root_motion.json, and modular Quaternius CC0 GLBs.
  */
 export async function loadCombatAssets(basePath = './assets/models', extraNames = []) {
   const cleanBase = basePath.replace(/\/+$/, '');
@@ -67,7 +169,13 @@ export async function loadCombatAssets(basePath = './assets/models', extraNames 
   });
 
   const promise = (async () => {
-    const rigGltf = await loadOne(`${cleanBase}/ual_combat_rig.glb`);
+    const [rigGltf, rootMotion] = await Promise.all([
+      loadOne(`${cleanBase}/ual_combat_rig.glb`),
+      fetch(`${cleanBase}/ual_root_motion.json`)
+        .then((r) => (r.ok ? r.json() : {}))
+        .catch(() => ({})),
+    ]);
+
     const clipsByName = {};
     for (const clip of rigGltf.animations || []) {
       clipsByName[clip.name] = clip;
@@ -90,6 +198,7 @@ export async function loadCombatAssets(basePath = './assets/models', extraNames 
       clipsByName,
       clipNames: Object.keys(clipsByName),
       models,
+      rootMotion: rootMotion || {},
       cloneModel(name) {
         const key = name.replace(/\.glb$/i, '');
         const src = models[key];
@@ -104,7 +213,6 @@ export async function loadCombatAssets(basePath = './assets/models', extraNames 
 
 /**
  * Procedurally construct a high-dynamic studio light-box environment map using PMREMGenerator.
- * Presets: 'fantasy' | 'wuxia' | 'xianxia'. Zero external HDR files.
  */
 export function createStudioEnvMap(renderer, preset = 'fantasy') {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -179,10 +287,6 @@ export function createStudioEnvMap(renderer, preset = 'fantasy') {
   return rt.texture;
 }
 
-/**
- * Normalize an external GLB model by measuring its loaded world Box3, centering X/Z (or full XYZ),
- * and scaling so its dominant dimension equals targetSize.
- */
 function prepareNormalizedModel(srcModel, targetSize, options = {}) {
   const wrapper = new THREE.Group();
   const inner = srcModel.clone(true);
@@ -198,7 +302,6 @@ function prepareNormalizedModel(srcModel, targetSize, options = {}) {
   const s = targetSize / maxDim;
   inner.scale.multiplyScalar(s);
 
-  // Re-measure after scaling
   inner.updateMatrixWorld(true);
   const box2 = new THREE.Box3().setFromObject(inner);
   const center2 = new THREE.Vector3();
@@ -207,19 +310,16 @@ function prepareNormalizedModel(srcModel, targetSize, options = {}) {
   box2.getSize(size2);
 
   if (options.pivotMode === 'grip') {
-    // Determine longest axis of weapon (usually Z or Y) and orient blade along +Y with grip at origin
     let axis = 'z';
     if (size2.y >= size2.x && size2.y >= size2.z) axis = 'y';
     else if (size2.x >= size2.y && size2.x >= size2.z) axis = 'x';
 
     const holder = new THREE.Group();
-    // Place grip near min along blade axis (about 16% from pommel end)
     const gripRatio = options.gripRatio !== undefined ? options.gripRatio : 0.16;
     if (axis === 'z') {
       const gripZ = box2.min.z + size2.z * gripRatio;
       inner.position.set(-center2.x, -center2.y, -gripZ);
       holder.add(inner);
-      // Rotate +Z blade to +Y
       holder.rotation.x = -Math.PI / 2;
     } else if (axis === 'x') {
       const gripX = box2.min.x + size2.x * gripRatio;
@@ -232,14 +332,14 @@ function prepareNormalizedModel(srcModel, targetSize, options = {}) {
       holder.add(inner);
     }
     wrapper.add(holder);
+    const totalLen = Math.max(size2.x, size2.y, size2.z);
     return {
       group: wrapper,
-      length: Math.max(size2.x, size2.y, size2.z),
-      gripOffset: Math.max(size2.x, size2.y, size2.z) * gripRatio,
+      length: totalLen,
+      gripOffset: totalLen * gripRatio,
     };
   }
 
-  // Standard centered attachment (helmets, armor, shoulders)
   inner.position.set(-center2.x, -center2.y, -center2.z);
   wrapper.add(inner);
   return { group: wrapper, size: size2 };
@@ -253,8 +353,8 @@ function applyPbrTint(object, tintHex, metalness, roughness, emissiveHex = 0x000
     const mats = Array.isArray(node.material) ? node.material : [node.material];
     const nextMats = mats.map((m) => {
       const cloned = m ? m.clone() : new THREE.MeshStandardMaterial();
-      if (tintHex !== undefined && tintHex !== null) {
-        if (cloned.color) cloned.color.setHex(tintHex);
+      if (tintHex !== undefined && tintHex !== null && cloned.color) {
+        cloned.color.setHex(tintHex);
       }
       if ('metalness' in cloned && metalness !== undefined) cloned.metalness = metalness;
       if ('roughness' in cloned && roughness !== undefined) cloned.roughness = roughness;
@@ -270,10 +370,277 @@ function applyPbrTint(object, tintHex, metalness, roughness, emissiveHex = 0x000
 }
 
 /**
- * ActionClipRunner - wraps THREE.AnimationMixer with clip aliases, frame-table timeScale & hitstop.
+ * Pillar 1: David Bollo C2 Quintic Inertial Pose Blender.
+ * Eliminates linear crossFadeTo limb collapse and instant-cancel snapping.
+ */
+export class InertialPoseBlender {
+  constructor(rigRoot) {
+    this.bones = [];
+    this.pelvis = null;
+    rigRoot.traverse((o) => {
+      if (o.isBone) {
+        this.bones.push(o);
+        if (o.name === 'pelvis') this.pelvis = o;
+      }
+    });
+    this.srcQuats = this.bones.map(() => new THREE.Quaternion());
+    this.deltaQuats = this.bones.map(() => new THREE.Quaternion());
+    this.srcPelvisPos = new THREE.Vector3();
+    this.deltaPelvisPos = new THREE.Vector3();
+    this.tmpQ = new THREE.Quaternion();
+    this.active = false;
+    this.elapsed = 0;
+    this.duration = 0.11;
+    this.lastWeight = 0;
+    this.transitionsCount = 0;
+  }
+
+  captureSourcePose() {
+    for (let i = 0; i < this.bones.length; i++) {
+      this.srcQuats[i].copy(this.bones[i].quaternion);
+    }
+    if (this.pelvis) {
+      this.srcPelvisPos.copy(this.pelvis.position);
+    }
+  }
+
+  beginBlendFromCaptured(fadeDuration) {
+    const dur = Math.max(0.001, Number(fadeDuration) || 0.11);
+    for (let i = 0; i < this.bones.length; i++) {
+      const dstQ = this.bones[i].quaternion;
+      // deltaQ = dstQ^-1 * srcQ  so that dstQ * deltaQ == srcQ at u=0
+      this.tmpQ.copy(dstQ).invert();
+      this.deltaQuats[i].copy(this.tmpQ).multiply(this.srcQuats[i]);
+      if (this.deltaQuats[i].w < 0) {
+        this.deltaQuats[i].set(
+          -this.deltaQuats[i].x,
+          -this.deltaQuats[i].y,
+          -this.deltaQuats[i].z,
+          -this.deltaQuats[i].w
+        );
+      }
+      this.deltaQuats[i].normalize();
+    }
+    if (this.pelvis) {
+      this.deltaPelvisPos.copy(this.srcPelvisPos).sub(this.pelvis.position);
+    }
+    this.elapsed = 0;
+    this.duration = dur;
+    this.active = true;
+    this.lastWeight = 1.0;
+    this.transitionsCount++;
+  }
+
+  apply(dtSec) {
+    if (!this.active) {
+      this.lastWeight = 0;
+      return;
+    }
+    this.elapsed += dtSec;
+    const u = this.elapsed / this.duration;
+    if (u >= 1.0) {
+      this.active = false;
+      this.lastWeight = 0;
+      return;
+    }
+    const w = quinticDecay(u);
+    this.lastWeight = w;
+    for (let i = 0; i < this.bones.length; i++) {
+      const dq = this.deltaQuats[i];
+      // Skip near-identity offsets for speed
+      if (1.0 - dq.w < 1e-6) continue;
+      this.tmpQ.copy(_IDENTITY_QUAT).slerp(dq, w);
+      this.bones[i].quaternion.multiply(this.tmpQ).normalize();
+    }
+    if (this.pelvis && this.deltaPelvisPos.lengthSq() > 1e-8) {
+      this.pelvis.position.addScaledVector(this.deltaPelvisPos, w);
+    }
+  }
+
+  getStats() {
+    return {
+      active: this.active,
+      elapsed: this.elapsed,
+      duration: this.duration,
+      weight: this.lastWeight,
+      blendCount: this.transitionsCount,
+      transitionsCount: this.transitionsCount,
+    };
+  }
+}
+
+/**
+ * Pillar 6: Unfrozen Multi-Row Verlet/Spring Cape Solver (runs on rawDt, immune to hitstop freeze).
+ */
+export class VerletCapeSolver {
+  constructor(capeMesh, cols = 5, rows = 9) {
+    this.mesh = capeMesh;
+    this.cols = cols;
+    this.rows = rows;
+    const pos = capeMesh.geometry.attributes.position;
+    this.restPos = new Float32Array(pos.array);
+    this.offsetsZ = new Float32Array(rows);
+    this.velZ = new Float32Array(rows);
+    this.offsetsX = new Float32Array(rows);
+    this.velX = new Float32Array(rows);
+    this.prevWorldPos = new THREE.Vector3();
+    this.hasPrev = false;
+    this.time = 0;
+  }
+
+  update(rawDt, worldAnchorObj, hitstopActive = false) {
+    if (!this.mesh || !worldAnchorObj) return;
+    const dt = Math.min(0.033, Math.max(0.001, rawDt));
+    this.time += dt;
+
+    const curWorld = new THREE.Vector3();
+    worldAnchorObj.getWorldPosition(curWorld);
+    let speed = 0;
+    let latVel = 0;
+    if (this.hasPrev) {
+      const dx = (curWorld.x - this.prevWorldPos.x) / dt;
+      const dz = (curWorld.z - this.prevWorldPos.z) / dt;
+      speed = Math.min(8, Math.hypot(dx, dz));
+      latVel = THREE.MathUtils.clamp(dx * 0.12, -1.5, 1.5);
+    }
+    this.prevWorldPos.copy(curWorld);
+    this.hasPrev = true;
+
+    // During hitstop, inject forward-billow wind impulse so cape surges dynamically while fighter freezes!
+    const billowDrive = hitstopActive ? 0.34 : (0.06 + speed * 0.085);
+    const stiffness = 36.0;
+    const damping = 7.2;
+
+    for (let r = 1; r < this.rows; r++) {
+      const rowT = r / (this.rows - 1);
+      const flutter = Math.sin(this.time * 7.5 - r * 0.72) * (0.028 + speed * 0.012) * rowT;
+      const targetZ = -(billowDrive * rowT * rowT) + flutter;
+      const targetX = -latVel * 0.14 * rowT + Math.cos(this.time * 5.2 - r * 0.6) * 0.016 * rowT;
+
+      const az = stiffness * (targetZ - this.offsetsZ[r]) - damping * this.velZ[r];
+      this.velZ[r] += az * dt;
+      this.offsetsZ[r] += this.velZ[r] * dt;
+
+      const ax = stiffness * (targetX - this.offsetsX[r]) - damping * this.velX[r];
+      this.velX[r] += ax * dt;
+      this.offsetsX[r] += this.velX[r] * dt;
+    }
+
+    const pos = this.mesh.geometry.attributes.position;
+    for (let r = 0; r < this.rows; r++) {
+      const oz = this.offsetsZ[r];
+      const ox = this.offsetsX[r];
+      const liftY = Math.min(0.18, Math.abs(oz) * 0.24);
+      for (let c = 0; c < this.cols; c++) {
+        const idx = r * this.cols + c;
+        const b3 = idx * 3;
+        const edgeRipple = Math.sin(this.time * 9.0 + c * 1.1 - r * 0.8) * 0.012 * (r / (this.rows - 1));
+        pos.setXYZ(
+          idx,
+          this.restPos[b3] + ox,
+          this.restPos[b3 + 1] + liftY,
+          this.restPos[b3 + 2] + oz + edgeRipple
+        );
+      }
+    }
+    pos.needsUpdate = true;
+    this.mesh.geometry.computeVertexNormals();
+  }
+}
+
+/**
+ * Analytical Two-Bone Law-of-Cosines IK solver for left arm gripping pommel or ricasso.
+ * Strictly clamps target distance [0.15L, 0.985L] and locks outward/downward pole vector.
+ */
+function solveLeftArmTwoBoneIK(fighter, targetWorldPos, weight) {
+  const { upperarm_l: upper, lowerarm_l: lower, hand_l: hand, spine_03: chest } = fighter.bones;
+  if (!upper || !lower || !hand || weight <= 0.005) return;
+
+  fighter.root.updateMatrixWorld(true);
+  const A = new THREE.Vector3();
+  const B = new THREE.Vector3();
+  const C = new THREE.Vector3();
+  upper.getWorldPosition(A);
+  lower.getWorldPosition(B);
+  hand.getWorldPosition(C);
+
+  const L1 = A.distanceTo(B);
+  const L2 = B.distanceTo(C);
+  const totalL = L1 + L2;
+  if (L1 < 1e-4 || L2 < 1e-4) return;
+
+  const toTarget = new THREE.Vector3().subVectors(targetWorldPos, A);
+  const rawDist = toTarget.length();
+  // Smooth comfort attenuation: if target swings behind torso or beyond arm reach, release cleanly instead of clipping chest
+  const localT = targetWorldPos.clone();
+  fighter.root.worldToLocal(localT);
+  const reachFactor = 1.0 - THREE.MathUtils.smoothstep(rawDist, totalL * 0.88, totalL * 1.12);
+  const frontFactor = THREE.MathUtils.smoothstep(localT.z, -0.16, 0.08);
+  const effWeight = weight * reachFactor * frontFactor;
+  if (effWeight <= 0.01) return;
+
+  const d = THREE.MathUtils.clamp(rawDist, totalL * 0.15, totalL * 0.985);
+  const dir = rawDist > 1e-5 ? toTarget.clone().divideScalar(rawDist) : new THREE.Vector3(0, -1, 0);
+
+  // Natural outward-left + downward + slightly back elbow pole vector relative to chest
+  const chestQuat = new THREE.Quaternion();
+  if (chest) chest.getWorldQuaternion(chestQuat);
+  else fighter.root.getWorldQuaternion(chestQuat);
+
+  const poleDir = new THREE.Vector3(0.82, -0.45, -0.35).applyQuaternion(chestQuat).normalize();
+  // Orthogonalize pole against dir
+  const bendAxis = new THREE.Vector3().crossVectors(dir, poleDir);
+  if (bendAxis.lengthSq() < 1e-6) {
+    bendAxis.set(0, 1, 0).cross(dir);
+  }
+  bendAxis.normalize();
+  const orthoPole = new THREE.Vector3().crossVectors(bendAxis, dir).normalize();
+
+  // Law of cosines for shoulder angle alpha
+  const cosAlpha = THREE.MathUtils.clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
+  const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
+  const desiredB = A.clone()
+    .addScaledVector(dir, L1 * cosAlpha)
+    .addScaledVector(orthoPole, L1 * sinAlpha);
+
+  // Rotate upperarm_l so current (B - A) aligns with (desiredB - A)
+  const curUpperDir = new THREE.Vector3().subVectors(B, A).normalize();
+  const desUpperDir = new THREE.Vector3().subVectors(desiredB, A).normalize();
+  const deltaUpperWorld = new THREE.Quaternion().setFromUnitVectors(curUpperDir, desUpperDir);
+
+  const parentUpperWorldQ = new THREE.Quaternion();
+  upper.parent.getWorldQuaternion(parentUpperWorldQ);
+  const curUpperWorldQ = new THREE.Quaternion();
+  upper.getWorldQuaternion(curUpperWorldQ);
+  const goalUpperWorldQ = deltaUpperWorld.clone().multiply(curUpperWorldQ);
+  const goalUpperLocalQ = parentUpperWorldQ.clone().invert().multiply(goalUpperWorldQ).normalize();
+  upper.quaternion.slerp(goalUpperLocalQ, effWeight).normalize();
+
+  // Recompute lowerarm_l & hand_l world positions after upper arm adjustment
+  upper.updateMatrixWorld(true);
+  lower.getWorldPosition(B);
+  hand.getWorldPosition(C);
+  const curLowerDir = new THREE.Vector3().subVectors(C, B).normalize();
+  const desLowerDir = new THREE.Vector3().subVectors(targetWorldPos, B).normalize();
+  if (desLowerDir.lengthSq() > 1e-6) {
+    const deltaLowerWorld = new THREE.Quaternion().setFromUnitVectors(curLowerDir, desLowerDir);
+    const parentLowerWorldQ = new THREE.Quaternion();
+    lower.parent.getWorldQuaternion(parentLowerWorldQ);
+    const curLowerWorldQ = new THREE.Quaternion();
+    lower.getWorldQuaternion(curLowerWorldQ);
+    const goalLowerWorldQ = deltaLowerWorld.clone().multiply(curLowerWorldQ);
+    const goalLowerLocalQ = parentLowerWorldQ.clone().invert().multiply(goalLowerWorldQ).normalize();
+    lower.quaternion.slerp(goalLowerLocalQ, effWeight).normalize();
+    lower.updateMatrixWorld(true);
+  }
+}
+
+/**
+ * ActionClipRunner v2.0 - C2 Inertialization + Strike->Recovery chains + Weight Curves + Living Hitstop.
  */
 export class ActionClipRunner {
   constructor(rigRoot, clipsByName) {
+    this.rigRoot = rigRoot;
     this.mixer = new THREE.AnimationMixer(rigRoot);
     this.clipsByName = clipsByName || {};
     this.actions = new Map();
@@ -281,6 +648,54 @@ export class ActionClipRunner {
     this.currentName = '';
     this.slowMoScale = 1.0;
     this.hitstopActive = false;
+    this.hitstopMeta = { active: false, role: 'attacker', hitDir: null };
+
+    // Pillar 1: C2 Inertial Pose Blender + clean pose cache (prevents Three.js PropertyMixer cache drift on constant tracks)
+    this.blender = new InertialPoseBlender(rigRoot);
+    this._cleanQuats = this.blender.bones.map((b) => b.quaternion.clone());
+    this._cleanPelvisPos = this.blender.pelvis ? this.blender.pelvis.position.clone() : new THREE.Vector3();
+    this._hasCleanPose = false;
+    this.baseTimeScale = 1.0;
+    this.weightProfile = 'linear';
+    this.prevNormTime = 0;
+
+    // Pillar 2: Strike -> Recovery -> Idle chain state
+    this._recoveryChain = null;
+    this._postUpdateHooks = [];
+  }
+
+  _saveCleanPose() {
+    const bones = this.blender.bones;
+    for (let i = 0; i < bones.length; i++) {
+      this._cleanQuats[i].copy(bones[i].quaternion);
+    }
+    if (this.blender.pelvis) {
+      this._cleanPelvisPos.copy(this.blender.pelvis.position);
+    }
+    this._hasCleanPose = true;
+  }
+
+  _restoreCleanPose() {
+    if (!this._hasCleanPose) return;
+    const bones = this.blender.bones;
+    for (let i = 0; i < bones.length; i++) {
+      bones[i].quaternion.copy(this._cleanQuats[i]);
+    }
+    if (this.blender.pelvis) {
+      this.blender.pelvis.position.copy(this._cleanPelvisPos);
+    }
+  }
+
+  get isInertialBlending() {
+    return this.blender.active;
+  }
+
+  getInertialStats() {
+    return this.blender.getStats();
+  }
+
+  addPostUpdateHook(fn) {
+    if (typeof fn === 'function') this._postUpdateHooks.push(fn);
   }
 
   resolveClip(name) {
@@ -288,7 +703,6 @@ export class ActionClipRunner {
     if (this.clipsByName[name]) return this.clipsByName[name];
     const aliased = CLIP_ALIASES[name];
     if (aliased && this.clipsByName[aliased]) return this.clipsByName[aliased];
-    // Case-insensitive fallback
     const lower = name.toLowerCase();
     for (const k of Object.keys(this.clipsByName)) {
       if (k.toLowerCase() === lower) return this.clipsByName[k];
@@ -306,55 +720,127 @@ export class ActionClipRunner {
   }
 
   /**
-   * Play an animation clip with smooth cross-fade and optional frame-table targetDuration scaling.
+   * Play clip via C2 quintic inertialization (no linear crossFadeTo collapse).
+   * LoopOnce defaults to clamp = true to prevent 1-frame snap-back to frame 0 / T-pose!
    */
   play(name, opts = {}) {
     const {
-      fade = 0.12,
+      fade = 0.11,
       loop = true,
       timeScale = 1.0,
-      clamp = false,
+      clamp = undefined,
       targetDuration = null,
       startAt = 0,
       forceRestart = false,
+      weightProfile = 'linear',
+      _preserveChain = false,
     } = opts;
+
+    if (!_preserveChain) {
+      this._recoveryChain = null;
+    }
 
     const action = this.getAction(name);
     if (!action) return null;
 
     const clip = action.getClip();
     const resolvedName = clip.name;
+    const computedScale = targetDuration && targetDuration > 0 ? clip.duration / targetDuration : timeScale;
+
     if (this.currentAction === action && !forceRestart && action.isRunning()) {
-      const ts = targetDuration && targetDuration > 0 ? clip.duration / targetDuration : timeScale;
-      action.setEffectiveTimeScale(ts);
+      this.baseTimeScale = computedScale;
+      this.weightProfile = WEIGHT_PROFILES[weightProfile] ? weightProfile : 'linear';
+      action.setEffectiveTimeScale(computedScale);
       return action;
     }
 
+    // 1. Snapshot exact live pose (including any active inertial residue / procedural layers) BEFORE switching
+    const shouldBlend = this.currentAction !== null && fade > 0.001;
+    if (shouldBlend) {
+      this.blender.captureSourcePose();
+    }
+
+    // 2. Restore clean mixer pose before stopping/switching so Three.js PropertyMixer cache stays 100% synced
+    this._restoreCleanPose();
+
+    // 3. Hard-switch to single active track at weight 1.0 (zero double-clip linear mushing)
+    if (this.currentAction && this.currentAction !== action) {
+      this.currentAction.stop();
+    }
+
+    const effectiveClamp = clamp !== undefined ? !!clamp : !loop;
     action.enabled = true;
     action.reset();
     action.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-    action.clampWhenFinished = !!clamp;
-
-    const computedScale = targetDuration && targetDuration > 0 ? clip.duration / targetDuration : timeScale;
-    action.setEffectiveTimeScale(computedScale);
+    action.clampWhenFinished = effectiveClamp;
     action.setEffectiveWeight(1.0);
+    action.setEffectiveTimeScale(computedScale);
     if (startAt > 0) {
       action.time = Math.min(startAt, Math.max(0, clip.duration - 1e-4));
     }
-
-    if (this.currentAction && this.currentAction !== action && fade > 0) {
-      action.play();
-      this.currentAction.crossFadeTo(action, fade, false);
-    } else {
-      if (this.currentAction && this.currentAction !== action) {
-        this.currentAction.stop();
-      }
-      action.play();
-    }
+    action.play();
 
     this.currentAction = action;
     this.currentName = resolvedName;
+    this.baseTimeScale = computedScale;
+    this.weightProfile = WEIGHT_PROFILES[weightProfile] ? weightProfile : 'linear';
+    this.prevNormTime = clip.duration > 0 ? action.time / clip.duration : 0;
+
+    // 4. Evaluate target pose at frame 0/startAt immediately, cache clean pose, and initialize C2 quintic delta
+    this.mixer.update(0);
+    this._saveCleanPose();
+    if (shouldBlend) {
+      this.blender.beginBlendFromCaptured(fade);
+      this.blender.apply(0);
+    } else {
+      this.blender.active = false;
+    }
+
     return action;
+  }
+
+  /**
+   * Pillar 2: Play Strike -> automatic inertial transition into dedicated _Rec -> Idle.
+   */
+  playStrikeWithRecovery(strikeName, recName, opts = {}) {
+    const {
+      fade = 0.09,
+      recFade = 0.10,
+      idleFade = 0.14,
+      idleClip = 'Sword_Idle',
+      recHandoverNorm = 0.94,
+      recTimeScale = 1.0,
+      timeScale = 1.0,
+      targetDuration = null,
+      weightProfile = 'heavy_arc',
+      startAt = 0,
+      onRecoveryStart = null,
+      onComplete = null,
+    } = opts;
+
+    this._recoveryChain = {
+      stage: 'strike',
+      recName: recName || null,
+      recFade,
+      recTimeScale,
+      idleClip,
+      idleFade,
+      recHandoverNorm,
+      onRecoveryStart,
+      onComplete,
+    };
+
+    return this.play(strikeName, {
+      fade,
+      loop: false,
+      clamp: true,
+      timeScale,
+      targetDuration,
+      weightProfile,
+      startAt,
+      forceRestart: true,
+      _preserveChain: true,
+    });
   }
 
   setSlowMo(scale) {
@@ -364,30 +850,92 @@ export class ActionClipRunner {
     }
   }
 
-  setHitstop(active) {
+  setHitstop(active, meta = {}) {
     this.hitstopActive = !!active;
     this.mixer.timeScale = this.hitstopActive ? 0.02 : this.slowMoScale;
+    this.hitstopMeta = {
+      active: this.hitstopActive,
+      role: meta.role || 'attacker',
+      hitDir: meta.hitDir || null,
+    };
   }
 
   update(dtSec) {
-    this.mixer.update(dtSec);
     if (!this.currentAction) {
-      return { currentName: '', time: 0, duration: 0, normalizedTime: 0 };
+      return { currentName: '', time: 0, duration: 0, normalizedTime: 0, prevNormalizedTime: 0, isInertialBlending: false };
     }
+
     const dur = this.currentAction.getClip().duration || 1;
-    const t = this.currentAction.time;
+    const prevNorm = Math.min(1, this.currentAction.time / dur);
+    this.prevNormTime = prevNorm;
+
+    // Pillar 3: Apply Capcom non-linear weight curve speed modulation
+    const profFn = WEIGHT_PROFILES[this.weightProfile] || WEIGHT_PROFILES.linear;
+    const weightMult = profFn(prevNorm);
+    this.currentAction.setEffectiveTimeScale(this.baseTimeScale * weightMult);
+
+    // Restore clean base pose so Three.js PropertyMixer cache hits stay exact, then advance mixer
+    this._restoreCleanPose();
+    this.mixer.update(dtSec);
+    this._saveCleanPose();
+
+    // Apply C2 quintic inertial pose decay (paused during hitstop freeze so pose stays razor-locked)
+    const blendDt = this.hitstopActive ? dtSec * 0.02 : dtSec * this.slowMoScale;
+    this.blender.apply(blendDt);
+
+    const curTime = this.currentAction.time;
+    const normT = Math.min(1, curTime / dur);
+
+    // Pillar 2: Advance Strike -> _Rec -> Idle chain automatically if not cancelled
+    if (this._recoveryChain && !this.hitstopActive) {
+      const ch = this._recoveryChain;
+      if (ch.stage === 'strike' && normT >= ch.recHandoverNorm) {
+        if (ch.recName) {
+          ch.stage = 'recovery';
+          this.play(ch.recName, {
+            fade: ch.recFade,
+            loop: false,
+            clamp: true,
+            timeScale: ch.recTimeScale,
+            weightProfile: 'linear',
+            forceRestart: true,
+            _preserveChain: true,
+          });
+          if (ch.onRecoveryStart) ch.onRecoveryStart();
+        } else {
+          this._recoveryChain = null;
+          if (ch.idleClip) this.play(ch.idleClip, { fade: ch.idleFade, loop: true });
+          if (ch.onComplete) ch.onComplete();
+        }
+      } else if (ch.stage === 'recovery' && normT >= 0.96) {
+        this._recoveryChain = null;
+        if (ch.idleClip) this.play(ch.idleClip, { fade: ch.idleFade, loop: true });
+        if (ch.onComplete) ch.onComplete();
+      }
+    }
+
+    // Run post-animation procedural layers (Two-Hand IK, Focus Tracking, Momentum Lean)
+    for (const hook of this._postUpdateHooks) {
+      hook(dtSec);
+    }
+
+    const activeDur = this.currentAction.getClip().duration || 1;
+    const activeTime = this.currentAction.time;
     return {
       currentName: this.currentName,
-      time: t,
-      duration: dur,
-      normalizedTime: Math.min(1, t / dur),
+      time: activeTime,
+      duration: activeDur,
+      normalizedTime: Math.min(1, activeTime / activeDur),
+      prevNormalizedTime: prevNorm,
+      isInertialBlending: this.blender.active,
     };
   }
 }
 
 /**
- * Spawn an independent 65-bone skinned fighter with calibrated PBR styling, helmet, shoulders,
- * chest armor, cape, and hand_r weapon with bladeBase/bladeTip trail anchors.
+ * Spawn an independent 65-bone skinned fighter with calibrated PBR styling, two-handed pommel/ricasso
+ * grip anchors, Analytical Left-Arm IK, Focus Mode upper-body tracking, Momentum Lean, Living Hitstop
+ * jitter, and unfrozen VerletCapeSolver spring cloth.
  */
 export function spawnFighter(assets, config = {}) {
   const {
@@ -395,20 +943,21 @@ export function spawnFighter(assets, config = {}) {
     bodyMetalness = 0.55,
     bodyRoughness = 0.38,
     accentColor = 0xb82d3e,
-    weapon = 'Claymore',        // 'Claymore' | 'Katana' | 'Sword' | null
-    weaponLength = null,        // override meters (default: Claymore 1.55, Katana 1.18, Sword 1.08)
+    weapon = 'Claymore',
+    weaponLength = null,
     weaponTint = null,
     weaponEmissive = 0x000000,
     weaponEmissiveIntensity = 0,
-    helmet = 'Helmet1',         // 'Helmet1' | 'Helmet2' | 'Helmet3' | null
+    helmet = 'Helmet1',
     helmetTint = 0xcfd7e6,
-    shoulders = 'ShoulderPads', // 'ShoulderPads' | null
+    shoulders = 'ShoulderPads',
     shouldersTint = 0xbec9dc,
-    armor = null,               // 'Armor_Metal' | 'Armor_Black' | 'Armor_Golden' | null
+    armor = null,
     armorTint = null,
     capeColor = null,
     scale = 1.0,
     initialClip = 'Sword_Idle',
+    twoHandMode = 'off', // 'pommel' | 'ricasso' | 'off'
   } = config;
 
   const root = new THREE.Group();
@@ -417,35 +966,28 @@ export function spawnFighter(assets, config = {}) {
 
   const bones = {};
   const skinnedMeshes = [];
-  const baseEmissives = new Map();
 
   rig.traverse((obj) => {
-    if (obj.isBone) {
-      bones[obj.name] = obj;
-    }
+    if (obj.isBone) bones[obj.name] = obj;
     if (obj.isSkinnedMesh || obj.isMesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
       obj.frustumCulled = false;
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-      const styled = mats.map((m) => {
-        const nm = new THREE.MeshStandardMaterial({
-          color: bodyColor,
-          metalness: bodyMetalness,
-          roughness: bodyRoughness,
-          envMapIntensity: 1.3,
-          map: m?.map || null,
-          normalMap: m?.normalMap || null,
-        });
-        baseEmissives.set(nm, { col: nm.emissive.clone(), int: nm.emissiveIntensity });
-        return nm;
-      });
+      const styled = mats.map((m) => new THREE.MeshStandardMaterial({
+        color: bodyColor,
+        metalness: bodyMetalness,
+        roughness: bodyRoughness,
+        envMapIntensity: 1.3,
+        map: m?.map || null,
+        normalMap: m?.normalMap || null,
+      }));
       obj.material = Array.isArray(obj.material) ? styled : styled[0];
       if (obj.isSkinnedMesh) skinnedMeshes.push(obj);
     }
   });
 
-  // 1. Attach Helmet to Head bone (calibrated to fully enclose cranium without poke-through)
+  // 1. Helmet (calibrated full cranium coverage)
   let helmetGroup = null;
   if (helmet && bones.Head && assets.models[helmet]) {
     const { group } = prepareNormalizedModel(assets.models[helmet], 0.37);
@@ -456,18 +998,17 @@ export function spawnFighter(assets, config = {}) {
     helmetGroup = group;
   }
 
-  // 2. Attach ShoulderPads to spine_03 (seated cleanly on top of shoulders)
+  // 2. ShoulderPads
   let shouldersGroup = null;
   if (shoulders && bones.spine_03 && assets.models[shoulders]) {
     const { group } = prepareNormalizedModel(assets.models[shoulders], 0.64);
     group.position.set(0, 0.175, -0.015);
-    group.rotation.set(0, 0, 0);
     applyPbrTint(group, shouldersTint, 0.84, 0.25);
     bones.spine_03.add(group);
     shouldersGroup = group;
   }
 
-  // 3. Attach Chest Armor to spine_02
+  // 3. Chest Armor
   let armorGroup = null;
   if (armor && bones.spine_02 && assets.models[armor]) {
     const { group } = prepareNormalizedModel(assets.models[armor], 0.50);
@@ -477,23 +1018,25 @@ export function spawnFighter(assets, config = {}) {
     armorGroup = group;
   }
 
-  // 4. Optional flowing accent cape attached to spine_03
+  // 4. Multi-Row Spring Cape (VerletCapeSolver)
   let capeMesh = null;
+  let capeSolver = null;
   if (capeColor !== null && capeColor !== undefined && bones.spine_03) {
-    const capeGeo = new THREE.PlaneGeometry(0.46, 0.96, 4, 8);
-    capeGeo.translate(0, -0.48, 0);
-    // Gentle outward drape curve
+    const capeCols = 5;
+    const capeRows = 9;
+    const capeGeo = new THREE.PlaneGeometry(0.46, 0.98, capeCols - 1, capeRows - 1);
+    capeGeo.translate(0, -0.49, 0);
     const pos = capeGeo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i);
-      const t = Math.abs(y) / 0.96;
-      pos.setZ(i, -0.04 - t * 0.14 - Math.sin(t * Math.PI) * 0.04);
-      pos.setX(i, pos.getX(i) * (0.82 + t * 0.36));
+      const t = Math.abs(y) / 0.98;
+      pos.setZ(i, -0.04 - t * 0.13 - Math.sin(t * Math.PI) * 0.03);
+      pos.setX(i, pos.getX(i) * (0.80 + t * 0.40));
     }
     capeGeo.computeVertexNormals();
     const capeMat = new THREE.MeshStandardMaterial({
       color: capeColor,
-      roughness: 0.72,
+      roughness: 0.70,
       metalness: 0.08,
       side: THREE.DoubleSide,
     });
@@ -501,37 +1044,34 @@ export function spawnFighter(assets, config = {}) {
     capeMesh.position.set(0, 0.12, -0.11);
     capeMesh.castShadow = true;
     bones.spine_03.add(capeMesh);
+    capeSolver = new VerletCapeSolver(capeMesh, capeCols, capeRows);
   }
 
-  // 5. Attach Weapon to hand_r with calibrated palm grip pivot + bladeBase/bladeTip trail anchors
+  // 5. Weapon with calibrated hand_r palm grip + pommelGrip/ricassoGrip IK anchors + bladeBase/bladeTip
   const weaponGroup = new THREE.Group();
   const bladeBase = new THREE.Object3D();
   const bladeTip = new THREE.Object3D();
+  const pommelGrip = new THREE.Object3D();
+  const ricassoGrip = new THREE.Object3D();
+
   if (weapon && bones.hand_r && assets.models[weapon]) {
-    const defaultLens = { Claymore: 1.52, Katana: 1.18, Sword: 1.06 };
+    const defaultLens = { Claymore: 1.56, Katana: 1.18, Sword: 1.06 };
     const targetLen = weaponLength || defaultLens[weapon] || 1.25;
-    const gripRatios = { Claymore: 0.16, Katana: 0.15, Sword: 0.17 };
+    const gripRatios = { Claymore: 0.18, Katana: 0.15, Sword: 0.17 };
     const { group, length, gripOffset } = prepareNormalizedModel(assets.models[weapon], targetLen, {
       pivotMode: 'grip',
-      gripRatio: gripRatios[weapon] || 0.16,
+      gripRatio: gripRatios[weapon] || 0.17,
     });
-    applyPbrTint(
-      group,
-      weaponTint,
-      0.86,
-      0.24,
-      weaponEmissive,
-      weaponEmissiveIntensity
-    );
+    applyPbrTint(group, weaponTint, 0.86, 0.24, weaponEmissive, weaponEmissiveIntensity);
     weaponGroup.add(group);
 
-    // Blade trail anchors along local +Y (the normalized blade axis)
-    bladeBase.position.set(0, Math.max(0.14, gripOffset * 0.9), 0);
+    // Anchors along local +Y blade axis
+    pommelGrip.position.set(0, -Math.min(0.14, gripOffset * 0.68), 0);
+    ricassoGrip.position.set(0, Math.max(0.24, length * 0.21), 0);
+    bladeBase.position.set(0, Math.max(0.16, gripOffset * 0.95), 0);
     bladeTip.position.set(0, length - gripOffset, 0);
-    weaponGroup.add(bladeBase);
-    weaponGroup.add(bladeTip);
+    weaponGroup.add(pommelGrip, ricassoGrip, bladeBase, bladeTip);
 
-    // Calibrated UAL hand_r socket: sword hilt sits solidly inside curled right palm
     weaponGroup.position.set(0.012, 0.078, 0.024);
     weaponGroup.rotation.set(Math.PI * 0.5, 0, -Math.PI * 0.05);
     bones.hand_r.add(weaponGroup);
@@ -540,10 +1080,77 @@ export function spawnFighter(assets, config = {}) {
   root.scale.setScalar(scale);
 
   const runner = new ActionClipRunner(rig, assets.clipsByName);
-  if (initialClip) {
-    runner.play(initialClip, { fade: 0, loop: true });
-    runner.update(0.016);
-  }
+
+  // Pillar 5 procedural layer state
+  const ikState = {
+    mode: twoHandMode,
+    blendSpeed: 12,
+    weight: twoHandMode === 'off' ? 0 : 1,
+    pommelWeight: twoHandMode === 'ricasso' ? 0 : 1,
+  };
+  const focusState = { target: null, weight: 0, curYaw: 0 };
+  const leanState = { pitch: 0, roll: 0, prevVx: 0, prevVz: 0 };
+  let visualClock = 0;
+
+  const tmpTargetA = new THREE.Vector3();
+  const tmpTargetB = new THREE.Vector3();
+  const tmpFocusLocal = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const tmpAxisY = new THREE.Vector3(0, 1, 0);
+  const tmpAxisX = new THREE.Vector3(1, 0, 0);
+  const tmpAxisZ = new THREE.Vector3(0, 0, 1);
+
+  // Register Pillar 5 post-animation procedural layers right onto runner.update()
+  runner.addPostUpdateHook((dtSec) => {
+    const dt = Math.min(0.05, Math.max(0, dtSec));
+
+    // A. Momentum lean on spine_01
+    if (bones.spine_01 && (Math.abs(leanState.pitch) > 1e-4 || Math.abs(leanState.roll) > 1e-4)) {
+      tmpQuat.setFromAxisAngle(tmpAxisX, leanState.pitch);
+      bones.spine_01.quaternion.multiply(tmpQuat);
+      tmpQuat.setFromAxisAngle(tmpAxisZ, leanState.roll);
+      bones.spine_01.quaternion.multiply(tmpQuat).normalize();
+    }
+
+    // B. Focus Mode upper-body yaw tracking (spine_02 + spine_03 + Head)
+    let goalYaw = 0;
+    if (focusState.target && focusState.weight > 0.01) {
+      root.updateMatrixWorld(true);
+      tmpFocusLocal.copy(focusState.target);
+      root.worldToLocal(tmpFocusLocal);
+      const rawYaw = Math.atan2(tmpFocusLocal.x, Math.max(0.05, tmpFocusLocal.z));
+      goalYaw = THREE.MathUtils.clamp(rawYaw, -0.72, 0.72) * focusState.weight;
+    }
+    focusState.curYaw = THREE.MathUtils.lerp(focusState.curYaw, goalYaw, Math.min(1, dt * 10));
+    if (Math.abs(focusState.curYaw) > 1e-4) {
+      if (bones.spine_02) {
+        tmpQuat.setFromAxisAngle(tmpAxisY, focusState.curYaw * 0.35);
+        bones.spine_02.quaternion.multiply(tmpQuat).normalize();
+      }
+      if (bones.spine_03) {
+        tmpQuat.setFromAxisAngle(tmpAxisY, focusState.curYaw * 0.35);
+        bones.spine_03.quaternion.multiply(tmpQuat).normalize();
+      }
+      if (bones.Head) {
+        tmpQuat.setFromAxisAngle(tmpAxisY, focusState.curYaw * 0.30);
+        bones.Head.quaternion.multiply(tmpQuat).normalize();
+      }
+    }
+
+    // C. Two-Bone Analytical Left-Arm IK (pommel / ricasso / off)
+    const goalW = ikState.mode === 'off' ? 0 : 1;
+    const goalPommel = ikState.mode === 'ricasso' ? 0 : 1;
+    ikState.weight = THREE.MathUtils.lerp(ikState.weight, goalW, Math.min(1, dt * ikState.blendSpeed));
+    ikState.pommelWeight = THREE.MathUtils.lerp(ikState.pommelWeight, goalPommel, Math.min(1, dt * ikState.blendSpeed));
+
+    if (ikState.weight > 0.01 && weaponGroup.visible) {
+      root.updateMatrixWorld(true);
+      pommelGrip.getWorldPosition(tmpTargetA);
+      ricassoGrip.getWorldPosition(tmpTargetB);
+      tmpTargetB.lerp(tmpTargetA, ikState.pommelWeight);
+      solveLeftArmTwoBoneIK(fighter, tmpTargetB, ikState.weight);
+    }
+  });
 
   const allStyledMats = [];
   root.traverse((o) => {
@@ -560,19 +1167,7 @@ export function spawnFighter(assets, config = {}) {
     }
   });
 
-  function setRimFlash(colorHex, intensity) {
-    for (const entry of allStyledMats) {
-      if (intensity > 0.01) {
-        entry.mat.emissive.setHex(colorHex);
-        entry.mat.emissiveIntensity = intensity;
-      } else {
-        entry.mat.emissive.setHex(entry.origHex);
-        entry.mat.emissiveIntensity = entry.origInt;
-      }
-    }
-  }
-
-  return {
+  const fighter = {
     root,
     rig,
     bones,
@@ -581,23 +1176,95 @@ export function spawnFighter(assets, config = {}) {
     shouldersGroup,
     armorGroup,
     capeMesh,
+    capeSolver,
     weaponGroup,
-    weaponAnchors: { base: bladeBase, tip: bladeTip },
+    weaponAnchors: { base: bladeBase, tip: bladeTip, pommel: pommelGrip, ricasso: ricassoGrip },
     runner,
     accentColor,
-    setRimFlash,
+
+    setRimFlash(colorHex, intensity) {
+      for (const entry of allStyledMats) {
+        if (intensity > 0.01) {
+          entry.mat.emissive.setHex(colorHex);
+          entry.mat.emissiveIntensity = intensity;
+        } else {
+          entry.mat.emissive.setHex(entry.origHex);
+          entry.mat.emissiveIntensity = entry.origInt;
+        }
+      }
+    },
+
     setWeaponVisible(visible) {
       weaponGroup.visible = !!visible;
     },
+
     setScale(s) {
       root.scale.setScalar(s);
     },
+
+    setTwoHandMode(mode = 'pommel', blendSpeed = 12) {
+      ikState.mode = mode === 'ricasso' ? 'ricasso' : mode === 'off' ? 'off' : 'pommel';
+      ikState.blendSpeed = Math.max(1, Number(blendSpeed) || 12);
+    },
+
+    setFocusTarget(worldPos, weight = 0.55) {
+      focusState.target = worldPos ? worldPos.clone() : null;
+      focusState.weight = THREE.MathUtils.clamp(weight, 0, 1);
+    },
+
+    applyMomentumLean(vx, vz, dt) {
+      const safeDt = Math.max(0.004, Math.min(0.05, dt || 0.016));
+      const ax = (vx - leanState.prevVx) / safeDt;
+      const az = (vz - leanState.prevVz) / safeDt;
+      leanState.prevVx = vx;
+      leanState.prevVz = vz;
+
+      const yaw = root.rotation.y;
+      const fwdAcc = ax * Math.sin(yaw) + az * Math.cos(yaw);
+      const sideAcc = ax * Math.cos(yaw) - az * Math.sin(yaw);
+      const goalPitch = THREE.MathUtils.clamp(fwdAcc * 0.012, -0.14, 0.14);
+      const goalRoll = THREE.MathUtils.clamp(-sideAcc * 0.014, -0.14, 0.14);
+      leanState.pitch = THREE.MathUtils.lerp(leanState.pitch, goalPitch, Math.min(1, safeDt * 10));
+      leanState.roll = THREE.MathUtils.lerp(leanState.roll, goalRoll, Math.min(1, safeDt * 10));
+    },
+
+    /**
+     * Pillar 6: Runs on unfrozen rawDt every frame for 55Hz living hitstop tremor & unfrozen spring cape.
+     */
+    updateVisualDynamics(rawDt, hitstopInfo = null) {
+      const dt = Math.min(0.05, Math.max(0.001, rawDt || 0.016));
+      visualClock += dt;
+      const hs = hitstopInfo || runner.hitstopMeta;
+      if (hs && hs.active) {
+        if (hs.role === 'victim') {
+          const amp = 0.026 * Math.sin(visualClock * Math.PI * 2 * 55);
+          const dir = hs.hitDir || { x: 1, z: 0 };
+          const len = Math.hypot(dir.x || 0, dir.z || 0) || 1;
+          rig.position.set(((dir.x || 1) / len) * amp, Math.abs(amp) * 0.25, ((dir.z || 0) / len) * amp);
+        } else {
+          const amp = 0.008 * Math.sin(visualClock * Math.PI * 2 * 48);
+          rig.position.set(amp, 0, -amp * 0.5);
+        }
+      } else {
+        rig.position.set(0, 0, 0);
+      }
+
+      if (capeSolver && bones.spine_03) {
+        capeSolver.update(dt, bones.spine_03, !!(hs && hs.active));
+      }
+    },
   };
+
+  if (initialClip) {
+    runner.play(initialClip, { fade: 0, loop: true });
+    runner.update(0.016);
+  }
+
+  return fighter;
 }
 
 /**
- * SwordTrailRibbon - samples bladeBase & bladeTip world coords each frame and builds a smooth
- * Catmull-Rom subdivided additive ribbon mesh with tip-to-tail alpha/color fade.
+ * SwordTrailRibbon - Catmull-Rom subdivided additive weapon arc ribbon.
  */
 export class SwordTrailRibbon {
   constructor(scene, options = {}) {
@@ -654,7 +1321,6 @@ export class SwordTrailRibbon {
   }
 
   update(dtSec, anchors) {
-    // Age existing samples
     for (let i = this.samples.length - 1; i >= 0; i--) {
       this.samples[i].age += dtSec;
       if (this.samples[i].age > this.lifetime) {
@@ -678,7 +1344,6 @@ export class SwordTrailRibbon {
       return;
     }
 
-    // Catmull-Rom subdivide base and tip curves for silky arcs
     const basePts = this.samples.map((s) => s.base);
     const tipPts = this.samples.map((s) => s.tip);
     const totalSegs = Math.min(
@@ -688,7 +1353,6 @@ export class SwordTrailRibbon {
 
     const curveBase = new THREE.CatmullRomCurve3(basePts);
     const curveTip = new THREE.CatmullRomCurve3(tipPts);
-
     const posAttr = this.geometry.attributes.position;
     const colAttr = this.geometry.attributes.color;
     const tmpB = new THREE.Vector3();
@@ -703,7 +1367,6 @@ export class SwordTrailRibbon {
 
       posAttr.setXYZ(vIdx, tmpB.x, tmpB.y, tmpB.z);
       posAttr.setXYZ(vIdx + 1, tmpT.x, tmpT.y, tmpT.z);
-
       colAttr.setXYZW(vIdx, this.color.r, this.color.g, this.color.b, fade * 0.28);
       colAttr.setXYZW(
         vIdx + 1,
@@ -721,8 +1384,7 @@ export class SwordTrailRibbon {
 }
 
 /**
- * GhostAfterimagePool - bakes the live SkinnedMesh pose into glowing translucent 3D human silhouettes
- * for dodges, 识破 (See-Through), and 缩地成寸 (Immortal Flash-Step).
+ * GhostAfterimagePool - bakes live SkinnedMesh pose into glowing translucent 3D human silhouettes.
  */
 export class GhostAfterimagePool {
   constructor(scene, maxGhosts = 10) {
@@ -817,9 +1479,6 @@ export class GhostAfterimagePool {
   }
 }
 
-/**
- * Show a clean, actionable banner if user opens an ES-Module + GLB 3D demo directly via file://.
- */
 export function showFileProtocolNotice(container, onlineUrl) {
   if (typeof window === 'undefined' || window.location.protocol !== 'file:') {
     return false;

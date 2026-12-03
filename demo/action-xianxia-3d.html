@@ -671,7 +671,7 @@
 <body>
 <header>
   <div class="brand">
-    <h1>☯️ <span class="accent">修仙御剑神通</span> 3D 云海仙台动作实验室 <small>65骨真蒙皮仙尊 × 36柄真3D飞剑 InstancedMesh × 缩地成寸法身残影 × 法天象地劈劫雷</small></h1>
+    <h1>☯️ <span class="accent">修仙御剑神通</span> 3D 云海仙台动作实验室 <small>85剪辑真蒙皮 × C2惯性混合 × RootMotion × 36柄真3D飞剑 × 法天象地劈劫雷</small></h1>
     <div class="links">
       <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -687,7 +687,7 @@
   <div class="header-right">
     <button id="slowMoBtn" class="pill-btn" type="button">🐢 0.35× 慢放</button>
     <button id="sfxToggle" class="pill-btn" type="button">🔇 音效: 关</button>
-    <button id="autoDemoBtn" class="pill-btn" type="button">🎬 5秒高光演示</button>
+    <button id="autoDemoBtn" class="pill-btn" type="button">🎬 5.5秒一镜到底演示</button>
     <button id="camResetBtn" class="pill-btn" type="button">🎥 重置视角</button>
     <button id="themeToggle" class="pill-btn" type="button">☀ 浅色主题</button>
     <button id="resetBtn" class="pill-btn" type="button">🔄 重置仙战</button>
@@ -791,11 +791,11 @@
     </div>
 
     <div class="card">
-      <h2>真蒙皮骨骼 × 高频多段防崩护栏 <span class="ok">game-action-xianxia 对齐</span></h2>
+      <h2>真蒙皮骨骼 × Capcom 魔剑士流畅度支柱 <span class="ok">game-action-xianxia 对齐</span></h2>
       <p class="hint">
-        <b>① 65 骨真蒙皮仙尊 × 幽冥魔尊</b>：彻底告别几何积木人，采用 CC0 <code>ual_combat_rig.glb</code> 骨骼 + <code>PMREMGenerator</code> 仙家环境反射、<code>SwordTrailRibbon</code> 玉青/炽金刀光丝带与 <code>GhostAfterimagePool</code> 蒙皮烘焙金色法身残影；
-        <b>② 36 柄真 3D 飞剑 InstancedMesh</b>：从 <code>Sword.glb</code> 经 <code>BufferGeometryUtils.mergeGeometries</code> 合并单 Draw Call 实例化，严格恪守<b>首剑 2f / 余 35 剑 0f</b> 与 <code>&lt;= 300ms/s</code> 顿帧预算；
-        <b>③ 防光敏与 3D 旋转震屏</b>：WCAG 2.3.1 闪光限流 <code>&lt;= 3 次/秒</code>，相机仅做 Pitch/Yaw <code>trauma²</code> 旋转震屏（平移=0）并支持 360° 拖拽观战与 <code>0.35×</code> 慢放。
+        <b>① 85 条真蒙皮剪辑 × C2 惯性混合</b>：双手结印 <code>Spell_Double_*</code>、近身 <code>Sword_Light_A/B + _Rec</code>、缩地成寸 <code>Dodge_Left/Right/BackFlip</code>、法天象地 <code>MonsterTransformation → Sword_GroundPound</code>，接入 David Bollo C2 五次惯性混合与 <code>celestial_flow / heavy_arc</code> 重量曲线；
+        <b>② Root Motion × 活体顿帧 × Verlet 披风</b>：由 <code>ual_root_motion.json</code> 驱动真实蹬地步幅 + <code>setFocusTarget</code> 锁敌转腰，顿帧期间受击方保持 <code>55Hz</code> 活体微颤且仙袍披风不冻结；
+        <b>③ 36 剑高频防崩护栏</b>：从 <code>Sword.glb</code> 合并单批次 36 剑 <code>InstancedMesh</code>，恪守<b>首剑 2f / 余 35 剑 0f</b>、<code>&lt;= 300ms/s</code> 顿帧与 WCAG <code>&lt;= 3 次/秒</code> 光敏限流。
       </p>
     </div>
   </section>
@@ -807,6 +807,14 @@
         <div class="metric wide">
           <div class="k"><span>真蒙皮骨骼 &amp; 当前 Clip</span><span id="mSkinnedStat">SkinnedMesh: 0</span></div>
           <div class="v jade" id="mCurrentClip">Sword_Idle</div>
+        </div>
+        <div class="metric">
+          <div class="k"><span>C2 惯性混合 / IK</span></div>
+          <div class="v jade" id="mInertialStat">0次 · off</div>
+        </div>
+        <div class="metric">
+          <div class="k"><span>RootMotion 步幅</span></div>
+          <div class="v" id="mRootMotionStat">0.00 m</div>
         </div>
         <div class="metric wide">
           <div class="k"><span>1秒顿帧预算（防PPT护栏）</span><span id="hitstopRuleTag">首剑 2f / 余35剑 0f</span></div>

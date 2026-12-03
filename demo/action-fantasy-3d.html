@@ -707,7 +707,7 @@
 <body class="dark">
 <header>
   <div class="brand">
-    <h1>中世纪双手大剑 3D 动作与打击感实验室 <small>65 骨真蒙皮双骑士 × 51 实拍骨骼剪辑 × CC0 哥特圣殿 GLB × 原生内聚七通道</small></h1>
+    <h1>中世纪双手大剑 3D 动作与打击感实验室 <small>Capcom 八大支柱引擎 × 85 实拍骨骼剪辑 × 怪猎荒野大剑三机制 × 一镜到底 6.0s</small></h1>
     <div class="links">
       <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -725,7 +725,7 @@
     </div>
   </div>
   <div class="header-right">
-    <button id="autoDemoBtn" class="pill-btn" type="button">▶ 6.4s 全套剑术演武</button>
+    <button id="autoDemoBtn" class="pill-btn" type="button">▶ 6.0s 一镜到底演武</button>
     <button id="resetBtn" class="pill-btn" type="button">↺ 一键重置</button>
     <button id="sfxToggle" class="pill-btn" type="button">🔇 音效: 关</button>
     <button id="themeToggle" class="pill-btn" type="button">☀ 浅色主题</button>
@@ -740,14 +740,14 @@
     <a class="lab-link" href="./action-xianxia-3d.html">☯️ 修仙御剑 3D 台</a>
   </div>
   <div class="kbd-strip">
-    <span><span class="kbd">WASD</span> 步法</span>
-    <span><span class="kbd">J</span> 三连斩</span>
-    <span><span class="kbd">K</span> 过顶重劈/360°防反</span>
-    <span><span class="kbd">Shift</span> 11f垫步</span>
-    <span><span class="kbd">Space</span> 13f团身滚</span>
-    <span><span class="kbd">按住L/右键</span> 半剑格挡</span>
-    <span><span class="kbd">F</span> 45°斜剑偏斜</span>
-    <span><span class="kbd">R</span> 半剑贯穿反击</span>
+    <span><span class="kbd">WASD</span> 集中模式四向步</span>
+    <span><span class="kbd">J</span> 重剑三连+_Rec</span>
+    <span><span class="kbd">K</span> 真蓄力斩/角力防反</span>
+    <span><span class="kbd">Shift</span> Dodge侧闪</span>
+    <span><span class="kbd">Space</span> 13f翻滚</span>
+    <span><span class="kbd">按住L/右键</span> 半剑角力格挡</span>
+    <span><span class="kbd">F</span> 相杀上捞斩</span>
+    <span><span class="kbd">R</span> 贯胸处决</span>
   </div>
 </nav>
 
@@ -755,7 +755,7 @@
   <section class="stage-col">
     <div class="canvas-frame">
       <div class="stage-bar">
-        <div class="stage-title" id="stageTitle">哥特圣殿遗迹 · 圣堂银钢红金重剑骑士 vs 黑曜熔火暗黑重剑骑士（SkinnedMesh + Claymore + PBR PMREM）</div>
+        <div class="stage-title" id="stageTitle">哥特圣殿遗迹 · 圣堂银钢重剑骑士 vs 黑曜熔火暗黑骑士（C2 五次惯性混合 + 双手 IK + 真实 Root Motion）</div>
         <div class="stage-badges">
           <span class="badge" id="modeBadge">实战自由对决</span>
           <span class="badge gold" id="speedBadge">1.0× 原速</span>
@@ -826,27 +826,28 @@
           </div>
         </div>
         <div class="demo-grid" id="demoGrid">
-          <button class="demo-btn" data-demo="combo3" type="button"><b>① 大剑三连斩</b><span>斜劈/逆撩/横扫 3–5f</span></button>
-          <button class="demo-btn" data-demo="overhead" type="button"><b>② 过顶重劈霸体</b><span>8–24f金光 · 7f裂地</span></button>
-          <button class="demo-btn" data-demo="quickstep" type="button"><b>③A 垫步侧滑</b><span>3f+11f无敌 · 屈膝残影</span></button>
-          <button class="demo-btn" data-demo="roll" type="button"><b>③B 团身翻滚</b><span>4f+13f贴地斜滚起身</span></button>
-          <button class="demo-btn" data-demo="halfblock" type="button"><b>④ 半剑格挡滑退</b><span>托Ricasso · 4f闷响滑退</span></button>
-          <button class="demo-btn" data-demo="deflect" type="button"><b>⑤ 斜剑偏斜荡刃</b><span>45°迎刃 · 6f龙吟荡飞</span></button>
-          <button class="demo-btn" data-demo="guard_counter" type="button"><b>⑥ 360° 防御反击</b><span>格挡回旋满月 · 7f</span></button>
-          <button class="demo-btn" data-demo="riposte" type="button"><b>⑦ 偏斜贯穿反击</b><span>半剑贯穿4f + 拔剑10f</span></button>
+          <button class="demo-btn" data-demo="combo3" type="button"><b>① 重剑三连+_Rec</b><span>Heavy_A/B/C 接卸力收剑</span></button>
+          <button class="demo-btn" data-demo="overhead" type="button"><b>② 真蓄力斩 TCS</b><span>Heavy_D 三阶蓄力 · 7f裂地</span></button>
+          <button class="demo-btn" data-demo="quickstep" type="button"><b>③A 真侧闪 Dodge</b><span>Dodge_Left · 11f残影</span></button>
+          <button class="demo-btn" data-demo="roll" type="button"><b>③B 团身翻滚</b><span>Roll 真步幅 · 13f无敌</span></button>
+          <button class="demo-btn" data-demo="halfblock" type="button"><b>④ 半剑角力格挡</b><span>Ricasso顶牛 · 4f滑退</span></button>
+          <button class="demo-btn" data-demo="deflect" type="button"><b>⑤ 相杀上捞斩</b><span>UpperCut迎刃 · 8f掀翻</span></button>
+          <button class="demo-btn" data-demo="guard_counter" type="button"><b>⑥ 角力震开防反</b><span>角力派生360°重斩 · 7f</span></button>
+          <button class="demo-btn" data-demo="riposte" type="button"><b>⑦ 贯胸拔剑处决</b><span>Dash 4f + Attack 10f</span></button>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>原生内聚七通道打击感 × 中世纪大剑差异化配方（对齐 game-action-fantasy）</h2>
+      <h2>Capcom 八大支柱流畅度 × 七通道打击感（对标《怪猎：荒野》《龙之信条2》）</h2>
       <p class="hint">
-        <b>① 姿态驱动骨骼链</b>（髋腰先拧→胸肩鞭打→右手持柄+左手实时 2-Bone IK 锁定配重球或剑身中段 Ricasso，双膝弓步绝不笔直木棍腿）·
-        <b>② 差异化真实顿帧</b>（斜劈 3f / 逆撩 4f / 横扫 5f / 过顶裂地 7f / 半剑格挡 4f / 45°斜剑偏斜 6f / 两段贯穿 4f+10f，1s 滑动预算严格 <b>&le;300ms</b>）·
-        <b>③ 3D 防眩晕 Pitch/Yaw 旋转震屏 + 处决动态推近微倾</b>·
-        <b>④ 顿帧释放首帧迸发</b>（滑退靴底火星、碎石、荡刃长火花、拔剑金红冲击波）·
-        <b>⑤ 四套独立 Web Audio 波形</b>（斩击 / 格挡闷响 / 偏斜龙吟 / 40–70Hz 拔剑轰鸣压 BGM 35%）·
-        <b>⑥ 120ms 输入缓冲 + ⑦ 3D 投影池化飘字与滞后残影血条</b>。
+        <b>① C2 五次惯性混合</b>（零穿胸回弹）·
+        <b>② Strike ➔ _Rec 自动卸力收势</b>（零 4× 快进，全招 0.70–1.75×）·
+        <b>③ heavy_arc 非线性重量曲线</b>（0.68× 慢蓄 ➔ 1.68× 鞭甩 ➔ 0.76× 拖刀）·
+        <b>④ 真实 Root Motion 步幅 + 集中模式四向锁敌</b>·
+        <b>⑤ 双手大剑 Pommel/Ricasso 二骨 IK + 重心倾侧</b>·
+        <b>⑥ 55Hz 活体顿帧微颤 + 顿帧不冻 Verlet 披风</b>·
+        <b>⑦ 相杀上捞斩（8f）× 半剑角力（Power Clash）× 真蓄力斩（TCS）</b>。
       </p>
     </div>
   </section>
@@ -910,8 +911,8 @@
           <div class="v ok" id="mFlash">0 / 3 s⁻¹</div>
         </div>
         <div class="metric">
-          <div class="k">蒙皮剪辑 / 对手状态</div>
-          <div class="v" id="mIkState">Sword_Idle · 对峙</div>
+          <div class="k">C2 惯性混合 / 双手 IK</div>
+          <div class="v cyan" id="mIkState">0次 · pommel</div>
         </div>
       </div>
     </div>

@@ -33,6 +33,9 @@ FIGS = {
     "fig10": "fig10-economy-faucet-sink-loop",
     "fig11": "fig11-domain-and-narrative-sim",
     "fig12": "fig12-pipeline-and-rubric-45",
+    "fig13": "fig13-fantasy-frame-poise-spellblade",
+    "fig14": "fig14-wuxia-deflect-taiji-counter",
+    "fig15": "fig15-xianxia-sword-array-tribulation",
 }
 
 

@@ -1,12 +1,12 @@
 ---
 name: game-dev-principles
 description: >-
-  游戏开发 12 技能全系总纲与设计护栏：在新增「不能/禁止」限制、改动全局数值或加成上限、调整敌人成长与区域定级、
-  落地 DND/参考规则、写玩家可见说明、排序玩法与美术优先级前触发。输出风险代价 can_do+risk_of 改造方案、强弱点克制、
-  数值归属清单与全仓硬禁止扫描（hard_ban_scanner.py）。子系统落地路由至本仓其余 11 个兄弟 skill 及姊妹仓 game-ui-* / game-hit-feel-*。
+  游戏开发 15 技能全系总纲与设计护栏：在新增「不能/禁止」限制、改动全局数值或加成上限、调整敌人成长与区域定级、
+  落地 DND/参考规则、设计动作或策略玩法、写玩家可见说明、排序玩法与美术优先级前触发。输出风险代价 can_do+risk_of 改造方案、
+  强弱点克制、数值归属清单与全仓硬禁止扫描（hard_ban_scanner.py）。子系统落地路由至本仓其余 14 个兄弟 skill 及姊妹仓 game-ui-* / game-hit-feel-*。
 ---
 
-# 游戏核心设计原则与全系路由
+# 游戏核心设计原则与全系路由（15 Skill）
 
 目标：用**风险代价替代硬禁止、强弱点可击穿、数值同刻度、敌我同规则**守住玩法底线，并将子系统精准路由到对应 Skill。
 
@@ -16,16 +16,18 @@ description: >-
 - 硬禁止与全局缩放扫描器：[`scripts/hard_ban_scanner.py`](scripts/hard_ban_scanner.py)
 - 风险门禁参考代码：[`examples/godot/`](examples/godot/)、[`examples/phaser/`](examples/phaser/)、[`examples/unity/`](examples/unity/)
 
-## 全系 12 Skill 与姊妹仓路由
+## 全系 15 Skill 与姊妹仓路由
 
 | 领域 | Skill | 领域 | Skill |
 |---|---|---|---|
-| 战斗结算/护甲/双流 RNG | `game-combat-rules` | 世界探索/区域定级/扎营 | `game-world-exploration` |
-| 战术效用 AI/分组并发 | `game-combat-ai` | 经济/生存/补给/士气 | `game-economy-survival` |
-| 回合制打击感与读图层级 | `game-turnbased-vfx` | 城建/领地/攻防破坏 | `game-building-domain` |
-| 策略战棋信息 UI 与面板 | `game-strategy-ui` | 任务/叙事/多线危机 | `game-quests-narrative` |
-| 纸娃娃/装备槽/武器档次 | `game-gear-paperdoll` | 研发流程/模拟/回归门禁 | `game-dev-process` |
-| 成长/属性/专长/生命曲线 | `game-progression` | 通用 UI / 通用打击感 | 姊妹仓 `game-ui-*` / `game-hit-feel-*` |
+| 战斗结算/护甲/双流 RNG | `game-combat-rules` | 经济/生存/补给/士气 | `game-economy-survival` |
+| 战术效用 AI/分组并发 | `game-combat-ai` | 城建/领地/攻防破坏 | `game-building-domain` |
+| 回合制打击感与读图层级 | `game-turnbased-vfx` | 任务/叙事/多线危机 | `game-quests-narrative` |
+| 策略战棋信息 UI 与面板 | `game-strategy-ui` | 研发流程/模拟/D1-D12 门禁 | `game-dev-process` |
+| 纸娃娃/装备槽/武器档次 | `game-gear-paperdoll` | **剑与魔法 3D 动作/韧性** | `game-action-fantasy` |
+| 成长/属性/专长/生命曲线 | `game-progression` | **东方武侠弹反/太极振刀** | `game-action-wuxia` |
+| 世界探索/区域定级/扎营 | `game-world-exploration` | **修仙御剑剑阵/渡劫神通** | `game-action-xianxia` |
+| 通用 UI 规划/落地/评测 | 姊妹仓 `game-ui-*` | 通用七通道打击感/录屏评测 | 姊妹仓 `game-hit-feel-*` |
 
 ## 施工步骤
 
@@ -45,4 +47,4 @@ description: >-
    - 敌我共用同一套 AC/成长/反应规则；敌人按区域定级，精英靠等级/专长/装备变强。
    - 界面显示、文本说明、内部计算严格同刻度，零隐藏缩放，玩家可见文本零参考作品名。
    - 失败改变世界状态不直接终结；先做好玩法品质，再批量做美术与提示词。
-   完成标准：上述护栏全绿后，按路由表移交对应子系统 Skill 执行落地。
+   完成标准：上述护栏全绿后，按上方 15-Skill 路由表移交对应子系统 Skill 执行落地。

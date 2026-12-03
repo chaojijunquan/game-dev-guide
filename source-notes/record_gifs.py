@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """
-Record deterministic 60Hz pixel Game Dev Guide scenes (source-notes/scenes.html) into sharp zero-dither GIFs,
-and capture images/lab-screenshot.png from demo/gamedev-lab.html (default Tab 1 playable pixel tactics).
+Record deterministic 60Hz 2D pixel scenes (source-notes/scenes.html) and Three.js 3D action demos
+(demo/action-{fantasy,wuxia,xianxia}-3d.html?autoscene=1) into sharp zero-dither GIFs,
+and capture images/lab-screenshot.png from demo/gamedev-lab.html (default Tab 1).
 
 Usage:
-    python source-notes/record_gifs.py              # all 8 GIFs + lab-screenshot.png
-    python source-notes/record_gifs.py hero lab     # selected scene(s)
+    python source-notes/record_gifs.py                          # all 11 GIFs + lab-screenshot.png
+    python source-notes/record_gifs.py fantasy3d wuxia3d xianxia3d  # 3D action GIFs only
+    python source-notes/record_gifs.py hero lab                 # selected scene(s)
 """
 from __future__ import annotations
 
@@ -24,7 +26,7 @@ SCENES_HTML = ROOT / "source-notes" / "scenes.html"
 LAB_HTML = ROOT / "demo" / "gamedev-lab.html"
 OUT = ROOT / "images"
 
-TARGETS = {
+TARGETS_2D = {
     "hero": "gif00-hero-showcase.gif",
     "risk": "gif01-risk-vs-hardban.gif",
     "armor": "gif02-armor-layers-breakdown.gif",
@@ -34,6 +36,32 @@ TARGETS = {
     "world": "gif06-world-seam-and-domain.gif",
     "rubric": "gif07-release-rubric-gate.gif",
 }
+
+TARGETS_3D = {
+    "fantasy3d": {
+        "html": ROOT / "demo" / "action-fantasy-3d.html",
+        "out": "gif08-action-fantasy-3d.gif",
+        "frames": 75,
+        "fps": 15,
+        "dt": 1.0 / 15.0,
+    },
+    "wuxia3d": {
+        "html": ROOT / "demo" / "action-wuxia-3d.html",
+        "out": "gif09-action-wuxia-3d.gif",
+        "frames": 75,
+        "fps": 15,
+        "dt": 1.0 / 15.0,
+    },
+    "xianxia3d": {
+        "html": ROOT / "demo" / "action-xianxia-3d.html",
+        "out": "gif10-action-xianxia-3d.gif",
+        "frames": 75,
+        "fps": 15,
+        "dt": 1.0 / 15.0,
+    },
+}
+
+TARGETS = {**TARGETS_2D, **{k: v["out"] for k, v in TARGETS_3D.items()}}
 
 
 def find_ffmpeg() -> str:
@@ -64,18 +92,23 @@ def find_chromium() -> str | None:
     return None
 
 
-def launch_browser(p):
+def launch_browser(p, enable_webgl: bool = False):
+    args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"] if enable_webgl else []
     try:
-        return p.chromium.launch()
+        return p.chromium.launch(args=args)
     except Exception:
         exe = find_chromium()
         if not exe:
             raise
-        return p.chromium.launch(executable_path=exe)
+        return p.chromium.launch(executable_path=exe, args=args)
 
 
-def encode_gif(ffmpeg: str, frames_dir: Path, fps: int, out: Path) -> None:
-    graph = "split[a][b];[a]palettegen=max_colors=128:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none"
+def encode_gif(ffmpeg: str, frames_dir: Path, fps: int, out: Path, scale_w: int | None = None, is_3d: bool = False) -> None:
+    prefix = f"scale={scale_w}:-1:flags=lanczos," if scale_w else ""
+    if is_3d:
+        graph = f"{prefix}split[a][b];[a]palettegen=max_colors=96:stats_mode=diff:reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+    else:
+        graph = f"{prefix}split[a][b];[a]palettegen=max_colors=128:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none"
     cmd = [
         ffmpeg, "-y", "-loglevel", "error",
         "-framerate", str(fps),
@@ -97,8 +130,6 @@ def capture_lab_screenshot(browser) -> None:
       lab.setTheme('dark');
       lab.setTab('playable');
       const m = lab.modules.playable;
-      // Stage a lively mid-battle pixel tactics moment on Tab 1:
-      // 1) Built a stone fortification wall, 2) Lit campfire, 3) Hero steps forward and warhammer-smashes Orc Brute
       m.placeWall(5, 2);
       m.state.campfire = { x: 2, y: 4 };
       m.state.hero.x = 5;
@@ -125,34 +156,88 @@ def cleanup_stale_gifs() -> None:
             print(f"  [CLEAN] Removed stale GIF: {p.name}")
 
 
+def record_3d_scene(browser, ffmpeg: str, key: str) -> None:
+    cfg = TARGETS_3D[key]
+    html_path: Path = cfg["html"]
+    if not html_path.exists():
+        raise SystemExit(f"3D demo HTML not found: {html_path}")
+    page = browser.new_page(viewport={"width": 880, "height": 511}, device_scale_factor=1)
+    errors: list[str] = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.goto(html_path.as_uri() + "?autoscene=1")
+    page.wait_for_function("window.ACTION_DEMO && window.ACTION_DEMO.ready === true", timeout=20000)
+
+    # Locate the main 3D viewport stage container if available, otherwise clip full viewport
+    target_loc = None
+    for sel in ("#stage", "#viewport", ".stage-wrap", ".viewport-wrap", ".canvas-wrap", "canvas"):
+        loc = page.locator(sel)
+        if loc.count() > 0:
+            box = loc.first.bounding_box()
+            if box and box["width"] >= 480 and box["height"] >= 300:
+                target_loc = loc.first
+                break
+
+    frames = int(cfg["frames"])
+    fps = int(cfg["fps"])
+    dt = float(cfg["dt"])
+    out = OUT / cfg["out"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmpd = Path(tmp)
+        for i in range(frames):
+            page.evaluate(f"window.ACTION_DEMO.step({dt!r})")
+            if target_loc is not None:
+                target_loc.screenshot(path=str(tmpd / f"f{i:04d}.png"))
+            else:
+                page.screenshot(path=str(tmpd / f"f{i:04d}.png"))
+        encode_gif(ffmpeg, tmpd, fps, out, scale_w=680, is_3d=True)
+        if os.environ.get("KEEP_FRAMES"):
+            keep = ROOT / "source-notes" / "_frames" / key
+            keep.mkdir(parents=True, exist_ok=True)
+            for f in tmpd.glob("*.png"):
+                shutil.copy(f, keep / f.name)
+    page.close()
+    if errors:
+        print(f"  [WARN] {key} browser errors: {errors}")
+    print(f"  [OK] {out.name}: {frames} frames @ {fps}fps, {out.stat().st_size / 1024:.1f} KB")
+
+
 def record(names: list[str], with_lab: bool = True) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     if with_lab:
         cleanup_stale_gifs()
     ffmpeg = find_ffmpeg()
+    names_2d = [n for n in names if n in TARGETS_2D]
+    names_3d = [n for n in names if n in TARGETS_3D]
+
     with sync_playwright() as p:
-        browser = launch_browser(p)
-        page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=1)
-        for name in names:
-            page.goto(SCENES_HTML.as_uri() + f"?scene={name}&record=1")
-            page.wait_for_function("window.SCENE && window.SCENE.ready")
-            frames = int(page.evaluate("SCENE.frames"))
-            fps = int(page.evaluate("SCENE.fps"))
-            stage = page.locator("#stage")
-            with tempfile.TemporaryDirectory() as tmp:
-                tmpd = Path(tmp)
-                for i in range(frames):
-                    page.evaluate("SCENE.step()")
-                    stage.screenshot(path=str(tmpd / f"f{i:04d}.png"))
-                out = OUT / TARGETS[name]
-                encode_gif(ffmpeg, tmpd, fps, out)
-                if os.environ.get("KEEP_FRAMES"):
-                    keep = ROOT / "source-notes" / "_frames" / name
-                    keep.mkdir(parents=True, exist_ok=True)
-                    for f in tmpd.glob("*.png"):
-                        shutil.copy(f, keep / f.name)
-            print(f"  [OK] {out.name}: {frames} frames @ {fps}fps, {out.stat().st_size / 1024:.1f} KB")
-        page.close()
+        browser = launch_browser(p, enable_webgl=bool(names_3d))
+        if names_2d:
+            page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=1)
+            for name in names_2d:
+                page.goto(SCENES_HTML.as_uri() + f"?scene={name}&record=1")
+                page.wait_for_function("window.SCENE && window.SCENE.ready")
+                frames = int(page.evaluate("SCENE.frames"))
+                fps = int(page.evaluate("SCENE.fps"))
+                stage = page.locator("#stage")
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmpd = Path(tmp)
+                    for i in range(frames):
+                        page.evaluate("SCENE.step()")
+                        stage.screenshot(path=str(tmpd / f"f{i:04d}.png"))
+                    out = OUT / TARGETS_2D[name]
+                    encode_gif(ffmpeg, tmpd, fps, out)
+                    if os.environ.get("KEEP_FRAMES"):
+                        keep = ROOT / "source-notes" / "_frames" / name
+                        keep.mkdir(parents=True, exist_ok=True)
+                        for f in tmpd.glob("*.png"):
+                            shutil.copy(f, keep / f.name)
+                print(f"  [OK] {out.name}: {frames} frames @ {fps}fps, {out.stat().st_size / 1024:.1f} KB")
+            page.close()
+
+        for key in names_3d:
+            record_3d_scene(browser, ffmpeg, key)
+
         if with_lab:
             capture_lab_screenshot(browser)
         browser.close()

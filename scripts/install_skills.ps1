@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  游戏开发实战指南（game-dev-guide）12 联 Agent Skills 一键安装脚本（Windows PowerShell）。
+  游戏开发实战指南（game-dev-guide）15 联 Agent Skills 一键安装脚本（Windows PowerShell）。
   支持本地仓库运行，也支持无需 git clone / 无需 Node 的远程一行命令：
     irm https://raw.githubusercontent.com/chaojijunquan/game-dev-guide/main/scripts/install_skills.ps1 | iex
   注意：本文件必须保持 UTF-8 无 BOM + LF 编码，否则 irm | iex 会解析失败！
@@ -31,7 +31,10 @@ $SkillNames = @(
   'game-economy-survival',
   'game-building-domain',
   'game-quests-narrative',
-  'game-dev-process'
+  'game-dev-process',
+  'game-action-fantasy',
+  'game-action-wuxia',
+  'game-action-xianxia'
 )
 
 $LocalSrc = $null
@@ -77,7 +80,7 @@ try {
     Write-Host "[OK] Installed $($SkillNames.Count) skill(s) -> $target" -ForegroundColor Green
   }
 
-  Write-Host "`nDone! Restart your CLI / IDE session to load all 12 game-dev-guide skills." -ForegroundColor Cyan
+  Write-Host "`nDone! Restart your CLI / IDE session to load all 15 game-dev-guide skills." -ForegroundColor Cyan
 }
 finally {
   if ($TmpDir -and (Test-Path $TmpDir)) {

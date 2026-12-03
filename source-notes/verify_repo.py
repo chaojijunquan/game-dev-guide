@@ -2,13 +2,14 @@
 """
 verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本：
   1. UTF-8 无 BOM 检查（全仓文本文件）+ .ps1/.sh 纯 LF 换行检查
-  2. 12 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
+  2. 15 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
      name 与目录名一致、零 ../../ 跨目录引用、无多余 README.md / CHANGELOG.md
   3. 12 份 field-cases-*.md 实战经验零丢失检查（总计 >= 1730 条，支持 --source-zip 逐类核验）
-  4. 15 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
-  5. 8 个可执行 CLI 脚本存在性与语法检查
-  6. 全仓 Markdown 相对路径链接零断链检查（自动忽略代码块）
-  7. 8 张多帧 GIF + 1 张实验室截图 + 24 张浅/深双套高清图解 PNG 存在性与尺寸检查
+  4. 24 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
+  5. 11 个可执行 CLI 脚本存在性与语法检查
+  6. 4 个 HTML 交互实验室与离线 demo/vendor/three.min.js 存在性检查
+  7. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
+  8. 11 张多帧 GIF + 1 张实验室截图 + 30 张浅/深双套高清图解 PNG 存在性与尺寸检查
 """
 from __future__ import annotations
 
@@ -25,8 +26,9 @@ TEXT_EXTS = {
     ".ps1", ".sh", ".md", ".py", ".js", ".html", ".gd", ".cs", ".json", ".css", ".yaml", ".yml",
 }
 
+# 01-12 skills with field-cases archives:
 # (skill_name, field_cases_filename, source_zip_dir, min_tagged_entries)
-SKILL_SPECS: list[tuple[str, str, str, int]] = [
+FIELD_CASE_SKILL_SPECS: list[tuple[str, str, str, int]] = [
     ("game-dev-principles",    "field-cases-01-design-principles.md",     "01-design-principles",     107),
     ("game-combat-rules",      "field-cases-02-combat-rules.md",          "02-combat-rules",          278),
     ("game-combat-ai",         "field-cases-03-combat-ai.md",             "03-combat-ai",             83),
@@ -41,22 +43,40 @@ SKILL_SPECS: list[tuple[str, str, str, int]] = [
     ("game-dev-process",       "field-cases-12-dev-process-quality.md",   "12-dev-process-quality",   243),
 ]
 
+# 13-15 specialized 3D action-combat skills
+ACTION_SKILLS: list[str] = [
+    "game-action-fantasy",
+    "game-action-wuxia",
+    "game-action-xianxia",
+]
+
+ALL_SKILLS: list[str] = [s[0] for s in FIELD_CASE_SKILL_SPECS] + ACTION_SKILLS
+
 CODE_MIRRORS: list[tuple[str, str]] = [
-    ("godot/action_risk_gate.gd",    "game-dev-principles"),
-    ("phaser/action-risk-gate.js",   "game-dev-principles"),
-    ("unity/ActionRiskGate.cs",      "game-dev-principles"),
-    ("godot/dual_stream_rng.gd",     "game-combat-rules"),
-    ("phaser/dual-stream-rng.js",    "game-combat-rules"),
-    ("unity/DualStreamRng.cs",       "game-combat-rules"),
-    ("godot/combat_resolver.gd",     "game-combat-rules"),
-    ("phaser/combat-resolver.js",    "game-combat-rules"),
-    ("unity/CombatResolver.cs",      "game-combat-rules"),
-    ("godot/tactical_utility_ai.gd", "game-combat-ai"),
-    ("phaser/tactical-utility-ai.js","game-combat-ai"),
-    ("unity/TacticalUtilityAI.cs",   "game-combat-ai"),
-    ("godot/economy_ledger.gd",      "game-economy-survival"),
-    ("phaser/economy-ledger.js",     "game-economy-survival"),
-    ("unity/EconomyLedger.cs",       "game-economy-survival"),
+    ("godot/action_risk_gate.gd",      "game-dev-principles"),
+    ("phaser/action-risk-gate.js",     "game-dev-principles"),
+    ("unity/ActionRiskGate.cs",        "game-dev-principles"),
+    ("godot/dual_stream_rng.gd",       "game-combat-rules"),
+    ("phaser/dual-stream-rng.js",      "game-combat-rules"),
+    ("unity/DualStreamRng.cs",         "game-combat-rules"),
+    ("godot/combat_resolver.gd",       "game-combat-rules"),
+    ("phaser/combat-resolver.js",      "game-combat-rules"),
+    ("unity/CombatResolver.cs",        "game-combat-rules"),
+    ("godot/tactical_utility_ai.gd",   "game-combat-ai"),
+    ("phaser/tactical-utility-ai.js",  "game-combat-ai"),
+    ("unity/TacticalUtilityAI.cs",     "game-combat-ai"),
+    ("godot/economy_ledger.gd",        "game-economy-survival"),
+    ("phaser/economy-ledger.js",       "game-economy-survival"),
+    ("unity/EconomyLedger.cs",         "game-economy-survival"),
+    ("godot/action_combat_fsm.gd",     "game-action-fantasy"),
+    ("phaser/action-combat-fsm.js",    "game-action-fantasy"),
+    ("unity/ActionCombatFSM.cs",       "game-action-fantasy"),
+    ("godot/wuxia_deflect_posture.gd", "game-action-wuxia"),
+    ("phaser/wuxia-deflect-posture.js","game-action-wuxia"),
+    ("unity/WuxiaDeflectPosture.cs",   "game-action-wuxia"),
+    ("godot/xianxia_sword_array.gd",   "game-action-xianxia"),
+    ("phaser/xianxia-sword-array.js",  "game-action-xianxia"),
+    ("unity/XianxiaSwordArray.cs",     "game-action-xianxia"),
 ]
 
 CLI_SCRIPTS: list[str] = [
@@ -68,6 +88,9 @@ CLI_SCRIPTS: list[str] = [
     "skills/game-world-exploration/scripts/map_seam_validator.py",
     "skills/game-quests-narrative/scripts/event_pacing_auditor.py",
     "skills/game-dev-process/scripts/gamedev_audit.py",
+    "skills/game-action-fantasy/scripts/action_frame_poise_auditor.py",
+    "skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py",
+    "skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py",
 ]
 
 DIAGRAM_FILES: list[str] = [
@@ -83,6 +106,9 @@ DIAGRAM_FILES: list[str] = [
     "fig10-economy-faucet-sink-loop.png",
     "fig11-domain-and-narrative-sim.png",
     "fig12-pipeline-and-rubric-45.png",
+    "fig13-fantasy-frame-poise-spellblade.png",
+    "fig14-wuxia-deflect-taiji-counter.png",
+    "fig15-xianxia-sword-array-tribulation.png",
 ]
 
 GIF_FILES: list[str] = [
@@ -94,13 +120,30 @@ GIF_FILES: list[str] = [
     "gif05-economy-sink-faucet.gif",
     "gif06-world-seam-and-domain.gif",
     "gif07-release-rubric-gate.gif",
+    "gif08-action-fantasy-3d.gif",
+    "gif09-action-wuxia-3d.gif",
+    "gif10-action-xianxia-3d.gif",
+]
+
+REQUIRED_LAB_FILES: list[str] = [
+    "README.md",
+    "游戏开发实战指南.md",
+    "index.html",
+    ".nojekyll",
+    "demo/index.html",
+    "demo/gamedev-lab.html",
+    "demo/action-fantasy-3d.html",
+    "demo/action-wuxia-3d.html",
+    "demo/action-xianxia-3d.html",
+    "demo/vendor/three.min.js",
 ]
 
 TAGGED_BULLET_RE = re.compile(r"^\s*- \[(?:要求|否决|坑|做法|流程|默认)\]", re.MULTILINE)
 FENCE_RE = re.compile(r"```[\s\S]*?```", re.MULTILINE)
-LINK_RE = re.compile(
-    r'(?:!\[[^\]]*\]\(|\[[^\]]*\]\(|(?:src|href|srcset)=")([^)"\s#]+)'
+RAW_LINK_RE = re.compile(
+    r'(?:!\[[^\]]*\]\(|\[[^\]]*\]\(|(?:src|href|srcset)=")([^)"\s]+)'
 )
+HEADING_RE = re.compile(r"^#{1,6}\s+(.+)$", re.MULTILINE)
 
 errors: list[str] = []
 
@@ -158,13 +201,13 @@ def check_skills() -> None:
         errors.append("[SKILL] Missing skills/ directory")
         return
 
-    expected_names = {spec[0] for spec in SKILL_SPECS}
+    expected_names = set(ALL_SKILLS)
     actual_dirs = {p.name for p in skills_root.iterdir() if p.is_dir() and not p.name.startswith(".")}
     extra_dirs = sorted(actual_dirs - expected_names)
     if extra_dirs:
         errors.append(f"[SKILL] Unexpected extra skill directories: {extra_dirs}")
 
-    for name, _, _, _ in SKILL_SPECS:
+    for name in ALL_SKILLS:
         sdir = skills_root / name
         sfile = sdir / "SKILL.md"
         if not sfile.is_file():
@@ -191,6 +234,11 @@ def check_skills() -> None:
                 )
             if not fields.get("description"):
                 errors.append(f"[SKILL] skills/{name}/SKILL.md has empty description")
+
+        if name in ACTION_SKILLS:
+            ref_mds = list((sdir / "references").glob("*.md")) if (sdir / "references").is_dir() else []
+            if not ref_mds:
+                errors.append(f"[SKILL] Action skill skills/{name}/references/ missing reference .md")
 
         for f in sdir.rglob("*"):
             if not f.is_file() or is_ignored(f):
@@ -240,7 +288,7 @@ def check_field_cases(source_zip: Path | None) -> int:
     src_counts: dict[str, int] = load_source_zip_counts(source_zip) if source_zip else {}
     total_entries = 0
 
-    for skill_name, fc_name, src_dir, baseline in SKILL_SPECS:
+    for skill_name, fc_name, src_dir, baseline in FIELD_CASE_SKILL_SPECS:
         fc_path = ROOT / "skills" / skill_name / "references" / fc_name
         rel = f"skills/{skill_name}/references/{fc_name}"
         if not fc_path.is_file():
@@ -255,7 +303,7 @@ def check_field_cases(source_zip: Path | None) -> int:
             errors.append(f"[CASES] Source zip missing category '{src_dir}/经验.md'")
         if count < expected:
             errors.append(
-                f"[CASES] Entry loss in {rel}: found {count} '- [' entries, expected >= {expected}"
+                f"[CASES] Entry loss in {rel}: found {count} tagged entries, expected >= {expected}"
             )
 
         head = "\n".join(txt.splitlines()[:80])
@@ -317,26 +365,76 @@ def check_cli_scripts() -> None:
             errors.append(f"[SCRIPT] Syntax error in {rel}: {exc}")
 
 
+def _gh_slug(heading: str) -> str:
+    s = re.sub(r"[`*_~]", "", heading.strip().lower())
+    out: list[str] = []
+    for ch in s:
+        if ch in (" ", "-"):
+            out.append("-")
+        elif ch.isalnum() or ("\u4e00" <= ch <= "\u9fff"):
+            out.append(ch)
+    return "".join(out)
+
+
+def _collect_anchors(md_path: Path, cache: dict[Path, set[str]]) -> set[str]:
+    key = md_path.resolve()
+    if key in cache:
+        return cache[key]
+    anchors: set[str] = set()
+    counts: dict[str, int] = {}
+    cleaned = FENCE_RE.sub("", md_path.read_text(encoding="utf-8"))
+    for m in HEADING_RE.finditer(cleaned):
+        base = _gh_slug(m.group(1))
+        n = counts.get(base, 0)
+        counts[base] = n + 1
+        anchors.add(base if n == 0 else f"{base}-{n}")
+    cache[key] = anchors
+    return anchors
+
+
 def check_markdown_links() -> None:
+    anchor_cache: dict[Path, set[str]] = {}
+    strict_anchor_files = {
+        (ROOT / "README.md").resolve(),
+        (ROOT / "游戏开发实战指南.md").resolve(),
+    }
+
     for md in sorted(ROOT.rglob("*.md")):
         if is_ignored(md):
             continue
         txt = md.read_text(encoding="utf-8")
         cleaned = FENCE_RE.sub("", txt)
         rel_md = md.relative_to(ROOT).as_posix()
-        for target in LINK_RE.findall(cleaned):
-            target = target.strip()
-            if not target or target.startswith(("http://", "https://", "mailto:", "data:", "#")):
+        for raw_target in RAW_LINK_RE.findall(cleaned):
+            raw_target = raw_target.strip()
+            if not raw_target or raw_target.startswith(("http://", "https://", "mailto:", "data:")):
                 continue
-            resolved = (md.parent / target).resolve()
-            if not resolved.exists():
-                errors.append(f"[LINK] Broken relative link '{target}' in {rel_md}")
+
+            if "#" in raw_target:
+                path_part, frag = raw_target.split("#", 1)
+            else:
+                path_part, frag = raw_target, ""
+
+            if path_part:
+                resolved = (md.parent / path_part).resolve()
+                if not resolved.exists():
+                    errors.append(f"[LINK] Broken relative link '{raw_target}' in {rel_md}")
+                    continue
+            else:
+                resolved = md.resolve()
+
+            if frag and resolved.is_file() and resolved.suffix.lower() == ".md":
+                if md.resolve() in strict_anchor_files or resolved in strict_anchor_files:
+                    anchors = _collect_anchors(resolved, anchor_cache)
+                    if frag not in anchors:
+                        errors.append(f"[ANCHOR] Broken anchor '{raw_target}' in {rel_md}")
 
 
 def check_images_and_pages() -> None:
-    for required in ("README.md", "游戏开发实战指南.md", "index.html", ".nojekyll", "demo/index.html", "demo/gamedev-lab.html"):
-        if not (ROOT / required).is_file():
-            errors.append(f"[CORE] Missing required file: {required}")
+    for required in REQUIRED_LAB_FILES:
+        p = ROOT / required
+        if not p.is_file() or p.stat().st_size < 16 and required != ".nojekyll":
+            errors.append(f"[CORE] Missing or empty required file: {required}")
 
     for gif in GIF_FILES:
         p = ROOT / "images" / gif
@@ -409,10 +507,11 @@ def main() -> None:
     zip_note = " (source-zip 100% matched)" if args.source_zip else ""
     print(
         "[PASS] All repository gates passed: 0 BOM, pure LF scripts, "
-        f"12 self-contained skills (<=60 lines, strict frontmatter), "
+        f"15 self-contained skills (<=60 lines, strict frontmatter), "
         f"{total_entries} field-case entries{zip_note}, "
-        "15 byte-synced engine examples, 8 valid CLI scripts, "
-        "0 broken Markdown links, 33 valid visual assets (24 PNG diagrams + 8 multi-frame GIFs + 1 lab screenshot)."
+        "24 byte-synced engine examples, 11 valid CLI scripts, "
+        "4 HTML labs + vendor three.min.js, "
+        "0 broken Markdown links/anchors, 42 valid visual assets (30 PNG diagrams + 11 multi-frame GIFs + 1 lab screenshot)."
     )
 
 

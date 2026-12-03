@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>剑与魔法 3D 动作打击感实验室 · Action Fantasy 3D Lab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d111e'/%3E%3Cpath d='M8 2L13 4.2v3.6c0 3.1-2.1 5.4-5 6.4-2.9-1-5-3.3-5-6.4V4.2L8 2z' fill='none' stroke='%23f4c867' stroke-width='1.5'/%3E%3Cpath d='M8 4v8M5.4 7.5h5.2' stroke='%235ce1e6' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0b0e18;
+    --panel: #131829;
+    --panel2: #1b2238;
+    --panel3: #232c48;
+    --line: #313f66;
+    --text: #f3f6ff;
+    --muted: #97abd0;
+    --gold: #f4c867;
+    --amber: #ff9c47;
+    --cyan: #5ce1e6;
+    --red: #ff5b70;
+    --green: #72ef98;
+    --purple: #be97ff;
+    --header-bg: linear-gradient(180deg, #141a2e 0%, #0d111f 100%);
+    --nav-bg: #101526;
+  }
+  body.light {
+    --bg: #f3f6fc;
+    --panel: #ffffff;
+    --panel2: #ebf0f9;
+    --panel3: #dfe7f5;
+    --line: #c4d0e6;
+    --text: #151b2e;
+    --muted: #506180;
+    --gold: #b37200;
+    --amber: #c75f00;
+    --cyan: #097791;
+    --red: #c62b42;
+    --green: #1a7a3e;
+    --purple: #643eb8;
+    --header-bg: linear-gradient(180deg, #ffffff 0%, #eef3fb 100%);
+    --nav-bg: #edf2fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  /* 顶部栏 */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 20px;
+    border-bottom: 2px solid var(--line);
+    background: var(--header-bg);
+  }
+  .brand { display: flex; flex-direction: column; gap: 6px; }
+  h1 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: 0.3px; }
+  h1 small { font-size: 12px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .repo {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.8px;
+    font-weight: 700;
+    color: var(--text);
+    text-decoration: none;
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    border-radius: 6px;
+    padding: 4px 9px;
+  }
+  .repo:hover { border-color: var(--gold); }
+  .repo svg { width: 14px; height: 14px; fill: currentColor; }
+  .repo b { color: var(--gold); }
+  .repo.sister b { color: var(--cyan); }
+  .repo span { color: var(--muted); font-weight: 500; }
+
+  .header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .pill-btn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text);
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: border-color 0.12s, color 0.12s, background 0.12s;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .pill-btn.on { border-color: var(--green); color: var(--green); }
+  .pill-btn.demo-on { border-color: var(--amber); color: #121520; background: var(--gold); }
+
+  /* 顶部统一四联实验室导航栏 */
+  nav.lab-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 8px 20px;
+    background: var(--nav-bg);
+    border-bottom: 1.5px solid var(--line);
+  }
+  .lab-links { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  .lab-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: none;
+    font-size: 12.4px;
+    font-weight: 800;
+    color: var(--muted);
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: 7px;
+    padding: 6px 12px;
+    transition: all 0.12s;
+  }
+  .lab-link:hover { border-color: var(--cyan); color: var(--text); }
+  .lab-link.active {
+    border-color: var(--gold);
+    color: var(--gold);
+    background: var(--panel2);
+    box-shadow: 0 0 0 1px rgba(244, 200, 103, 0.28);
+  }
+  .kbd-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .kbd {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--panel);
+    border: 1.5px solid var(--line);
+    color: var(--text);
+    font-weight: 800;
+    font-size: 10.8px;
+    font-family: Consolas, monospace;
+  }
+
+  /* 主布局 */
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 365px;
+    gap: 14px;
+    padding: 14px 20px 26px;
+    max-width: 1440px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+
+  .stage-col { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
+
+  .canvas-frame {
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .stage-title { font-size: 13.5px; font-weight: 900; color: var(--gold); }
+  .stage-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    color: var(--cyan);
+  }
+  .badge.warn { color: var(--amber); border-color: rgba(255, 156, 71, 0.5); }
+  .badge.danger { color: var(--red); border-color: rgba(255, 91, 112, 0.6); }
+
+  /* 3D 视口容器与叠加层 */
+  .viewport-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9.2;
+    min-height: 430px;
+    max-height: 610px;
+    background: #080b14;
+    border-radius: 7px;
+    overflow: hidden;
+    border: 1.5px solid var(--line);
+    user-select: none;
+  }
+  #glCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+  }
+
+  /* 3D 内叠加 HUD（Boss 残影血条 / 韧性条 / 玩家状态 / 3D 投影飘字池） */
+  .hud-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .boss-hud {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(68%, 500px);
+    background: linear-gradient(180deg, rgba(11, 14, 24, 0.84), rgba(15, 20, 36, 0.72));
+    border: 1px solid rgba(244, 200, 103, 0.35);
+    border-radius: 7px;
+    padding: 5px 10px 6px;
+    backdrop-filter: blur(4px);
+  }
+  .boss-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .boss-name {
+    font-size: 11.8px;
+    font-weight: 900;
+    color: #f8dfa0;
+    letter-spacing: 0.5px;
+  }
+  .boss-state-tag {
+    font-size: 11px;
+    font-weight: 800;
+    color: #9dc2ff;
+    font-family: Consolas, monospace;
+  }
+  .boss-state-tag.danger { color: #ff6277; }
+  .boss-state-tag.stagger { color: #ffe066; }
+
+  .bar-track {
+    position: relative;
+    height: 11px;
+    background: rgba(7, 10, 18, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .bar-trail {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 100%;
+    background: linear-gradient(90deg, #ffca63, #fff1c2);
+    transition: none;
+  }
+  .bar-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 100%;
+    background: linear-gradient(90deg, #b82339, #f0485e);
+  }
+  .bar-val {
+    position: absolute;
+    right: 6px;
+    top: -1px;
+    font-size: 9.8px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 1px 2px #000;
+    font-family: Consolas, monospace;
+  }
+
+  .poise-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 5px;
+  }
+  .poise-label {
+    font-size: 10px;
+    font-weight: 800;
+    color: #d6c592;
+    white-space: nowrap;
+  }
+  .poise-track {
+    flex: 1;
+    height: 6px;
+    background: rgba(8, 10, 18, 0.85);
+    border: 1px solid rgba(244, 200, 103, 0.3);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .poise-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #e09c2b, #ffe37e);
+  }
+  .poise-fill.broken {
+    background: linear-gradient(90deg, #ff6478, #ffe46b);
+  }
+  .boss-status-pills {
+    display: flex;
+    gap: 5px;
+    margin-top: 4px;
+    min-height: 16px;
+  }
+  .el-pill {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(20, 26, 44, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .el-pill.fire { color: #ff9c54; border-color: rgba(255, 134, 54, 0.65); }
+  .el-pill.ice { color: #7cecff; border-color: rgba(112, 228, 255, 0.65); }
+  .el-pill.riposte { color: #ffe875; border-color: #ffe875; background: rgba(115, 76, 8, 0.85); }
+
+  /* 玩家左下角紧凑状态条 */
+  .player-hud {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    width: 224px;
+    background: rgba(11, 15, 27, 0.8);
+    border: 1px solid rgba(92, 225, 230, 0.32);
+    border-radius: 8px;
+    padding: 7px 9px;
+    backdrop-filter: blur(4px);
+  }
+  .player-hud-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #d9ecff;
+  }
+  .player-hp-track {
+    position: relative;
+    height: 8px;
+    background: rgba(6, 9, 16, 0.9);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .player-hp-trail { position: absolute; inset: 0 auto 0 0; width: 100%; background: #ffcf75; }
+  .player-hp-fill { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #25a864, #6cf0a2); }
+  .player-st-track {
+    position: relative;
+    height: 5px;
+    background: rgba(6, 9, 16, 0.9);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .player-st-fill { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(90deg, #2fa2c9, #69f2f7); }
+  .player-flags {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 5px;
+    min-height: 17px;
+  }
+  .pflag {
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.3px;
+  }
+  .pflag.iframe { background: rgba(58, 175, 255, 0.25); color: #8ae8ff; border: 1px solid #66d9ff; }
+  .pflag.parry { background: rgba(244, 200, 103, 0.26); color: #ffe788; border: 1px solid #f4c867; }
+  .pflag.armor { background: rgba(255, 164, 52, 0.28); color: #ffd27a; border: 1px solid #ffaa3b; }
+  .pflag.hitstop { background: rgba(255, 91, 112, 0.28); color: #ff99a8; border: 1px solid #ff5b70; }
+
+  /* 右下角即时播报条 */
+  .callout-banner {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    max-width: 310px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    color: #ffe88e;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.12s, transform 0.12s;
+  }
+  .callout-banner.show { opacity: 1; transform: translateY(0); }
+  .callout-banner small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #a8dfff;
+    margin-top: 2px;
+  }
+
+  /* 3D 投影池化伤害飘字 */
+  .dmg-pool {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .dmg-num {
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: none;
+    white-space: nowrap;
+    font-weight: 900;
+    font-family: Consolas, "Microsoft YaHei", sans-serif;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95), 0 0 10px rgba(0, 0, 0, 0.75);
+    will-change: transform, opacity;
+  }
+  .dmg-num.normal { color: #f6f8ff; font-size: 18px; }
+  .dmg-num.heavy { color: #ffd466; font-size: 22px; }
+  .dmg-num.crit { color: #ffed8a; font-size: 26px; text-shadow: 0 0 12px rgba(255, 198, 66, 0.9), 0 2px 4px #000; }
+  .dmg-num.parry { color: #7ef6ff; font-size: 21px; text-shadow: 0 0 12px rgba(92, 225, 230, 0.9), 0 2px 4px #000; }
+  .dmg-num.fire { color: #ff8e47; font-size: 21px; }
+  .dmg-num.ice { color: #7de9ff; font-size: 21px; }
+  .dmg-num.react { color: #ff7df5; font-size: 24px; text-shadow: 0 0 12px rgba(255, 110, 240, 0.9), 0 2px 4px #000; }
+  .dmg-num.player-hit { color: #ff667a; font-size: 19px; }
+
+  /* 舞台底部操作条 */
+  .combat-pad {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+  }
+  .pad-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .act-btn {
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text);
+    background: var(--panel2);
+    border: 1.8px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+  .act-btn:hover { border-color: var(--cyan); }
+  .act-btn.primary { border-color: var(--gold); color: var(--gold); }
+  .act-btn.active { background: var(--gold); color: #101420; border-color: var(--gold); }
+  .act-btn.riposte-ready {
+    border-color: #ffe46b;
+    background: linear-gradient(180deg, #b37200, #7d4a00);
+    color: #fff6c8;
+    box-shadow: 0 0 12px rgba(255, 214, 72, 0.55);
+  }
+  .act-btn em { font-style: normal; opacity: 0.72; margin-left: 4px; font-size: 10.5px; font-family: Consolas, monospace; }
+
+  /* 卡片与右栏 HUD */
+  aside { display: flex; flex-direction: column; gap: 11px; }
+  .card {
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 13px;
+  }
+  .card h2 {
+    margin: 0 0 8px;
+    font-size: 11.8px;
+    letter-spacing: 0.7px;
+    color: var(--cyan);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card h2 span { font-size: 10.8px; color: var(--muted); font-weight: 700; text-transform: none; }
+
+  /* 流派切换 */
+  .style-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .style-btn {
+    text-align: left;
+    font: inherit;
+    color: var(--text);
+    background: var(--panel2);
+    border: 1.8px solid var(--line);
+    border-radius: 7px;
+    padding: 7px 9px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .style-btn:hover { border-color: var(--cyan); }
+  .style-btn.active {
+    border-color: var(--gold);
+    background: var(--panel3);
+    box-shadow: 0 0 0 1px rgba(244, 200, 103, 0.25);
+  }
+  .style-btn .st-top { display: flex; justify-content: space-between; font-size: 12.2px; font-weight: 900; }
+  .style-btn .st-top b { color: var(--gold); }
+  .style-btn .st-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+  .enchant-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+    align-items: center;
+  }
+  .enchant-row span { font-size: 11.2px; color: var(--muted); font-weight: 700; }
+  .ench-btn {
+    flex: 1;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--panel2);
+    color: var(--text);
+    border: 1.5px solid var(--line);
+    cursor: pointer;
+  }
+  .ench-btn.fire.active { border-color: #ff8c3a; color: #ffae66; background: rgba(255, 118, 38, 0.18); }
+  .ench-btn.ice.active { border-color: #62e3ff; color: #8ef0ff; background: rgba(70, 212, 255, 0.18); }
+
+  /* 60fps 招式帧表进度条 */
+  .frame-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    margin-bottom: 5px;
+    color: var(--muted);
+  }
+  .frame-meta b { color: var(--gold); font-family: Consolas, monospace; }
+  .frame-bar {
+    position: relative;
+    display: flex;
+    height: 18px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #090d18;
+    border: 1px solid var(--line);
+  }
+  .fb-seg {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.8px;
+    font-weight: 900;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: Consolas, monospace;
+    overflow: hidden;
+  }
+  .fb-startup { background: #36568c; }
+  .fb-active { background: #d6455d; }
+  .fb-recovery { background: #3e4766; }
+  .fb-special {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-top: 2px solid #fff;
+    border-bottom: 2px solid #fff;
+    pointer-events: none;
+  }
+  .fb-special.iframe { background: rgba(88, 214, 255, 0.45); border-color: #7eeeff; }
+  .fb-special.parry { background: rgba(244, 200, 103, 0.5); border-color: #ffe87d; }
+  .fb-special.armor { background: rgba(255, 166, 54, 0.45); border-color: #ffbe5c; }
+  .fb-cursor {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    width: 3px;
+    background: #ffffff;
+    box-shadow: 0 0 8px #fff;
+    left: 0%;
+  }
+  .frame-legend {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    font-size: 10.6px;
+    color: var(--muted);
+  }
+  .frame-legend i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+
+  /* 七通道遥测 */
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .metric {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .metric .k { font-size: 10.6px; color: var(--muted); }
+  .metric .v {
+    font-size: 13px;
+    font-weight: 900;
+    color: var(--gold);
+    margin-top: 2px;
+    font-family: Consolas, monospace;
+  }
+  .metric .v.ok { color: var(--green); }
+  .metric .v.cyan { color: var(--cyan); }
+  .metric .v.warn { color: var(--amber); }
+
+  .hint { font-size: 11.8px; color: var(--muted); line-height: 1.55; margin: 0; }
+  .hint b { color: var(--text); }
+</style>
+</head>
+<body class="dark">
+<header>
+  <div class="brand">
+    <h1>剑与魔法 3D 动作打击感实验室 <small>Three.js 实时哥特圣殿遗迹 × 60fps 帧数据 × 七通道 FeedbackDirector</small></h1>
+    <div class="links">
+      <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <b>chaojijunquan/game-dev-guide</b>
+        <span>本仓源码与 12 Skills</span>
+      </a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-hit-feel-guide" target="_blank" rel="noopener">
+        <b>姊妹篇 · game-hit-feel-guide</b>
+        <span>七通道打击感规范</span>
+      </a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-ui-guide" target="_blank" rel="noopener">
+        <b>姊妹篇 · game-ui-guide</b>
+        <span>UI 布局/美学</span>
+      </a>
+    </div>
+  </div>
+  <div class="header-right">
+    <button id="autoDemoBtn" class="pill-btn" type="button">▶ 自动高光连招</button>
+    <button id="resetBtn" class="pill-btn" type="button">↺ 一键重置</button>
+    <button id="sfxToggle" class="pill-btn" type="button">🔇 音效: 关</button>
+    <button id="themeToggle" class="pill-btn" type="button">☀ 浅色主题</button>
+  </div>
+</header>
+
+<nav class="lab-nav" aria-label="四联游戏开发与动作实验室导航">
+  <div class="lab-links">
+    <a class="lab-link" href="./gamedev-lab.html">🏰 战棋·领地 2D 台</a>
+    <a class="lab-link active" href="./action-fantasy-3d.html">🗡️ 剑与魔法 3D 台</a>
+    <a class="lab-link" href="./action-wuxia-3d.html">🎋 武侠拼刀 3D 台</a>
+    <a class="lab-link" href="./action-xianxia-3d.html">☯️ 修仙御剑 3D 台</a>
+  </div>
+  <div class="kbd-strip">
+    <span><span class="kbd">W/A/S/D</span> 移动</span>
+    <span><span class="kbd">J</span> 轻斩/处决</span>
+    <span><span class="kbd">K</span> 重击/霸体/陨石</span>
+    <span><span class="kbd">F</span> 小圆盾弹反</span>
+    <span><span class="kbd">Space</span> 13f 翻滚</span>
+    <span><span class="kbd">1/2/3</span> 流派</span>
+    <span><span class="kbd">E</span> 火/冰附魔</span>
+  </div>
+</nav>
+
+<main>
+  <section class="stage-col">
+    <div class="canvas-frame">
+      <div class="stage-bar">
+        <div class="stage-title" id="stageTitle">哥特圣殿遗迹 · 圣殿骑士 vs 铁陨遗迹巨像（Three.js r147 离线 PBR + 7 通道打击感）</div>
+        <div class="stage-badges">
+          <span class="badge" id="modeBadge">实时可玩模式</span>
+          <span class="badge warn" id="styleBadge">剑盾·弹反流</span>
+        </div>
+      </div>
+
+      <div class="viewport-wrap" id="viewportWrap">
+        <canvas id="glCanvas"></canvas>
+
+        <div class="hud-overlay">
+          <div class="boss-hud">
+            <div class="boss-head">
+              <div class="boss-name">圣殿守卫 · 铁陨遗迹巨像 (IRON RUIN COLOSSUS)</div>
+              <div class="boss-state-tag" id="bossStateTag">警戒对峙</div>
+            </div>
+            <div class="bar-track">
+              <div class="bar-trail" id="bossHpTrail"></div>
+              <div class="bar-fill" id="bossHpFill"></div>
+              <div class="bar-val" id="bossHpText">5000 / 5000</div>
+            </div>
+            <div class="poise-row">
+              <span class="poise-label" id="poiseLabel">隐性韧性 POISE</span>
+              <div class="poise-track"><div class="poise-fill" id="bossPoiseFill"></div></div>
+              <span class="poise-label" id="bossPoiseText">100 / 100</span>
+            </div>
+            <div class="boss-status-pills" id="bossStatusPills"></div>
+          </div>
+
+          <div class="player-hud">
+            <div class="player-hud-top">
+              <span id="playerStyleLabel">圣殿骑士 · 剑盾</span>
+              <span id="playerHpText">1000 / 1000</span>
+            </div>
+            <div class="player-hp-track">
+              <div class="player-hp-trail" id="playerHpTrail"></div>
+              <div class="player-hp-fill" id="playerHpFill"></div>
+            </div>
+            <div class="player-st-track">
+              <div class="player-st-fill" id="playerStFill"></div>
+            </div>
+            <div class="player-flags" id="playerFlags"></div>
+          </div>
+
+          <div class="callout-banner" id="calloutBanner">
+            <span id="calloutMain"></span>
+            <small id="calloutSub"></small>
+          </div>
+
+          <div class="dmg-pool" id="dmgPool"></div>
+        </div>
+      </div>
+
+      <div class="combat-pad">
+        <div class="pad-group">
+          <button class="act-btn primary" id="btnLight" type="button">⚔ 轻斩<em>J</em></button>
+          <button class="act-btn" id="btnHeavy" type="button">💥 重劈/咏唱<em>K</em></button>
+          <button class="act-btn" id="btnParry" type="button">🛡 弹反<em>F</em></button>
+          <button class="act-btn" id="btnRoll" type="button">💨 13f 翻滚<em>Space</em></button>
+          <button class="act-btn" id="btnRiposte" type="button">⚡ 致命处决<em>R</em></button>
+        </div>
+        <div class="pad-group">
+          <button class="act-btn" id="btnBossAttack" type="button">👹 触发 Boss 危技测试</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>七通道打击感工程护栏（对齐 game-hit-feel-guide）</h2>
+      <p class="hint">
+        <b>① 侧光轮廓受击</b>（大体型 Boss 严禁整屏死白闪，受击改为局部方位侧光提亮 + 闪光频控 <b>&le;3/s</b>）·
+        <b>② 真实时间分级顿帧</b>（轻 2f / 重 7f / 弹反与处决 10f，1s 滑动预算严格 <b>&le;300ms</b>）·
+        <b>③ 3D 防眩晕旋转震屏</b>（仅叠加 Pitch/Yaw <b>trauma&sup2;</b> 角度抖动，禁止平移相机）·
+        <b>④ 顿帧释放首帧冲量</b>（击退与碎甲火花在顿帧结束第 1 帧迸发）·
+        <b>⑤ 分层合成音频 + Ducking</b>（重击压低圣殿底噪）·
+        <b>⑥ 120ms 输入缓冲队列</b>（顿帧/收招按键绝不吞键）·
+        <b>⑦ 3D 投影池化飘字 + 滞后残影血条 + 隐性韧性条</b>。
+      </p>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>流派武器切换 <span>快捷键 1 / 2 / 3</span></h2>
+      <div class="style-grid" id="styleGrid">
+        <button class="style-btn active" data-style="sword_shield" type="button">
+          <div class="st-top"><span>1 · 剑盾·弹反流</span><b>12f/4f/18f · 6f+12f</b></div>
+          <div class="st-sub">直剑快斩 + 小圆盾精准弹反一键清韧跪地 + 防御反击 Guard Counter</div>
+        </button>
+        <button class="style-btn" data-style="greatsword" type="button">
+          <div class="st-top"><span>2 · 特大巨剑·霸体削韧流</span><b>26f/6f/32f · 10-26f霸体</b></div>
+          <div class="st-sub">蓄力重劈亮起金光高韧霸体硬扛换血，巨额削韧碎甲冲击波</div>
+        </button>
+        <button class="style-btn" data-style="spellblade" type="button">
+          <div class="st-top"><span>3 · 魔剑士·咏唱附魔流</span><b>火/冰附魔 · 陨石法阵</b></div>
+          <div class="st-sub">实时切火/冰剑刃触发灼烧/霜冻与融化反应，K 键展开法阵召唤陨石</div>
+        </button>
+      </div>
+      <div class="enchant-row">
+        <span>元素附魔 (E):</span>
+        <button class="ench-btn fire active" id="enchFireBtn" type="button">🔥 烈焰附魔</button>
+        <button class="ench-btn ice" id="enchIceBtn" type="button">❄️ 霜冻附魔</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>60fps 招式帧表进度条 <span id="frameActionName">待机 Idle</span></h2>
+      <div class="frame-meta">
+        <span id="framePhaseLabel">阶段: 待机</span>
+        <b id="frameCounter">0 / 0f</b>
+      </div>
+      <div class="frame-bar" id="frameBar">
+        <div class="fb-seg fb-startup" id="fbStartup" style="width:35%">前摇</div>
+        <div class="fb-seg fb-active" id="fbActive" style="width:20%">判定</div>
+        <div class="fb-seg fb-recovery" id="fbRecovery" style="width:45%">收招</div>
+        <div class="fb-special iframe" id="fbSpecial" style="display:none"></div>
+        <div class="fb-cursor" id="fbCursor" style="left:0%"></div>
+      </div>
+      <div class="frame-legend">
+        <span><i style="background:#36568c"></i>Startup 前摇</span>
+        <span><i style="background:#d6455d"></i>Active 判定</span>
+        <span><i style="background:#3e4766"></i>Recovery 收招</span>
+        <span><i style="background:#66d9ff"></i>i-frame / Parry / 霸体窗</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>七通道 FeedbackDirector 遥测 <span id="fpsLabel">60 FPS</span></h2>
+      <div class="metrics">
+        <div class="metric">
+          <div class="k">实时顿帧 Hitstop</div>
+          <div class="v" id="mHitstop">0f (0ms)</div>
+        </div>
+        <div class="metric">
+          <div class="k">1s 顿帧预算 (&le;300ms)</div>
+          <div class="v ok" id="mBudget">0 / 300ms</div>
+        </div>
+        <div class="metric">
+          <div class="k">3D 旋转震屏 Trauma&sup2;</div>
+          <div class="v cyan" id="mTrauma">0.00 (0.00°)</div>
+        </div>
+        <div class="metric">
+          <div class="k">120ms 输入缓冲</div>
+          <div class="v" id="mBuffer">空 · 命中 0</div>
+        </div>
+        <div class="metric">
+          <div class="k">侧光频控 (&le;3/s)</div>
+          <div class="v ok" id="mFlash">0 / 3 s⁻¹</div>
+        </div>
+        <div class="metric">
+          <div class="k">Boss 韧性 / 处决</div>
+          <div class="v" id="mPoise">100 · 未破韧</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>招式与实战提示</h2>
+      <p class="hint" id="combatTip">
+        观察巨像高举巨锤的<b>红光危技前兆</b>：在锤落前按 <b>Space</b> 触发 13f 蓝白残影无敌帧闪避；或在挥击瞬间按 <b>F</b> 用小圆盾 <b>6f+12f</b> 精准弹反，触发 10f 顿帧与金光爆散并清空 Boss 韧性，随即按 <b>J / R</b> 发动致命处决 Riposte！
+      </p>
+    </div>
+  </aside>
+</main>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./engine/action_fantasy_3d.js"></script>
+</body>
+</html>

@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>《动作经验概述》Three.js 斜 45° 像素五阶段动作调校台 · Game Dev Guide</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d111e'/%3E%3Cpath d='M3 12L12 3M9 3h4v4' stroke='%23f4c867' stroke-width='1.8' fill='none'/%3E%3Ccircle cx='5' cy='11' r='1.6' fill='%235ce1e6'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg:#0d111e; --panel:#151b2f; --panel2:#1e2640; --line:#33416b;
+    --text:#f3f6ff; --muted:#96aad0; --gold:#f4c867; --cyan:#5ce1e6;
+    --red:#ff6b7a; --green:#79f09c; --purple:#b894ff; --orange:#ff9c47;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.5 "Noto Sans SC","Microsoft YaHei",sans-serif; }
+  header {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    padding:10px 18px; border-bottom:2px solid var(--line); background:linear-gradient(180deg,#141a2e,#0e1221);
+  }
+  h1 { margin:0; font-size:17px; font-weight:900; }
+  h1 small { font-size:11.5px; color:var(--muted); font-weight:600; margin-left:7px; }
+  .links { display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; }
+  .nav-pill {
+    font-size:11.2px; font-weight:700; color:var(--text); text-decoration:none;
+    background:var(--panel); border:1.5px solid var(--line); border-radius:6px; padding:3px 8px;
+  }
+  .nav-pill:hover { border-color:var(--cyan); }
+  .nav-pill.cur { border-color:var(--gold); color:var(--gold); background:var(--panel2); }
+  .h-ctrls { display:flex; gap:6px; flex-wrap:wrap; }
+  .pill-btn {
+    font:inherit; font-size:11.8px; font-weight:800; color:var(--text);
+    background:var(--panel); border:1.8px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer;
+  }
+  .pill-btn.on { border-color:var(--green); color:var(--green); }
+  .pill-btn:hover { border-color:var(--gold); }
+
+  main {
+    display:grid; grid-template-columns:minmax(0, 1fr) 410px; gap:12px;
+    padding:12px 18px 24px; max-width:1460px; margin:0 auto;
+  }
+  @media (max-width:1120px) { main { grid-template-columns:1fr; } }
+
+  .stage-card {
+    background:var(--panel); border:2px solid var(--line); border-radius:10px; padding:9px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .stage-top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .stage-title { font-weight:900; color:var(--gold); font-size:13px; display:flex; align-items:center; gap:8px; }
+  .mode-badge {
+    font-size:11px; font-weight:800; padding:2px 8px; border-radius:99px;
+    background:var(--panel2); border:1px solid var(--cyan); color:var(--cyan);
+  }
+  .mode-badge.manual { border-color:var(--green); color:var(--green); }
+  .view-bar { display:flex; gap:5px; flex-wrap:wrap; }
+  .seg-btn {
+    font:inherit; font-size:11.2px; font-weight:800; color:var(--muted);
+    background:var(--panel2); border:1.5px solid var(--line); border-radius:5px; padding:3px 8px; cursor:pointer;
+  }
+  .seg-btn.active { border-color:var(--gold); color:var(--gold); }
+
+  canvas#stage {
+    display:block; width:100%; height:auto; border-radius:6px; border:1.5px solid var(--line);
+    background:#0c0f1a; image-rendering:pixelated; image-rendering:crisp-edges;
+  }
+
+  /* P1..P5 五阶段实时彩色帧条 */
+  .p5-box { background:var(--panel2); border:1.5px solid var(--line); border-radius:8px; padding:7px 10px; }
+  .p5-head { display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:5px; }
+  .p5-head b { color:var(--gold); }
+  .p5-bar { position:relative; height:18px; border-radius:5px; overflow:hidden; background:#0b0f1b; border:1px solid var(--line); display:flex; }
+  .p5-seg { height:100%; display:flex; align-items:center; justify-content:center; font-size:9.5px; font-weight:800; border-right:1px solid #0b0f1b; overflow:hidden; }
+  .p5-seg.p1 { background:#4b6a9e; color:#fff; }
+  .p5-seg.p2 { background:#8a5fb8; color:#fff; }
+  .p5-seg.p3 { background:#f24b59; color:#fff; }
+  .p5-seg.p4 { background:#ff9c47; color:#180e06; }
+  .p5-seg.p5 { background:#3d8f75; color:#fff; }
+  #p5Cursor { position:absolute; top:0; bottom:0; width:3px; background:#fff; box-shadow:0 0 6px #fff; left:0%; }
+
+  /* 右侧 4 页签调校面板 */
+  aside { display:flex; flex-direction:column; gap:10px; }
+  .tabs { display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; }
+  .tab-btn {
+    font:inherit; font-size:11.2px; font-weight:800; color:var(--muted);
+    background:var(--panel); border:1.8px solid var(--line); border-radius:7px; padding:6px 4px; cursor:pointer; text-align:center;
+  }
+  .tab-btn.active { border-color:var(--gold); color:var(--gold); background:var(--panel2); }
+  .panel { display:none; flex-direction:column; gap:8px; }
+  .panel.active { display:flex; }
+  .card { background:var(--panel); border:2px solid var(--line); border-radius:9px; padding:9px 11px; }
+  .card h2 { margin:0 0 6px; font-size:11.6px; color:var(--cyan); letter-spacing:0.4px; }
+  .btn-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(112px, 1fr)); gap:5px; }
+  .act-btn {
+    font:inherit; font-size:11.2px; font-weight:800; color:var(--text);
+    background:var(--panel2); border:1.5px solid var(--line); border-radius:6px; padding:5px 7px; cursor:pointer; text-align:left;
+  }
+  .act-btn:hover { border-color:var(--cyan); }
+  .act-btn.active { border-color:var(--gold); color:var(--gold); }
+  .telemetry { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+  .tm { background:var(--panel2); border:1px solid var(--line); border-radius:5px; padding:4px 7px; }
+  .tm .k { font-size:10px; color:var(--muted); }
+  .tm .v { font-size:11.5px; font-weight:900; color:var(--gold); font-family:Consolas,monospace; }
+  .slider-row { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.2px; margin:3px 0; }
+  .slider-row input { flex:1; accent-color:var(--gold); }
+  #eventLog { margin:0; padding-left:15px; font-size:11px; color:var(--muted); max-height:112px; overflow:auto; }
+  #eventLog b { color:var(--cyan); font-family:Consolas,monospace; }
+  svg.wave { width:100%; height:54px; background:#0b0f1b; border:1px solid var(--line); border-radius:6px; display:block; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>《动作经验概述》Three.js 斜 45° 像素五阶段动作调校台 <small>384×216 法线深度 1px 描边 × 21 关节两骨 IK × 脚→腰→手动力链</small></h1>
+    <div class="links">
+      <a class="nav-pill" href="./gamedev-lab.html">🏰 战棋·领地 2D 台</a>
+      <a class="nav-pill" href="./action-fantasy-lab.html">⚔️ 怪猎巨剑 2D 台</a>
+      <a class="nav-pill" href="./action-wuxia-lab.html">🎋 武侠拼刀 2D 台</a>
+      <a class="nav-pill" href="./action-xianxia-lab.html">☯️ 修仙御剑 2D 台</a>
+      <a class="nav-pill" href="./action-wicked-light.html">🗡️ 恶意不息·双匕</a>
+      <a class="nav-pill" href="./action-wicked-medium.html">🛡️ 恶意不息·剑盾</a>
+      <a class="nav-pill" href="./action-wicked-heavy.html">🔨 恶意不息·巨锤</a>
+      <a class="nav-pill cur" href="./action-overview-lab.html">🎯 动作概述 3D转像素台</a>
+    </div>
+  </div>
+  <div class="h-ctrls">
+    <button class="pill-btn on" id="btnAuto">▶ 自动演武: 开</button>
+    <button class="pill-btn" id="btnSlow">🐢 0.25× 慢放: 关</button>
+    <button class="pill-btn" id="btnStep1">+1f 单帧步进</button>
+    <button class="pill-btn on" id="btnHitfeel">💥 打击感: 开</button>
+    <button class="pill-btn" id="btnMute">🔇 音效: 关</button>
+    <button class="pill-btn" id="btnReset">↺ 重置</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage-card">
+    <div class="stage-top">
+      <div class="stage-title">
+        🎯 实时 3D-to-Pixel 正交斜 45° 偏侧面舞台（1152×648 = 384×216 × 3）
+        <span class="mode-badge" id="modeBadge">自动演武中 · 按任意键/按钮接管</span>
+      </div>
+      <div class="view-bar">
+        <button class="seg-btn active" data-view="oblique_side">斜 45° 侧视 (默认)</button>
+        <button class="seg-btn" data-view="true_side">正侧视 12°</button>
+        <button class="seg-btn" data-view="high_iso">斜俯视 42°</button>
+      </div>
+    </div>
+
+    <canvas id="stage" width="1152" height="648"></canvas>
+
+    <div class="p5-box">
+      <div class="p5-head">
+        <span>五阶段动作时序（P1准备 · P2拉伸蓄力 · P3动力链释放 · P4不可取消惯性 · P5恢复）</span>
+        <b id="p5Label">状态：IDLE</b>
+      </div>
+      <div class="p5-bar" id="p5Bar">
+        <div class="p5-seg p1" style="width:18%">P1 准备</div>
+        <div class="p5-seg p2" style="width:20%">P2 蓄力</div>
+        <div class="p5-seg p3" style="width:14%">P3 释放</div>
+        <div class="p5-seg p4" style="width:26%">P4 惯性</div>
+        <div class="p5-seg p5" style="width:22%">P5 恢复</div>
+        <div id="p5Cursor"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>实时事件与状态日志（WASD 走 · Shift+WASD 跑 · J 轻 · K 重 · U 必杀 · L 格挡 · F 偏斜反击 · Space 闪避）</h2>
+      <ul id="eventLog"></ul>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>21 关节遥测与动力链状态</h2>
+      <div class="telemetry">
+        <div class="tm"><div class="k">状态 / 子阶段</div><div class="v" id="stState">idle · IDLE</div></div>
+        <div class="tm"><div class="k">武器构型 (重量)</div><div class="v" id="stWeapon">双手大剑 (1.65×)</div></div>
+        <div class="tm"><div class="k">站姿握把 & 架势</div><div class="v" id="stStance">左脚前/左手前段 · 高架</div></div>
+        <div class="tm"><div class="k">脚→腰→手动力链</div><div class="v" id="stChain">待机</div></div>
+        <div class="tm"><div class="k">顿帧 (1s预算 ≤18f)</div><div class="v" id="stHitstop">0f (0/18f)</div></div>
+        <div class="tm"><div class="k">朝向偏航角 Yaw</div><div class="v" id="stYaw">0°</div></div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab-btn="live">① 实战总览</button>
+      <button class="tab-btn" data-tab-btn="loco">② 步法转向</button>
+      <button class="tab-btn" data-tab-btn="attack">③ 5阶段/7斩2刺</button>
+      <button class="tab-btn" data-tab-btn="defense">④ 防偏闪/受击</button>
+    </div>
+
+    <!-- Tab 1: 实战总览 -->
+    <div class="panel active" data-tab-panel="live">
+      <div class="card">
+        <h2>切换 4 种武器构型（全采用 P1..P5 五阶段）</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-weapon="dual_daggers">双持短刃 (0.55×)</button>
+          <button class="act-btn" data-weapon="dueling_sword">单手决斗剑 (0.85×)</button>
+          <button class="act-btn" data-weapon="sword_shield">单手剑+圆盾 (1.05×)</button>
+          <button class="act-btn active" data-weapon="greatsword">双手大剑 (1.65×)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>高低架 · 前后脚握柄切换</h2>
+        <div class="btn-grid">
+          <button class="act-btn" id="btnFootToggle">切换左/右前脚握柄</button>
+          <button class="act-btn" id="btnGuardToggle">切换高架 / 低架</button>
+          <button class="act-btn" id="btnStandoffSwap">对峙快速切架</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: 基础步法与转向 -->
+    <div class="panel" data-tab-panel="loco">
+      <div class="card">
+        <h2>待机 · 原地分步转向 (15°..360°)</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-spec='{"kind":"idle"}'>待机呼吸</button>
+          <button class="act-btn" data-spec='{"kind":"turn_in_place","dir":"left","deg":15}'>原地左转 15°</button>
+          <button class="act-btn" data-spec='{"kind":"turn_in_place","dir":"left","deg":45}'>原地左转 45°</button>
+          <button class="act-btn" data-spec='{"kind":"turn_in_place","dir":"left","deg":90}'>原地左转 90°</button>
+          <button class="act-btn" data-spec='{"kind":"turn_in_place","dir":"right","deg":180}'>原地右转 180°</button>
+          <button class="act-btn" data-spec='{"kind":"turn_in_place","dir":"right","deg":360}'>原地右转 360°</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>走动空中渐转 vs 跑/冲刺踩稳瞬间猛转</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-spec='{"kind":"locomotion","mode":"walk","turnDeg":0}'>向前匀速走</button>
+          <button class="act-btn" data-spec='{"kind":"locomotion","mode":"walk_bwd","turnDeg":0}'>向后匀速走</button>
+          <button class="act-btn" data-spec='{"kind":"locomotion","mode":"walk","turnDir":"left","turnDeg":45}'>走+左转45°(22.5°渐)</button>
+          <button class="act-btn" data-spec='{"kind":"locomotion","mode":"walk","turnDir":"right","turnDeg":180}'>走+右转180°</button>
+          <button class="act-btn" data-spec='{"kind":"locomotion","mode":"run","turnDir":"left","turnDeg":90}'>跑+左转90°(踩地转)</button>
+          <button class="act-btn" data-spec='{"kind":"locomotion","mode":"sprint","turnDir":"right","turnDeg":360}'>冲刺+右转360°</button>
+          <button class="act-btn" data-spec='{"kind":"hit_react","level":"light"}'>受击 - 轻</button>
+          <button class="act-btn" data-spec='{"kind":"hit_react","level":"heavy"}'>受击 - 重</button>
+        </div>
+        <div style="margin-top:6px;font-size:10.8px;color:var(--muted)">偏航角 Yaw 波形（斜坡=走动渐转 · 阶梯=跑动踩稳瞬间转）：</div>
+        <svg class="wave" viewBox="0 0 260 52"><polyline id="yawWave" fill="none" stroke="#5ce1e6" stroke-width="2" points="0,26 260,26"/></svg>
+      </div>
+    </div>
+
+    <!-- Tab 3: 五阶段攻击 / 7斩2刺 -->
+    <div class="panel" data-tab-panel="attack">
+      <div class="card">
+        <h2>7 斩起手（停在对角 · 上劈 P4 最大归右）+ 左右突刺换侧</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"heavy","dirKey":"up"}'>⬆ 上劈 (最大P4)</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"light","dirKey":"up_left"}'>↖ 左上斜劈</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"light","dirKey":"left"}'>⬅ 左横斩</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"light","dirKey":"down_left"}'>↙ 左下斜撩</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"light","dirKey":"up_right"}'>↗ 右上斜劈</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"light","dirKey":"right"}'>➡ 右横斩</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"light","dirKey":"down_right"}'>↘ 右下斜撩</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"thrust_left"}'>🗡 左突刺(换右侧)</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"thrust_right"}'>🗡 右突刺(换左侧)</button>
+          <button class="act-btn" data-spec='{"kind":"attack","atkKind":"ultimate","dirKey":"up"}'>🔥 必杀(强取消P5)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>惯性与顿帧实时调校滑块</h2>
+        <div class="slider-row"><span>P4 惯性时长</span><input id="slInertia" type="range" min="0.5" max="1.6" step="0.1" value="1.0" /><b id="valInertia">1.0×</b></div>
+        <div class="slider-row"><span>顿帧倍率</span><input id="slHitstop" type="range" min="0.5" max="1.5" step="0.1" value="1.0" /><b id="valHitstop">1.0×</b></div>
+      </div>
+    </div>
+
+    <!-- Tab 4: 防御 / 偏斜 / 闪避 / 受击 -->
+    <div class="panel" data-tab-panel="defense">
+      <div class="card">
+        <h2>武器防御（3向 · 同向泄力零硬直 / 错向或超力破防）</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-spec='{"kind":"guard","dir":"front","testEnemyDir":"front"}'>正面格挡(成功泄力)</button>
+          <button class="act-btn" data-spec='{"kind":"guard","dir":"left","testEnemyDir":"right"}'>左防吃右斩(破防!)</button>
+          <button class="act-btn" data-spec='{"kind":"guard","dir":"front","testEnemyDir":"front","crushForce":true}'>正面防巨力(超限破防!)</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>武器偏斜 7向 + 技巧/力量对抗 + 偏斜反击(跳P1)</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-spec='{"kind":"parry_counter_demo","dir":"left"}'>⚡ 偏斜反击(跳P1直入P2)</button>
+          <button class="act-btn" data-spec='{"kind":"deflect","dir":"up_left","withEnemyAttack":true,"enemyDir":"up_left","enemySkill":40}'>左上偏斜化解</button>
+          <button class="act-btn" data-spec='{"kind":"deflect","dir":"right","withEnemyAttack":true,"enemyDir":"right","enemySkill":75,"enemyPower":45}'>技巧压制→进D3硬直</button>
+          <button class="act-btn" data-spec='{"kind":"deflect","dir":"left","withEnemyAttack":true,"enemyDir":"left","enemySkill":85,"enemyPower":95}'>巨力碾压→无防备受击</button>
+        </div>
+        <div class="slider-row"><span>对手技巧</span><input id="slEnemySkill" type="range" min="10" max="95" step="5" value="50" /><b id="valSkill">50</b></div>
+        <div class="slider-row"><span>对手力量</span><input id="slEnemyForce" type="range" min="10" max="95" step="5" value="50" /><b id="valForce">50</b></div>
+      </div>
+      <div class="card">
+        <h2>8 向闪避（避物理但吃火球/闪电链 AOE）& 8 向两步踉跄</h2>
+        <div class="btn-grid">
+          <button class="act-btn" data-spec='{"kind":"dodge","dir":"back_left"}'>↙ 后左闪避</button>
+          <button class="act-btn" data-spec='{"kind":"dodge","dir":"fwd_right"}'>↗ 前右闪避</button>
+          <button class="act-btn" data-spec='{"kind":"enemy_aoe","aoeType":"fireball"}'>🔥 陪练放火球AOE</button>
+          <button class="act-btn" data-spec='{"kind":"enemy_aoe","aoeType":"lightning"}'>⚡ 陪练放闪电链AOE</button>
+          <button class="act-btn" data-spec='{"kind":"unprotected_hit","dir":"back"}'>被背袭→向前2步踉跄</button>
+          <button class="act-btn" data-spec='{"kind":"unprotected_hit","dir":"fwd_left"}'>前左受击→向后右2步</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./engine/pixel_action_core.js"></script>
+<script src="./engine/three_pixel_rig.js"></script>
+<script src="./engine/action_overview_sim.js"></script>
+</body>
+</html>

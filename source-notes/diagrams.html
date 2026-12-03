@@ -1035,6 +1035,71 @@
       s += `</svg>`;
       return header('图 16 · 《恶意不息》式 2:1 斜俯视像素 ARPG：三资源、三档负重与轻中重七通道架构', '以 3:1:4 帧承诺、体力/专注/韧性闭环、白红读招与克制子帧轨迹构建扎实的魂类斜俯视动作手感（对应 game-action-iso-arpg）') + s;
     },
+
+    /* ==================== FIG 17 ==================== */
+    fig17() {
+      let s = `<svg viewBox="0 0 908 424">`;
+      // Top Band: Five-Stage Weight & Inertia Model (P1..P5) x 4 Weapons x 7-Slash Diagonal Stop
+      s += `<rect x="10" y="10" width="888" height="162" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="33" fill="${C.gold}" font-size="14" font-weight="900">五阶段重量惯性攻击模型（P1–P5）× 4 武器倍率 × 7 斩对角停刀与突刺换侧</text>`;
+
+      const stages = [
+        { x: 24, w: 158, col: C.cyan, bg: C.cyanBg, t: 'P1 准备 / 变架', d1: '顺架极短 · 逆架补过渡', d2: '偏斜反击可跳过 P1' },
+        { x: 194, w: 162, col: C.gold, bg: C.goldBg, t: 'P2 反向拉伸蓄力', d1: '反向蓄势建立势能', d2: '角速度反向微沉蓄压' },
+        { x: 368, w: 168, col: C.orange, bg: C.orangeBg, t: 'P3 脚→腰→手释放', d1: '足蹬→髋转→胸肩→腕刃', d2: '子帧真实刀轨判定窗' },
+        { x: 548, w: 166, col: C.red, bg: C.redBg, t: 'P4 质量惯性 [禁取消]', d1: '兵器动量延续不可取消', d2: '上劈最大 P4 并归右侧' },
+        { x: 726, w: 158, col: C.purple, bg: C.purpleBg, t: 'P5 恢复 / 派生窗', d1: '轻武器可接普攻连段', d2: '重武器仅必杀技取消' },
+      ];
+      stages.forEach((st, i) => {
+        s += `<rect x="${st.x}" y="44" width="${st.w}" height="74" rx="7" fill="${st.bg}" stroke="${st.col}" stroke-width="1.5"/>`;
+        s += `<text x="${st.x + st.w / 2}" y="64" text-anchor="middle" fill="${st.col}" font-size="11.2" font-weight="900">${st.t}</text>`;
+        s += `<text x="${st.x + st.w / 2}" y="86" text-anchor="middle" fill="${C.text}" font-size="9.6">${st.d1}</text>`;
+        s += `<text x="${st.x + st.w / 2}" y="104" text-anchor="middle" fill="${C.muted}" font-size="9.3">${st.d2}</text>`;
+        if (i < 4) s += arrow(st.x + st.w + 1, 81, stages[i + 1].x - 2, 81, C.text, 1.6);
+      });
+
+      s += `<rect x="24" y="128" width="860" height="32" rx="6" fill="${C.card2}" stroke="${C.line}" stroke-width="1.2"/>`;
+      s += `<text x="36" y="148" fill="${C.gold}" font-size="10.4" font-weight="900">4 武器重量倍率：</text>`;
+      s += `<text x="136" y="148" fill="${C.text}" font-size="10.2">双刃 0.55× · 决斗剑 0.85× · 剑盾 1.05× · 双手大剑 1.65×</text>`;
+      s += `<text x="488" y="148" fill="${C.cyan}" font-size="10.2" font-weight="800">7 斩对角停刀（左上→右下等）· 左右突刺动态换侧</text>`;
+
+      // Bottom Left: Locomotion & Stance-Grip Coupling
+      s += `<rect x="10" y="186" width="436" height="226" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="26" y="210" fill="${C.cyan}" font-size="13.8" font-weight="900">步法转向分化 × 站姿与握柄力学耦合</text>`;
+
+      const loco = [
+        ['走路空中渐转', '迈步腾空期平滑渐转 7.5°+7.5°（每步 15°/45°）', C.cyan, C.cyanBg],
+        ['跑动踩地蹬转', '腾空 0° 不转 → 着地瞬间借摩擦力猛蹬转 7.5°+7.5°', C.gold, C.goldBg],
+        ['脚位↔握柄绑定', '左/右脚在前绑定前/后手握柄（剑尖触达 +12%）', C.green, C.greenBg],
+        ['高低架变架代价', '顺架直连省帧；逆架于 P1 补变架过渡 · 对峙快切', C.purple, C.purpleBg],
+      ];
+      loco.forEach(([k, v, col, bg], i) => {
+        const y = 224 + i * 44;
+        s += `<rect x="24" y="${y}" width="408" height="36" rx="6" fill="${bg}" stroke="${col}" stroke-width="1.3"/>`;
+        s += `<text x="34" y="${y + 22}" fill="${col}" font-size="10.6" font-weight="900">${k}</text>`;
+        s += `<text x="128" y="${y + 22}" fill="${C.text}" font-size="9.8">${v}</text>`;
+      });
+
+      // Bottom Right: Defense / Deflect / Dodge / Unprotected Stagger Loop
+      s += `<rect x="462" y="186" width="436" height="226" rx="10" fill="${C.card}" stroke="${C.red}" stroke-width="2"/>`;
+      s += `<text x="478" y="210" fill="${C.red}" font-size="13.8" font-weight="900">攻防派生闭环：3 向防御 × 7 向偏斜 × 8 向闪避</text>`;
+
+      const def = [
+        ['3 阶段 3 向防御', 'G2 顺向泄力零硬直 · G3 后摇唯可派生偏斜', C.cyan, C.cyanBg],
+        ['4 阶段 7 向偏斜', '侧移一步 + 跳 P1 直入 P2 反击 · 技巧/力量三档对抗', C.gold, C.goldBg],
+        ['被化解 B1 / B2', 'B1 顺向踉跄 → B2 允许主动偏斜自救防单向挨打', C.purple, C.purpleBg],
+        ['8 向闪避 & 受击', 'E2 避物理但吃火球/闪电 AOE · E4 轻反 · 8向两步退', C.red, C.redBg],
+      ];
+      def.forEach(([k, v, col, bg], i) => {
+        const y = 224 + i * 44;
+        s += `<rect x="476" y="${y}" width="408" height="36" rx="6" fill="${bg}" stroke="${col}" stroke-width="1.3"/>`;
+        s += `<text x="486" y="${y + 22}" fill="${col}" font-size="10.6" font-weight="900">${k}</text>`;
+        s += `<text x="582" y="${y + 22}" fill="${C.text}" font-size="9.8">${v}</text>`;
+      });
+
+      s += `</svg>`;
+      return header('图 17 · 通用动作调校核心总纲：五阶段惯性、步法站姿与攻防派生闭环', '整合《动作经验概述》14 项核心规则 × Capcom 三作手感工艺（对应 game-action-core 与 Three.js 斜 45° 像素台）') + s;
+    },
   };
 
   const renderFn = builders[figId] || builders.fig01;

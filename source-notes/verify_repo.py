@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """
-verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本（纯软件 2D 像素架构版）：
+verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本（17-Skill · 纯 2D + Three.js 斜 45° 像素管线版）：
   1. UTF-8 无 BOM 检查（全仓文本文件）+ .ps1/.sh 纯 LF 换行检查
-  2. 16 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
+  2. 17 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
      name 与目录名一致、零 ../../ 跨目录引用、无多余 README.md / CHANGELOG.md
   3. 12 份 field-cases-*.md 实战经验零丢失检查（总计 >= 1730 条，支持 --source-zip 逐类核验）
-  4. 27 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
-  5. 12 个可执行 CLI 脚本存在性与语法检查
-  6. 7 个零依赖纯软件 2D 像素 HTML 实验室与 10 份引擎脚本存在性检查
-  7. 防 3D 回归硬门禁：全仓禁 .glb/.gltf/three*.js/action-*-3d.html，核心文档与动作 Skill 禁残留 3D/Three.js/.glb 引用
+  4. 30 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
+  5. 13 个可执行 CLI 脚本存在性与语法检查
+  6. 8 个零依赖离线可玩像素 HTML 实验室（7 套纯 2D + 1 套 Three.js 斜 45° 像素总纲台）与 12 份引擎脚本 + 本地 three.min.js 存在性检查
+  7. 防外部 GLB / 废弃 3D 回归硬门禁：允许离线 Three.js 实时像素化渲染管线，但全仓严禁 .glb/.gltf/废弃 action-*-3d.html/action_*_3d.js/gif08..10-action-*-3d.gif/rig_loader.js/ual_root_motion.json
   8. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
-  9. 14 张多帧 GIF + 1 张实验室截图 + 32 张浅/深双套高清图解 PNG 存在性与尺寸检查
+  9. 15 张多帧 GIF + 1 张实验室截图 + 34 张浅/深双套高清图解 PNG（共 50 个视觉资产）存在性与尺寸检查
 """
 from __future__ import annotations
 
@@ -45,12 +45,13 @@ FIELD_CASE_SKILL_SPECS: list[tuple[str, str, str, int]] = [
     ("game-dev-process",       "field-cases-12-dev-process-quality.md",   "12-dev-process-quality",   243),
 ]
 
-# 13-16 specialized 2D pixel action-combat skills
+# 13-17 specialized pixel action-combat skills (4 genre labs + 1 five-stage core overview)
 ACTION_SKILLS: list[str] = [
     "game-action-fantasy",
     "game-action-wuxia",
     "game-action-xianxia",
     "game-action-iso-arpg",
+    "game-action-core",
 ]
 
 ALL_SKILLS: list[str] = [s[0] for s in FIELD_CASE_SKILL_SPECS] + ACTION_SKILLS
@@ -83,6 +84,9 @@ CODE_MIRRORS: list[tuple[str, str]] = [
     ("godot/iso_arpg_combat.gd",       "game-action-iso-arpg"),
     ("phaser/iso-arpg-combat.js",      "game-action-iso-arpg"),
     ("unity/IsoArpgCombat.cs",         "game-action-iso-arpg"),
+    ("godot/five_stage_combat_fsm.gd", "game-action-core"),
+    ("phaser/five-stage-combat-fsm.js","game-action-core"),
+    ("unity/FiveStageCombatFSM.cs",    "game-action-core"),
 ]
 
 CLI_SCRIPTS: list[str] = [
@@ -98,6 +102,7 @@ CLI_SCRIPTS: list[str] = [
     "skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py",
     "skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py",
     "skills/game-action-iso-arpg/scripts/iso_arpg_moveset_auditor.py",
+    "skills/game-action-core/scripts/five_stage_action_auditor.py",
 ]
 
 DIAGRAM_FILES: list[str] = [
@@ -117,6 +122,7 @@ DIAGRAM_FILES: list[str] = [
     "fig14-wuxia-deflect-taiji-counter.png",
     "fig15-xianxia-sword-array-tribulation.png",
     "fig16-wicked-iso-arpg-combat.png",
+    "fig17-five-stage-kinematics-and-deflect.png",
 ]
 
 GIF_FILES: list[str] = [
@@ -134,6 +140,7 @@ GIF_FILES: list[str] = [
     "gif11-action-wicked-light.gif",
     "gif12-action-wicked-medium.gif",
     "gif13-action-wicked-heavy.gif",
+    "gif14-action-overview-3d-pixel.gif",
 ]
 
 REQUIRED_LAB_FILES: list[str] = [
@@ -149,6 +156,9 @@ REQUIRED_LAB_FILES: list[str] = [
     "demo/action-wicked-light.html",
     "demo/action-wicked-medium.html",
     "demo/action-wicked-heavy.html",
+    "demo/action-overview-lab.html",
+    "demo/vendor/three.min.js",
+    "demo/vendor/LICENSE-three.txt",
     "demo/engine/gamedev_sim.js",
     "demo/engine/pixel_action_core.js",
     "demo/engine/action_fantasy_pixel.js",
@@ -159,12 +169,13 @@ REQUIRED_LAB_FILES: list[str] = [
     "demo/engine/wicked_weapon_medium.js",
     "demo/engine/wicked_weapon_heavy.js",
     "demo/engine/wicked_lab.js",
+    "demo/engine/three_pixel_rig.js",
+    "demo/engine/action_overview_sim.js",
 ]
 
-FORBIDDEN_3D_FILE_PATTERNS: tuple[str, ...] = (
+FORBIDDEN_GLB_FILE_PATTERNS: tuple[str, ...] = (
     "*.glb",
     "*.gltf",
-    "three*.js",
     "action-*-3d.html",
     "action_*_3d.js",
     "gif08-action-fantasy-3d.gif",
@@ -174,7 +185,7 @@ FORBIDDEN_3D_FILE_PATTERNS: tuple[str, ...] = (
     "ual_root_motion.json",
 )
 
-ANTI_3D_TEXT_TARGETS: list[str] = [
+ANTI_GLB_TEXT_TARGETS: list[str] = [
     "index.html",
     "README.md",
     "游戏开发实战指南.md",
@@ -182,16 +193,16 @@ ANTI_3D_TEXT_TARGETS: list[str] = [
     "skills/game-action-wuxia/SKILL.md",
     "skills/game-action-xianxia/SKILL.md",
     "skills/game-action-iso-arpg/SKILL.md",
+    "skills/game-action-core/SKILL.md",
 ]
 
-FORBIDDEN_3D_TOKENS: list[tuple[str, re.Pattern[str]]] = [
+FORBIDDEN_GLB_TOKENS: list[tuple[str, re.Pattern[str]]] = [
     ("action-fantasy-3d",        re.compile(r"action-fantasy-3d", re.IGNORECASE)),
     ("action-wuxia-3d",          re.compile(r"action-wuxia-3d", re.IGNORECASE)),
     ("action-xianxia-3d",        re.compile(r"action-xianxia-3d", re.IGNORECASE)),
     ("gif08-action-fantasy-3d",  re.compile(r"gif08-action-fantasy-3d", re.IGNORECASE)),
     ("gif09-action-wuxia-3d",    re.compile(r"gif09-action-wuxia-3d", re.IGNORECASE)),
     ("gif10-action-xianxia-3d",  re.compile(r"gif10-action-xianxia-3d", re.IGNORECASE)),
-    ("Three.js",                 re.compile(r"three\.js", re.IGNORECASE)),
     (".glb",                     re.compile(r"\.glb\b", re.IGNORECASE)),
     (".gltf",                    re.compile(r"\.gltf\b", re.IGNORECASE)),
 ]
@@ -229,25 +240,25 @@ def check_encoding() -> None:
             errors.append(f"[CRLF] Non-LF line endings in {rel}")
 
 
-def check_no_3d_regression() -> None:
+def check_no_glb_regression() -> None:
     for p in sorted(ROOT.rglob("*")):
         if not p.is_file() or is_ignored(p):
             continue
         fname = p.name.lower()
         rel = p.relative_to(ROOT).as_posix()
-        for pat in FORBIDDEN_3D_FILE_PATTERNS:
+        for pat in FORBIDDEN_GLB_FILE_PATTERNS:
             if fnmatch.fnmatch(fname, pat):
-                errors.append(f"[ANTI-3D] Forbidden 3D/GLB artifact detected: {rel} (matched '{pat}')")
+                errors.append(f"[ANTI-GLB] Forbidden external GLB/legacy-3D artifact detected: {rel} (matched '{pat}')")
                 break
 
-    for rel in ANTI_3D_TEXT_TARGETS:
+    for rel in ANTI_GLB_TEXT_TARGETS:
         p = ROOT / rel
         if not p.is_file():
             continue
         txt = p.read_text(encoding="utf-8")
-        for label, pat in FORBIDDEN_3D_TOKENS:
+        for label, pat in FORBIDDEN_GLB_TOKENS:
             if pat.search(txt):
-                errors.append(f"[ANTI-3D] Forbidden 3D token '{label}' found in {rel}")
+                errors.append(f"[ANTI-GLB] Forbidden external GLB/legacy-3D token '{label}' found in {rel}")
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str], str | None]:
@@ -559,7 +570,7 @@ def check_images_and_pages() -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Automated quality gate for game-dev-guide repository (pure 2D pixel edition)."
+        description="Automated quality gate for game-dev-guide repository (17-skill pixel + Three.js pixelized edition)."
     )
     parser.add_argument(
         "--source-zip",
@@ -570,7 +581,7 @@ def main() -> None:
     args = parser.parse_args()
 
     check_encoding()
-    check_no_3d_regression()
+    check_no_glb_regression()
     check_skills()
     total_entries = check_field_cases(args.source_zip)
     check_code_sync()
@@ -586,12 +597,12 @@ def main() -> None:
 
     zip_note = " (source-zip 100% matched)" if args.source_zip else ""
     print(
-        "[PASS] All repository gates passed: 0 BOM, pure LF scripts, 0 3D/GLB/Three.js regressions, "
-        f"16 self-contained skills (<=60 lines, strict frontmatter), "
+        "[PASS] All repository gates passed: 0 BOM, pure LF scripts, 0 GLB/legacy-3D regressions, "
+        f"17 self-contained skills (<=60 lines, strict frontmatter), "
         f"{total_entries} field-case entries{zip_note}, "
-        "27 byte-synced engine examples, 12 valid CLI scripts, "
-        "7 pure-2D pixel HTML labs + 10 software-canvas engine modules, "
-        "0 broken Markdown links/anchors, 47 valid visual assets (32 PNG diagrams + 14 multi-frame GIFs + 1 lab screenshot)."
+        "30 byte-synced engine examples, 13 valid CLI scripts, "
+        "8 offline pixel HTML labs + 12 engine modules + local three.min.js, "
+        "0 broken Markdown links/anchors, 50 valid visual assets (34 PNG diagrams + 15 multi-frame GIFs + 1 lab screenshot)."
     )
 
 

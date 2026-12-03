@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Render the 16 static SVG figures (source-notes/diagrams.html) in light and dark themes.
+Render the 17 static SVG figures (source-notes/diagrams.html) in light and dark themes.
 
-    python source-notes/render_diagrams.py             # all 16 figures, both themes (32 PNGs)
-    python source-notes/render_diagrams.py fig01 fig16 # selected figure(s)
+    python source-notes/render_diagrams.py             # all 17 figures, both themes (34 PNGs)
+    python source-notes/render_diagrams.py fig01 fig17 # selected figure(s)
 
 Output: images/diagrams/{light,dark}/figNN-*.png (2x device pixel ratio)
 """
@@ -37,6 +37,7 @@ FIGS = {
     "fig14": "fig14-wuxia-deflect-taiji-counter",
     "fig15": "fig15-xianxia-sword-array-tribulation",
     "fig16": "fig16-wicked-iso-arpg-combat",
+    "fig17": "fig17-five-stage-kinematics-and-deflect",
 }
 
 

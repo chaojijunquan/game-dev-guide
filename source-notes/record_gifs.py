@@ -115,6 +115,25 @@ TARGETS_ACTION = {
         "scale_w": 512,        # Exact 2x integer multiple of 256x144 (512x288)
         "max_colors": 48,
     },
+    "overview": {
+        "html": ROOT / "demo" / "action-overview-lab.html",
+        "query": "?autoscene=1",
+        "out": "gif14-action-overview-3d-pixel.gif",
+        "selector": "#stage",
+        "webgl": True,
+        "compare": False,
+        "view": "oblique_side",
+        "warmup_steps": 8,     # Auto-demo: Greatsword slash + P1-P5 overhead -> 7-way deflect counter -> E2 vs Fireball AOE -> Run snap turn -> Dual daggers
+        "gif_frames": 136,     # 136 * 3 = 408 logic frames (6.8s @ 20fps, exact 576x324, < 2 MB)
+        "step_per_frame": 3,
+        "fps": 20,
+        "scale_w": 576,        # Clean 1.5x of 384x216 (576x324) from 1152x648 canvas
+        "max_colors": 80,
+        "script_hooks": {
+            114: "window.ACTION_DEMO.setWeapon('dual_daggers'); window.ACTION_DEMO.triggerSpec('attack', { atkKind: 'light', dirKey: 'up_left' });",
+            124: "window.ACTION_DEMO.triggerSpec('attack', { atkKind: 'light', dirKey: 'up_right' });",
+        },
+    },
 }
 
 TARGETS = {**TARGETS_2D, **{k: v["out"] for k, v in TARGETS_ACTION.items()}}
@@ -148,14 +167,19 @@ def find_chromium() -> str | None:
     return None
 
 
-def launch_browser(p):
+def launch_browser(p, enable_webgl: bool = False):
+    args = (
+        ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
+        if enable_webgl
+        else []
+    )
     try:
-        return p.chromium.launch()
+        return p.chromium.launch(args=args)
     except Exception:
         exe = find_chromium()
         if not exe:
             raise
-        return p.chromium.launch(executable_path=exe)
+        return p.chromium.launch(executable_path=exe, args=args)
 
 
 def encode_gif(
@@ -235,7 +259,8 @@ def record_action_pixel_scene(browser, ffmpeg: str, key: str) -> None:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
 
-    page.goto(html_path.as_uri(), wait_until="domcontentloaded")
+    url = html_path.as_uri() + str(cfg.get("query", ""))
+    page.goto(url, wait_until="domcontentloaded")
     page.wait_for_function("window.ACTION_DEMO && window.ACTION_DEMO.ready === true", timeout=20000)
     want_compare = "true" if cfg.get("compare", True) else "false"
     want_view = cfg.get("view", "side")
@@ -276,7 +301,10 @@ def record_action_pixel_scene(browser, ffmpeg: str, key: str) -> None:
                 }""")
                 (tmpd / f"f{i:04d}.png").write_bytes(base64.b64decode(b64))
         else:
+            hooks = cfg.get("script_hooks") or {}
             for i in range(gif_frames):
+                if i in hooks:
+                    page.evaluate(hooks[i])
                 page.evaluate(f"window.ACTION_DEMO.step({step_per})")
                 target_loc.screenshot(path=str(tmpd / f"f{i:04d}.png"))
         encode_gif(
@@ -308,8 +336,9 @@ def record(names: list[str], with_lab: bool = True) -> None:
     names_2d = [n for n in names if n in TARGETS_2D]
     names_action = [n for n in names if n in TARGETS_ACTION]
 
+    need_webgl = any(TARGETS_ACTION[n].get("webgl", False) for n in names_action)
     with sync_playwright() as p:
-        browser = launch_browser(p)
+        browser = launch_browser(p, enable_webgl=need_webgl)
         if names_2d:
             page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=1)
             for name in names_2d:

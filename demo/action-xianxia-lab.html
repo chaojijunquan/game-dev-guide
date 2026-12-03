@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>修仙御剑 36 飞剑大阵与法天象地 · 2D 像素打击感实验室</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230c0d14'/%3E%3Ccircle cx='8' cy='8' r='5.8' fill='none' stroke='%23ffd95e' stroke-width='1.4'/%3E%3Cpath d='M8 2.2A5.8 5.8 0 0 1 8 13.8A2.9 2.9 0 0 1 8 8A2.9 2.9 0 0 0 8 2.2Z' fill='%236be0ff'/%3E%3Ccircle cx='8' cy='5.1' r='1.0' fill='%230c0d14'/%3E%3Ccircle cx='8' cy='10.9' r='1.0' fill='%23ffd95e'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0c0f1a;
+    --panel: #14192b;
+    --panel2: #1c243d;
+    --line: #313f66;
+    --text: #f3f6ff;
+    --muted: #93a7cc;
+    --gold: #ffd95e;
+    --cyan: #6be0ff;
+    --violet: #be7aff;
+    --red: #f24b59;
+    --green: #52e0b5;
+    --header-bg: linear-gradient(180deg, #161d34 0%, #0d1120 100%);
+    --nav-bg: #101528;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 11px 20px;
+    border-bottom: 2px solid var(--line);
+    background: var(--header-bg);
+  }
+  .brand { display: flex; flex-direction: column; gap: 5px; }
+  h1 { margin: 0; font-size: 18.5px; font-weight: 900; letter-spacing: 0.3px; }
+  h1 .accent { color: var(--gold); }
+  h1 small { font-size: 11.8px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .repo {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11.6px; font-weight: 700; color: var(--text); text-decoration: none;
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 6px; padding: 3px 9px;
+  }
+  .repo:hover { border-color: var(--gold); }
+  .repo b { color: var(--gold); }
+  .repo.sister b { color: var(--cyan); }
+  .repo span { color: var(--muted); font-weight: 500; }
+
+  .header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .pill-btn {
+    font: inherit; font-size: 11.8px; font-weight: 800; color: var(--text);
+    background: var(--panel); border: 1.8px solid var(--line); border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; transition: all 0.1s;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .pill-btn.on { border-color: var(--green); color: var(--green); background: rgba(82, 224, 181, 0.12); }
+  .pill-btn.active { border-color: var(--gold); color: #0c0f1a; background: var(--gold); }
+  .pill-btn.cyan-on { border-color: var(--cyan); color: var(--cyan); background: rgba(107, 224, 255, 0.12); }
+
+  nav.labs-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 20px; background: var(--nav-bg); border-bottom: 1.5px solid var(--line);
+  }
+  .lab-links { display: flex; gap: 7px; flex-wrap: wrap; }
+  .lab-link {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 800; color: var(--muted); text-decoration: none;
+    background: var(--panel); border: 1.8px solid var(--line); border-radius: 7px; padding: 5px 11px;
+  }
+  .lab-link:hover { border-color: var(--cyan); color: var(--text); }
+  .lab-link.active {
+    border-color: var(--gold); color: var(--gold); background: var(--panel2);
+    box-shadow: 0 0 10px rgba(255, 217, 94, 0.22);
+  }
+  .view-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .seg {
+    display: inline-flex; background: var(--panel); border: 1.5px solid var(--line); border-radius: 7px; overflow: hidden;
+  }
+  .seg button {
+    font: inherit; font-size: 11.4px; font-weight: 800; color: var(--muted);
+    background: transparent; border: none; padding: 5px 10px; cursor: pointer;
+  }
+  .seg button.active { background: var(--gold); color: #0c0f1a; }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 318px;
+    gap: 14px;
+    padding: 13px 20px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  @media (max-width: 1120px) { main { grid-template-columns: 1fr; } }
+
+  .stage-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .stage-frame {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .stage-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .stage-title {
+    font-size: 13px; font-weight: 900; color: var(--gold); display: flex; align-items: center; gap: 8px;
+  }
+  .mode-pill {
+    font-size: 10.6px; font-weight: 800; padding: 2px 8px; border-radius: 99px;
+    background: rgba(107, 224, 255, 0.14); border: 1px solid rgba(107, 224, 255, 0.45); color: var(--cyan);
+  }
+  .mode-pill.manual {
+    background: rgba(255, 217, 94, 0.16); border-color: rgba(255, 217, 94, 0.55); color: var(--gold);
+  }
+
+  .screens-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .screens-grid.single {
+    grid-template-columns: 1fr;
+  }
+  .screens-grid.single .screen-card.bad-card {
+    display: none;
+  }
+  .screen-card {
+    background: #0a0c14;
+    border: 1.8px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen-card.bad-card { border-color: rgba(242, 75, 89, 0.6); }
+  .screen-card.good-card { border-color: rgba(82, 224, 181, 0.65); }
+  .screen-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    padding: 5px 9px; font-size: 11.2px; font-weight: 900;
+    background: #121728; border-bottom: 1px solid var(--line);
+  }
+  .screen-card.bad-card .screen-bar { color: #ff808c; background: #26121b; }
+  .screen-card.good-card .screen-bar { color: var(--green); background: #102524; }
+  .screen-bar small { font-family: Consolas, monospace; font-size: 10.5px; opacity: 0.9; }
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    background: #090b12;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .canvas-box canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  .moves-strip {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  @media (max-width: 860px) { .moves-strip { grid-template-columns: repeat(3, 1fr); } }
+  .move-btn {
+    font: inherit; font-size: 11.2px; font-weight: 800; color: var(--text);
+    background: var(--panel2); border: 1.6px solid var(--line); border-radius: 7px;
+    padding: 7px 6px; cursor: pointer; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: all 0.1s;
+  }
+  .move-btn:hover { border-color: var(--cyan); color: var(--cyan); transform: translateY(-1px); }
+  .move-btn.gold { border-color: rgba(255, 217, 94, 0.55); color: var(--gold); }
+  .move-btn.ult {
+    border-color: rgba(190, 122, 255, 0.72); color: #f3e4ff;
+    background: linear-gradient(135deg, rgba(120, 56, 194, 0.35), rgba(224, 155, 36, 0.22));
+  }
+  .move-btn.active { background: var(--gold); color: #0c0f1a; border-color: var(--gold); }
+  .move-btn .k {
+    font-family: Consolas, monospace; font-size: 10px; padding: 1px 5px; border-radius: 4px;
+    background: rgba(0, 0, 0, 0.32); color: var(--cyan);
+  }
+  .move-btn.active .k { background: rgba(12, 15, 26, 0.22); color: #0c0f1a; }
+
+  /* 底部 5 阶段帧时间轴条 */
+  .timeline-card {
+    background: var(--panel); border: 1.8px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .tl-head {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    font-size: 11.6px; font-weight: 800;
+  }
+  .tl-head .title { color: var(--cyan); letter-spacing: 0.4px; }
+  .tl-stats { display: flex; gap: 10px; flex-wrap: wrap; font-family: Consolas, monospace; font-size: 11.2px; color: var(--muted); }
+  .tl-stats b { color: var(--gold); }
+  .tl-stats b.ok { color: var(--green); }
+  .tl-stats b.bad { color: var(--red); }
+
+  .phase-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+  .phase-seg {
+    background: var(--panel2); border: 1.5px solid var(--line); border-radius: 6px;
+    padding: 5px 7px; font-size: 10.8px; font-weight: 800; color: var(--muted);
+    display: flex; justify-content: space-between; align-items: center;
+    position: relative; overflow: hidden;
+  }
+  .phase-seg .fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%; opacity: 0.26; pointer-events: none;
+  }
+  .phase-seg[data-phase="anticipation"] .fill { background: var(--cyan); }
+  .phase-seg[data-phase="active"] .fill { background: var(--gold); }
+  .phase-seg[data-phase="hitstop"] .fill { background: var(--red); }
+  .phase-seg[data-phase="follow"] .fill { background: var(--violet); }
+  .phase-seg[data-phase="recovery"] .fill { background: var(--green); }
+  .phase-seg.lit { color: var(--text); border-color: var(--gold); }
+  .phase-seg[data-phase="hitstop"].lit { border-color: var(--red); color: #ffd4d8; }
+  .phase-seg span { position: relative; z-index: 1; }
+
+  aside { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .card {
+    background: var(--panel); border: 1.8px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  .card h2 {
+    margin: 0 0 8px; font-size: 11.6px; letter-spacing: 0.5px; color: var(--cyan);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .badge-ok {
+    font-size: 10.2px; padding: 1px 7px; border-radius: 99px; font-weight: 800;
+    background: rgba(82, 224, 181, 0.14); border: 1px solid rgba(82, 224, 181, 0.45); color: var(--green);
+  }
+  .badge-bad {
+    font-size: 10.2px; padding: 1px 7px; border-radius: 99px; font-weight: 800;
+    background: rgba(242, 75, 89, 0.16); border: 1px solid rgba(242, 75, 89, 0.55); color: #ff8a95;
+  }
+
+  .ch-list { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .ch-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--panel2); border: 1.4px solid var(--line); border-radius: 6px;
+    padding: 5px 8px; font-size: 11.2px; font-weight: 800; color: var(--text); cursor: pointer;
+  }
+  .ch-toggle input { accent-color: var(--gold); cursor: pointer; margin: 0; }
+  .ch-toggle.wide { grid-column: 1 / -1; }
+
+  .telemetry-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .tm {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px;
+  }
+  .tm.wide { grid-column: 1 / -1; }
+  .tm .k { font-size: 10.4px; color: var(--muted); display: flex; justify-content: space-between; }
+  .tm .v { font-size: 12.2px; font-weight: 900; font-family: Consolas, monospace; color: var(--gold); margin-top: 2px; }
+  .tm .v.good { color: var(--green); }
+  .tm .v.bad { color: var(--red); }
+  .tm .v.cyan { color: var(--cyan); }
+  .meter {
+    margin-top: 4px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.09); overflow: hidden;
+  }
+  .meter > i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--cyan), var(--gold) 70%, var(--red)); }
+
+  .penta-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 4px; }
+  .penta-pill {
+    text-align: center; padding: 3px 2px; border-radius: 4px; font-size: 10.4px; font-weight: 800;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); color: var(--muted);
+  }
+  .penta-pill.lit { background: rgba(255, 217, 94, 0.24); border-color: var(--gold); color: var(--gold); }
+
+  .note { margin: 0; font-size: 11.2px; line-height: 1.56; color: var(--muted); }
+  .note b { color: var(--gold); }
+  .note .danger { color: #ff808c; font-weight: 800; }
+  .note .safe { color: var(--green); font-weight: 800; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>☯️ <span class="accent">修仙御剑 36 飞剑大阵与法天象地</span> · 2D 像素打击感实验室 <small>纯软件像素渲染 × 高频多段防崩护栏 × 五声音阶剑鸣 × 双屏真对比</small></h1>
+    <div class="links">
+      <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
+        <b>game-dev-guide</b><span>15 Skills 与像素实验室源码</span>
+      </a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-hit-feel-guide" target="_blank" rel="noopener">
+        <b>game-hit-feel-guide</b><span>七通道打击感防崩规范</span>
+      </a>
+    </div>
+  </div>
+  <div class="header-right">
+    <button id="btnSlowMo" class="pill-btn" type="button">🐢 0.35× 慢放</button>
+    <button id="btnMute" class="pill-btn" type="button">🔇 音效: 静音</button>
+    <button id="btnAutoPlay" class="pill-btn active" type="button">🎬 自动演武: 开</button>
+    <button id="btnReset" class="pill-btn" type="button">🔄 重置演武</button>
+  </div>
+</header>
+
+<nav class="labs-bar" aria-label="四大像素实验室导航">
+  <div class="lab-links">
+    <a class="lab-link" href="./gamedev-lab.html">🏰 战棋·领地 2D 台</a>
+    <a class="lab-link" href="./action-fantasy-lab.html">🗡️ 怪猎巨剑 像素台</a>
+    <a class="lab-link" href="./action-wuxia-lab.html">🎋 武侠拼刀 像素台</a>
+    <a class="lab-link active" href="./action-xianxia-lab.html" aria-current="page">☯️ 修仙御剑 像素台</a>
+  </div>
+  <div class="view-controls">
+    <div class="seg" role="group" aria-label="画面对比模式">
+      <button id="modeCompare" class="active" type="button">⚔ 双屏对比 (错误 vs 限流)</button>
+      <button id="modeSingle" type="button">🔍 单屏大画面 (320×180 ×3)</button>
+    </div>
+    <div class="seg" role="group" aria-label="投影视角">
+      <button id="viewSide" class="active" type="button">横版 Side</button>
+      <button id="viewIso" type="button">斜 45° Iso</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <section class="stage-col">
+    <div class="stage-frame">
+      <div class="stage-head">
+        <div class="stage-title">
+          <span>☁️ 九霄云海·八卦白玉祭坛</span>
+          <span class="mode-pill" id="controlModePill">自动高燃演武中 · 按任意技能键无缝接管</span>
+        </div>
+        <div style="font-size:11.2px;color:var(--muted);font-weight:700;">
+          当前剑阵：<b id="curArrayLabel" style="color:var(--gold);">莲花护体（36 飞剑）</b>
+        </div>
+      </div>
+
+      <div class="screens-grid" id="screensGrid">
+        <div class="screen-card bad-card">
+          <div class="screen-bar">
+            <span>✗ 错误示范：36剑逐剑顿帧变PPT + 高频全屏白闪</span>
+            <small id="badBarStat">顿帧 0f/60f · 闪光 0/s</small>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvasBad" width="512" height="304"></canvas>
+          </div>
+        </div>
+        <div class="screen-card good-card">
+          <div class="screen-bar">
+            <span>✓ 正确限流：首剑2f/余35剑0f + 压暗紫金侧光</span>
+            <small id="goodBarStat">顿帧 0f/18f · WCAG PASS</small>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvasGood" width="512" height="304"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="moves-strip" id="movesStrip">
+        <button class="move-btn gold" data-move="array_cycle" type="button">
+          <span class="k">1 / J</span><span>36剑阵切换</span>
+        </button>
+        <button class="move-btn" data-move="shrink_earth" type="button">
+          <span class="k">2 / K</span><span>缩地成寸</span>
+        </button>
+        <button class="move-btn gold" data-move="pantian_seal" type="button">
+          <span class="k">3 / L</span><span>翻天印破盾</span>
+        </button>
+        <button class="move-btn" data-move="bagua_array" type="button">
+          <span class="k">4 / U</span><span>太极八卦阵</span>
+        </button>
+        <button class="move-btn ult" data-move="giant_avatar" type="button">
+          <span class="k">5 / I</span><span>法天象地劈雷</span>
+        </button>
+        <button class="move-btn" data-move="pressure_counter" type="button">
+          <span class="k">6 / O</span><span>威压破压反击</span>
+        </button>
+        <button class="move-btn" data-move="dash_slash" type="button">
+          <span class="k">Space</span><span>御剑疾闪斩</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="timeline-card">
+      <div class="tl-head">
+        <span class="title">5 阶段动作帧时间轴 · 实时招式承诺（右屏 ON）</span>
+        <div class="tl-stats">
+          <span>招式: <b id="tlMoveName">LOTUS_GUARD</b></span>
+          <span>帧: <b id="tlFrameCnt">0/0f</b></span>
+          <span>右屏预算: <b id="tlBudgetGood" class="ok">0f/18f</b></span>
+          <span>左屏反例: <b id="tlBudgetBad" class="bad">0f/60f</b></span>
+          <span>缓冲命中: <b id="tlBufferRate">0/0</b></span>
+        </div>
+      </div>
+      <div class="phase-bar" id="phaseBar">
+        <div class="phase-seg" data-phase="anticipation"><i class="fill"></i><span>① 起手 Anticipation</span><span class="pf">0f</span></div>
+        <div class="phase-seg" data-phase="active"><i class="fill"></i><span>② 判定 Active</span><span class="pf">0f</span></div>
+        <div class="phase-seg" data-phase="hitstop"><i class="fill"></i><span>③ 顿帧卡肉 Hitstop</span><span class="pf">0f</span></div>
+        <div class="phase-seg" data-phase="follow"><i class="fill"></i><span>④ 收刀惯性 Follow</span><span class="pf">0f</span></div>
+        <div class="phase-seg" data-phase="recovery"><i class="fill"></i><span>⑤ 硬直 Recovery</span><span class="pf">0f</span></div>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>七通道独立开关（右屏 ON） <span class="badge-ok" id="wcagBadge">WCAG 护栏全绿</span></h2>
+      <div class="ch-list" id="channelList">
+        <label class="ch-toggle"><span>① 顿帧肉质</span><input type="checkbox" data-ch="hitstop" checked /></label>
+        <label class="ch-toggle"><span>② 闪白压暗</span><input type="checkbox" data-ch="flashDim" checked /></label>
+        <label class="ch-toggle"><span>③ 新月刀光</span><input type="checkbox" data-ch="smear" checked /></label>
+        <label class="ch-toggle"><span>④ 挤压拉伸</span><input type="checkbox" data-ch="squash" checked /></label>
+        <label class="ch-toggle"><span>⑤ 平滑震屏</span><input type="checkbox" data-ch="shake" checked /></label>
+        <label class="ch-toggle"><span>⑥ 颗粒碎甲</span><input type="checkbox" data-ch="particles" checked /></label>
+        <label class="ch-toggle wide"><span>⑦ 五声音阶 Web Audio + BGM 120ms 闪避</span><input type="checkbox" data-ch="audio" checked /></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>左屏反例 vs 右屏限流实时遥测</h2>
+      <div class="telemetry-grid">
+        <div class="tm">
+          <div class="k"><span>右屏 1s 顿帧</span><span>&lt;=18f</span></div>
+          <div class="v good" id="tmGoodBudget">0 / 18f</div>
+          <div class="meter"><i id="meterGood"></i></div>
+        </div>
+        <div class="tm">
+          <div class="k"><span>左屏 PPT 顿帧</span><span>无上限!</span></div>
+          <div class="v bad" id="tmBadBudget">0 / 60f</div>
+          <div class="meter"><i id="meterBad" style="background:var(--red);"></i></div>
+        </div>
+        <div class="tm">
+          <div class="k"><span>右屏 WCAG 闪光</span><span>&lt;=3/s</span></div>
+          <div class="v good" id="tmGoodFlash">0 / 3 次/s</div>
+        </div>
+        <div class="tm">
+          <div class="k"><span>左屏白闪超标</span><span>红警</span></div>
+          <div class="v bad" id="tmBadFlash">0 次/s</div>
+        </div>
+        <div class="tm wide">
+          <div class="k"><span>五声音阶递增剑鸣（替代噪杂爆炸）</span><span id="tmPentaHz">宫 C5 · 523Hz</span></div>
+          <div class="penta-strip" id="pentaStrip">
+            <div class="penta-pill" data-n="0">宫</div>
+            <div class="penta-pill" data-n="1">商</div>
+            <div class="penta-pill" data-n="2">角</div>
+            <div class="penta-pill" data-n="3">徵</div>
+            <div class="penta-pill" data-n="4">羽</div>
+          </div>
+        </div>
+        <div class="tm">
+          <div class="k"><span>36 飞剑 / 粒子池</span></div>
+          <div class="v cyan" id="tmSwPool">36剑 · 0粒</div>
+        </div>
+        <div class="tm">
+          <div class="k"><span>8f 输入缓冲</span></div>
+          <div class="v" id="tmBufStat">就绪 (0/0)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>修仙高频多段防崩教学要点</h2>
+      <p class="note">
+        <span class="danger">✗ 左屏反面教材</span>：36 剑齐射时若逐剑触发 4f 顿帧与全屏白闪，1 秒内顿帧飙破 <b>20f~40f+/60f</b> 直接卡成幻灯片，且全屏白闪超 <b>WCAG 2.3.1 (&gt;3/s)</b> 光敏红线。<br/>
+        <span class="safe">✓ 右屏正确护栏</span>：按 <b>首剑 2f、余 35 剑 0f</b> 与 <b>18f/60f 预算</b> 限流，配合 <b>背景压暗 45% + 16 射线紫金集中线 + 饕餮紫金侧光描边 + 五声音阶剑鸣</b>，既丝滑如瀑又气势镇天！
+      </p>
+    </div>
+  </aside>
+</main>
+
+<script src="./engine/pixel_action_core.js"></script>
+<script src="./engine/action_xianxia_pixel.js"></script>
+</body>
+</html>

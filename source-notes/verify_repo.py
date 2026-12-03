@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本：
+verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本（纯软件 2D 像素架构版）：
   1. UTF-8 无 BOM 检查（全仓文本文件）+ .ps1/.sh 纯 LF 换行检查
   2. 15 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
      name 与目录名一致、零 ../../ 跨目录引用、无多余 README.md / CHANGELOG.md
   3. 12 份 field-cases-*.md 实战经验零丢失检查（总计 >= 1730 条，支持 --source-zip 逐类核验）
   4. 24 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
   5. 11 个可执行 CLI 脚本存在性与语法检查
-  6. 4 个 HTML 交互实验室、离线 Three.js ES 模块依赖、rig_loader.js、ual_root_motion.json 与 16 份 CC0 .glb 3D 资产（ual_combat_rig >= 70 剪辑，总计 < 8 MB）存在性与合法性检查
-  7. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
-  8. 11 张多帧 GIF + 1 张实验室截图 + 30 张浅/深双套高清图解 PNG 存在性与尺寸检查
+  6. 4 个零依赖纯软件 2D 像素 HTML 实验室与 5 份引擎脚本存在性检查
+  7. 防 3D 回归硬门禁：全仓禁 .glb/.gltf/three*.js/action-*-3d.html，核心文档与动作 Skill 禁残留 3D/Three.js/.glb 引用
+  8. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
+  9. 11 张多帧 GIF + 1 张实验室截图 + 30 张浅/深双套高清图解 PNG 存在性与尺寸检查
 """
 from __future__ import annotations
 
 import argparse
-import json
+import fnmatch
 import re
-import struct
 import sys
 import zipfile
 from pathlib import Path
@@ -45,7 +45,7 @@ FIELD_CASE_SKILL_SPECS: list[tuple[str, str, str, int]] = [
     ("game-dev-process",       "field-cases-12-dev-process-quality.md",   "12-dev-process-quality",   243),
 ]
 
-# 13-15 specialized 3D action-combat skills
+# 13-15 specialized 2D pixel action-combat skills
 ACTION_SKILLS: list[str] = [
     "game-action-fantasy",
     "game-action-wuxia",
@@ -122,9 +122,9 @@ GIF_FILES: list[str] = [
     "gif05-economy-sink-faucet.gif",
     "gif06-world-seam-and-domain.gif",
     "gif07-release-rubric-gate.gif",
-    "gif08-action-fantasy-3d.gif",
-    "gif09-action-wuxia-3d.gif",
-    "gif10-action-xianxia-3d.gif",
+    "gif08-action-fantasy.gif",
+    "gif09-action-wuxia.gif",
+    "gif10-action-xianxia.gif",
 ]
 
 REQUIRED_LAB_FILES: list[str] = [
@@ -134,40 +134,49 @@ REQUIRED_LAB_FILES: list[str] = [
     ".nojekyll",
     "demo/index.html",
     "demo/gamedev-lab.html",
-    "demo/action-fantasy-3d.html",
-    "demo/action-wuxia-3d.html",
-    "demo/action-xianxia-3d.html",
-    "demo/engine/rig_loader.js",
-    "demo/vendor/three.module.min.js",
-    "demo/vendor/GLTFLoader.js",
-    "demo/vendor/SkeletonUtils.js",
-    "demo/vendor/BufferGeometryUtils.js",
-    "demo/vendor/LICENSE-three.txt",
-    "demo/assets/models/ATTRIBUTION.md",
-    "demo/assets/models/ual_root_motion.json",
+    "demo/action-fantasy-lab.html",
+    "demo/action-wuxia-lab.html",
+    "demo/action-xianxia-lab.html",
+    "demo/engine/gamedev_sim.js",
+    "demo/engine/pixel_action_core.js",
+    "demo/engine/action_fantasy_pixel.js",
+    "demo/engine/action_wuxia_pixel.js",
+    "demo/engine/action_xianxia_pixel.js",
 ]
 
-REQUIRED_GLB_FILES: list[str] = [
-    "ual_combat_rig.glb",
-    "Arch.glb",
-    "Armor_Black.glb",
-    "Armor_Golden.glb",
-    "Armor_Metal.glb",
-    "Banner.glb",
-    "Candelabrum_tall.glb",
-    "Claymore.glb",
-    "Helmet1.glb",
-    "Helmet2.glb",
-    "Helmet3.glb",
-    "Katana.glb",
-    "Rock1.glb",
-    "Rock2.glb",
-    "ShoulderPads.glb",
-    "Sword.glb",
+FORBIDDEN_3D_FILE_PATTERNS: tuple[str, ...] = (
+    "*.glb",
+    "*.gltf",
+    "three*.js",
+    "action-*-3d.html",
+    "action_*_3d.js",
+    "gif08-action-fantasy-3d.gif",
+    "gif09-action-wuxia-3d.gif",
+    "gif10-action-xianxia-3d.gif",
+    "rig_loader.js",
+    "ual_root_motion.json",
+)
+
+ANTI_3D_TEXT_TARGETS: list[str] = [
+    "index.html",
+    "README.md",
+    "游戏开发实战指南.md",
+    "skills/game-action-fantasy/SKILL.md",
+    "skills/game-action-wuxia/SKILL.md",
+    "skills/game-action-xianxia/SKILL.md",
 ]
 
-MAX_GLB_TOTAL_BYTES = 8 * 1024 * 1024  # 8 MB hard cap
-MIN_RIG_ANIMATIONS = 70
+FORBIDDEN_3D_TOKENS: list[tuple[str, re.Pattern[str]]] = [
+    ("action-fantasy-3d",        re.compile(r"action-fantasy-3d", re.IGNORECASE)),
+    ("action-wuxia-3d",          re.compile(r"action-wuxia-3d", re.IGNORECASE)),
+    ("action-xianxia-3d",        re.compile(r"action-xianxia-3d", re.IGNORECASE)),
+    ("gif08-action-fantasy-3d",  re.compile(r"gif08-action-fantasy-3d", re.IGNORECASE)),
+    ("gif09-action-wuxia-3d",    re.compile(r"gif09-action-wuxia-3d", re.IGNORECASE)),
+    ("gif10-action-xianxia-3d",  re.compile(r"gif10-action-xianxia-3d", re.IGNORECASE)),
+    ("Three.js",                 re.compile(r"three\.js", re.IGNORECASE)),
+    (".glb",                     re.compile(r"\.glb\b", re.IGNORECASE)),
+    (".gltf",                    re.compile(r"\.gltf\b", re.IGNORECASE)),
+]
 
 TAGGED_BULLET_RE = re.compile(r"^\s*- \[(?:要求|否决|坑|做法|流程|默认)\]", re.MULTILINE)
 FENCE_RE = re.compile(r"```[\s\S]*?```", re.MULTILINE)
@@ -200,6 +209,27 @@ def check_encoding() -> None:
             errors.append(f"[ENCODING] Invalid UTF-8 in {rel}: {exc}")
         if ext in {".sh", ".ps1"} and b"\r\n" in raw:
             errors.append(f"[CRLF] Non-LF line endings in {rel}")
+
+
+def check_no_3d_regression() -> None:
+    for p in sorted(ROOT.rglob("*")):
+        if not p.is_file() or is_ignored(p):
+            continue
+        fname = p.name.lower()
+        rel = p.relative_to(ROOT).as_posix()
+        for pat in FORBIDDEN_3D_FILE_PATTERNS:
+            if fnmatch.fnmatch(fname, pat):
+                errors.append(f"[ANTI-3D] Forbidden 3D/GLB artifact detected: {rel} (matched '{pat}')")
+                break
+
+    for rel in ANTI_3D_TEXT_TARGETS:
+        p = ROOT / rel
+        if not p.is_file():
+            continue
+        txt = p.read_text(encoding="utf-8")
+        for label, pat in FORBIDDEN_3D_TOKENS:
+            if pat.search(txt):
+                errors.append(f"[ANTI-3D] Forbidden 3D token '{label}' found in {rel}")
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str], str | None]:
@@ -464,7 +494,7 @@ def check_markdown_links() -> None:
 def check_images_and_pages() -> None:
     for required in REQUIRED_LAB_FILES:
         p = ROOT / required
-        if not p.is_file() or p.stat().st_size < 16 and required != ".nojekyll":
+        if not p.is_file() or (p.stat().st_size < 16 and required != ".nojekyll"):
             errors.append(f"[CORE] Missing or empty required file: {required}")
 
     for gif in GIF_FILES:
@@ -509,72 +539,9 @@ def check_images_and_pages() -> None:
                 errors.append(f"[DIAGRAM] Cannot open images/diagrams/{theme}/{fname}: {exc}")
 
 
-def check_glb_assets() -> tuple[int, int, int, int]:
-    models_dir = ROOT / "demo" / "assets" / "models"
-    if not models_dir.is_dir():
-        errors.append("[GLB] Missing demo/assets/models/ directory")
-        return 0, 0, 0, 0
-
-    rig_anim_count = 0
-    for fname in REQUIRED_GLB_FILES:
-        p = models_dir / fname
-        if not p.is_file() or p.stat().st_size < 1024:
-            errors.append(f"[GLB] Missing or tiny GLB asset: demo/assets/models/{fname}")
-            continue
-        raw = p.read_bytes()
-        header = raw[:4]
-        if header != b"glTF":
-            errors.append(
-                f"[GLB] Invalid binary glTF magic {header!r} in demo/assets/models/{fname}"
-            )
-            continue
-        if fname == "ual_combat_rig.glb":
-            try:
-                if len(raw) < 20:
-                    raise ValueError("Truncated GLB header")
-                chunk_len, chunk_type = struct.unpack_from("<II", raw, 12)
-                if chunk_type != 0x4E4F534A:  # 'JSON'
-                    raise ValueError(f"Expected JSON chunk 0x4E4F534A, got {hex(chunk_type)}")
-                gltf = json.loads(raw[20:20 + chunk_len].decode("utf-8"))
-                rig_anim_count = len(gltf.get("animations", []))
-                if rig_anim_count < MIN_RIG_ANIMATIONS:
-                    errors.append(
-                        f"[GLB] demo/assets/models/ual_combat_rig.glb has {rig_anim_count} animations "
-                        f"(< {MIN_RIG_ANIMATIONS} required)"
-                    )
-            except Exception as exc:
-                errors.append(f"[GLB] Failed to parse ual_combat_rig.glb JSON chunk: {exc}")
-
-    rm_count = 0
-    rm_path = models_dir / "ual_root_motion.json"
-    if not rm_path.is_file():
-        errors.append("[GLB] Missing demo/assets/models/ual_root_motion.json")
-    else:
-        try:
-            rm_data = json.loads(rm_path.read_text(encoding="utf-8"))
-            if not isinstance(rm_data, dict) or len(rm_data) < MIN_RIG_ANIMATIONS:
-                errors.append(
-                    f"[GLB] demo/assets/models/ual_root_motion.json invalid or too few entries "
-                    f"({len(rm_data) if isinstance(rm_data, dict) else type(rm_data).__name__})"
-                )
-            else:
-                rm_count = len(rm_data)
-        except Exception as exc:
-            errors.append(f"[GLB] Cannot parse demo/assets/models/ual_root_motion.json: {exc}")
-
-    all_glbs = sorted(models_dir.glob("*.glb"))
-    total_bytes = sum(p.stat().st_size for p in all_glbs)
-    if total_bytes >= MAX_GLB_TOTAL_BYTES:
-        errors.append(
-            f"[GLB] Total size of demo/assets/models/*.glb is {total_bytes / (1024 * 1024):.2f} MB "
-            f"(>= {MAX_GLB_TOTAL_BYTES / (1024 * 1024):.0f} MB limit)"
-        )
-    return len(all_glbs), total_bytes, rig_anim_count, rm_count
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Automated quality gate for game-dev-guide repository."
+        description="Automated quality gate for game-dev-guide repository (pure 2D pixel edition)."
     )
     parser.add_argument(
         "--source-zip",
@@ -585,13 +552,13 @@ def main() -> None:
     args = parser.parse_args()
 
     check_encoding()
+    check_no_3d_regression()
     check_skills()
     total_entries = check_field_cases(args.source_zip)
     check_code_sync()
     check_cli_scripts()
     check_markdown_links()
     check_images_and_pages()
-    glb_count, glb_bytes, rig_anim_count, rm_count = check_glb_assets()
 
     if errors:
         print(f"[FAIL] Repository gate failed with {len(errors)} error(s):")
@@ -601,12 +568,11 @@ def main() -> None:
 
     zip_note = " (source-zip 100% matched)" if args.source_zip else ""
     print(
-        "[PASS] All repository gates passed: 0 BOM, pure LF scripts, "
+        "[PASS] All repository gates passed: 0 BOM, pure LF scripts, 0 3D/GLB/Three.js regressions, "
         f"15 self-contained skills (<=60 lines, strict frontmatter), "
         f"{total_entries} field-case entries{zip_note}, "
         "24 byte-synced engine examples, 11 valid CLI scripts, "
-        f"4 HTML labs + Three.js ES modules + rig_loader + {glb_count} CC0 GLB models "
-        f"({rig_anim_count} animations, {rm_count} root-motion curves, {glb_bytes / (1024 * 1024):.2f} MB < 8 MB), "
+        "4 pure-2D pixel HTML labs + 5 software-canvas engine modules, "
         "0 broken Markdown links/anchors, 42 valid visual assets (30 PNG diagrams + 11 multi-frame GIFs + 1 lab screenshot)."
     )
 

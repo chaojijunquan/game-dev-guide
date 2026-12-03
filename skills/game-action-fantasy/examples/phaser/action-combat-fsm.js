@@ -1,6 +1,6 @@
 // ActionCombatFSM - Phaser / Browser ES Module Reference Implementation
-// Medieval Zweihander 5-state skeletal FSM (Attack / Quickstep & Tucked Roll / Half-Sword Block /
-// 45-deg Deflect / Guard & Two-Stage Lethal Counter) + self-contained 7-channel 3D hit-feel closed loop.
+// Medieval Zweihander 5-state FSM (Attack / Quickstep & Tucked Roll / Half-Sword Block /
+// 45-deg Deflect / Guard & Two-Stage Lethal Counter) + self-contained 7-channel 2D pixel hit-feel closed loop.
 
 export const CombatState = Object.freeze({
   IDLE: 'idle',
@@ -420,7 +420,7 @@ export class ActionCombatFSM {
     return {
       tier,
       hitstopFrames,
-      cameraShakeMode: '3d_pitch_yaw_only',
+      cameraShakeMode: '2d_translate_only',
       traumaAdd,
       flashAllowed: this.allowFlash(),
       flashStyle: isLargeBoss ? 'rim_side_light' : 'brief_white_1_2f',

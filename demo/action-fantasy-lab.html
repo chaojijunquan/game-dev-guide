@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>《怪物猎人：荒野》巨剑 2D 像素打击感实验室 · Game Dev Guide</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d111e'/%3E%3Cpath d='M13 2L6 9l1.5 1.5L14 4V2h-1zM5 8.5L3.5 10l1 1L2 13.5 2.5 14 5 11.5l1 1L7.5 11 5 8.5z' fill='%23ffd95e'/%3E%3Ccircle cx='11.5' cy='4.5' r='1.3' fill='%23f24b59'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0d111e; --panel: #151b2f; --panel2: #1e2640; --line: #33416b;
+    --text: #f3f6ff; --muted: #96aad0; --gold: #f4c867; --cyan: #5ce1e6;
+    --red: #ff6b7a; --green: #79f09c; --purple: #b894ff; --orange: #ff9c47;
+    --header-bg: linear-gradient(180deg, #141a2e 0%, #0e1221 100%);
+    --nav-bg: #101528;
+  }
+  body.light {
+    --bg: #f4f7fc; --panel: #ffffff; --panel2: #ebf0f9; --line: #c4d0e6;
+    --text: #151b2e; --muted: #506180; --gold: #b37200; --cyan: #097791;
+    --red: #c62b42; --green: #1a7a3e; --purple: #643eb8; --orange: #c95a00;
+    --header-bg: linear-gradient(180deg, #ffffff 0%, #eef3fb 100%);
+    --nav-bg: #edf2fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    transition: background 0.15s, color 0.15s;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; padding: 9px 18px; border-bottom: 2px solid var(--line);
+    background: var(--header-bg);
+  }
+  .brand { display: flex; flex-direction: column; gap: 5px; }
+  h1 { margin: 0; font-size: 17.5px; font-weight: 900; letter-spacing: 0.3px; }
+  h1 small { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-left: 7px; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .repo {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 700; color: var(--text); text-decoration: none;
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 6px; padding: 3px 8px;
+  }
+  .repo:hover { border-color: var(--gold); }
+  .repo svg { width: 14px; height: 14px; fill: currentColor; }
+  .repo b { color: var(--gold); }
+  .repo.sister b { color: var(--cyan); }
+  .repo.labtab { border-color: var(--cyan); }
+  .repo.labtab b { color: var(--cyan); }
+  .repo.labtab.cur { border-color: var(--gold); background: var(--panel2); box-shadow: 0 0 0 1px rgba(244, 200, 103, 0.28); }
+  .repo.labtab.cur b { color: var(--gold); }
+  .repo span { color: var(--muted); font-weight: 500; font-size: 11px; }
+
+  .header-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .pill-btn {
+    font: inherit; font-size: 12px; font-weight: 800; color: var(--text);
+    background: var(--panel); border: 2px solid var(--line); border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; transition: all 0.1s;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .pill-btn.on { border-color: var(--green); color: var(--green); background: rgba(121, 240, 156, 0.08); }
+  .pill-btn.warn { border-color: var(--orange); color: var(--orange); background: rgba(255, 156, 71, 0.1); }
+  .pill-btn.active { border-color: var(--gold); color: var(--gold); background: var(--panel2); }
+
+  nav.ctrl-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 20px; background: var(--nav-bg); border-bottom: 1.5px solid var(--line);
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctrl-label { font-size: 11.5px; color: var(--muted); font-weight: 700; margin-right: 2px; }
+  .seg-btn {
+    font: inherit; font-size: 11.8px; font-weight: 800; color: var(--muted);
+    background: var(--panel); border: 1.8px solid var(--line); border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; transition: all 0.1s;
+  }
+  .seg-btn:hover { border-color: var(--cyan); color: var(--text); }
+  .seg-btn.active { border-color: var(--gold); color: var(--gold); background: var(--panel2); }
+
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 338px; gap: 14px;
+    padding: 13px 20px 24px; max-width: 1440px; margin: 0 auto;
+  }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+
+  .stage-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .canvas-frame {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .stage-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .stage-title { font-size: 13.5px; font-weight: 900; color: var(--gold); display: flex; align-items: center; gap: 8px; }
+  .mode-badge {
+    font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px;
+    background: var(--panel2); border: 1px solid var(--cyan); color: var(--cyan);
+  }
+  .mode-badge.manual { border-color: var(--green); color: var(--green); }
+
+  .viewports { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  .viewports.single { grid-template-columns: 1fr; }
+  .viewports.single .vp-off { display: none; }
+  .vp-box {
+    display: flex; flex-direction: column; gap: 5px;
+    background: #090b14; border: 2px solid var(--line); border-radius: 8px; padding: 6px;
+  }
+  .vp-box.vp-off { border-color: #5b3140; }
+  .vp-box.vp-on { border-color: #8c6e2a; box-shadow: 0 0 18px rgba(244, 200, 103, 0.12); }
+  .vp-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11.5px; font-weight: 800; padding: 1px 4px;
+  }
+  .vp-off .vp-head .tag { color: var(--red); }
+  .vp-on .vp-head .tag { color: var(--green); }
+  .vp-head .sub { color: var(--muted); font-weight: 600; font-size: 11px; }
+  .vp-box canvas {
+    display: block; width: 100%; height: auto; border-radius: 4px;
+    background: #0c0d14; image-rendering: pixelated; image-rendering: crisp-edges;
+    cursor: crosshair;
+  }
+
+  /* 5-Phase Frame Timeline Bar */
+  .timeline-card {
+    background: var(--panel2); border: 1.5px solid var(--line); border-radius: 8px;
+    padding: 8px 11px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .tl-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .tl-move { font-weight: 900; color: var(--gold); }
+  .tl-phase { font-weight: 800; color: var(--cyan); font-family: Consolas, monospace; }
+  .tl-bar {
+    position: relative; height: 18px; border-radius: 5px; overflow: hidden;
+    background: #0c101d; border: 1px solid var(--line); display: flex;
+  }
+  .tl-seg {
+    height: 100%; display: flex; align-items: center; justify-content: center;
+    font-size: 9.5px; font-weight: 800; color: #0b0e18; white-space: nowrap; overflow: hidden;
+    border-right: 1px solid rgba(12, 13, 20, 0.55); transition: width 0.08s;
+  }
+  .tl-seg.anticipation { background: #5a78b8; color: #eef4ff; }
+  .tl-seg.active { background: #f24b59; color: #fff; }
+  .tl-seg.hitstop { background: #ffd95e; color: #141008; }
+  .tl-seg.follow { background: #ff9c47; color: #180e06; }
+  .tl-seg.recovery { background: #475273; color: #d8e2ff; }
+  .tl-cursor {
+    position: absolute; top: 0; bottom: 0; width: 3px; background: #ffffff;
+    box-shadow: 0 0 6px #fff, 0 0 10px var(--gold); left: 0%; pointer-events: none;
+  }
+  .tl-legend {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+    gap: 8px; font-size: 11px; color: var(--muted); font-family: Consolas, monospace;
+  }
+  .tl-legend b { color: var(--text); }
+  .tl-legend .ok { color: var(--green); }
+  .tl-legend .bad { color: var(--red); }
+
+  /* Action Deck */
+  .moves-grid {
+    display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
+  }
+  @media (max-width: 1220px) {
+    .moves-grid { grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); }
+  }
+  .move-btn {
+    text-align: left; font: inherit; background: var(--panel2); color: var(--text);
+    border: 1.8px solid var(--line); border-radius: 7px; padding: 6px 8px;
+    cursor: pointer; display: flex; flex-direction: column; gap: 2px; transition: all 0.1s;
+  }
+  .move-btn:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .move-btn.active { border-color: var(--gold); background: rgba(244, 200, 103, 0.12); box-shadow: 0 0 0 1px rgba(244, 200, 103, 0.25); }
+  .move-btn .m-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .move-btn .m-name { font-size: 12.2px; font-weight: 900; color: var(--gold); }
+  .move-btn .m-key {
+    font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 4px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--cyan); font-family: Consolas, monospace;
+  }
+  .move-btn .m-desc { font-size: 10.8px; color: var(--muted); line-height: 1.3; }
+
+  /* Sidebar */
+  aside { display: flex; flex-direction: column; gap: 10px; }
+  .card {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 10px;
+    padding: 11px 13px;
+  }
+  .card h2 {
+    margin: 0 0 8px; font-size: 11.8px; letter-spacing: 0.6px;
+    color: var(--cyan); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center;
+  }
+  .card h2 span { color: var(--muted); font-size: 10.5px; text-transform: none; letter-spacing: 0; }
+
+  .channels { display: flex; flex-direction: column; gap: 5px; }
+  .ch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 8px; font-size: 11.8px; cursor: pointer; user-select: none;
+  }
+  .ch-row:hover { border-color: var(--cyan); }
+  .ch-row input { accent-color: var(--gold); width: 15px; height: 15px; cursor: pointer; margin: 0; }
+  .ch-left { display: flex; align-items: center; gap: 7px; font-weight: 800; }
+  .ch-tag { font-size: 10.5px; color: var(--muted); font-family: Consolas, monospace; }
+
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .metric {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  }
+  .metric .k { font-size: 10.8px; color: var(--muted); }
+  .metric .v { font-size: 13px; font-weight: 900; color: var(--gold); margin-top: 2px; font-family: Consolas, monospace; }
+  .metric .v.ok { color: var(--green); }
+  .metric .v.warn { color: var(--orange); }
+
+  .hint-list { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+  .hint-list b { color: var(--text); }
+</style>
+</head>
+<body class="dark">
+<header>
+  <div class="brand">
+    <h1>《怪物猎人：荒野》巨剑 2D 像素打击感实验室 <small>纯软件像素引擎 × 肉质拖刀卡肉 × 七通道 OFF vs ON 实时对比</small></h1>
+    <div class="links">
+      <a class="repo labtab" href="./gamedev-lab.html"><b>🏰 战棋·领地 2D 台</b><span>7 页签</span></a>
+      <a class="repo labtab cur" href="./action-fantasy-lab.html"><b>⚔️ 怪猎巨剑 2D 台</b><span>当前</span></a>
+      <a class="repo labtab" href="./action-wuxia-lab.html"><b>🎋 武侠拼刀 2D 台</b><span>水墨金铁</span></a>
+      <a class="repo labtab" href="./action-xianxia-lab.html"><b>☯️ 修仙御剑 2D 台</b><span>36 飞剑</span></a>
+      <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <b>game-dev-guide</b>
+      </a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-ui-guide" target="_blank" rel="noopener"><b>UI 指南仓</b></a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-hit-feel-guide" target="_blank" rel="noopener"><b>打击感仓</b></a>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="pill-btn on" id="btnAuto">▶ 自动高燃演武</button>
+    <button class="pill-btn" id="btnSlowMo">🐢 0.35× 逐帧慢放</button>
+    <button class="pill-btn" id="btnMute">🔊 音效: 开</button>
+    <button class="pill-btn" id="btnReset">↺ 重置战场</button>
+    <button class="pill-btn" id="btnTheme">☀ 浅色</button>
+  </div>
+</header>
+
+<nav class="ctrl-bar">
+  <div class="ctrl-group">
+    <span class="ctrl-label">画布对比：</span>
+    <button class="seg-btn active" id="btnCompareOn">⚖ 双屏同步对比 (OFF vs ON)</button>
+    <button class="seg-btn" id="btnCompareOff">🖥 单屏大画面 (320×180 ×3)</button>
+  </div>
+  <div class="ctrl-group">
+    <span class="ctrl-label">战场视角：</span>
+    <button class="seg-btn active" id="btnViewSide">📐 横版 Side</button>
+    <button class="seg-btn" id="btnViewIso">🧭 斜 45° Iso</button>
+  </div>
+  <div class="ctrl-group">
+    <span class="ctrl-label">快捷操控：</span>
+    <span style="font-size:11.5px;color:var(--muted)">
+      <b style="color:var(--gold)">1/J</b> 三连斩 ·
+      <b style="color:var(--gold)">2/K</b> 真蓄力斩 ·
+      <b style="color:var(--gold)">3/L</b> 铁山靠 ·
+      <b style="color:var(--gold)">4/U</b> 角力 ·
+      <b style="color:var(--gold)">5/I</b> 相杀上撩 ·
+      <b style="color:var(--gold)">6/O</b> 伤口处决 ·
+      <b style="color:var(--gold)">Space</b> 翻滚
+    </span>
+  </div>
+</nav>
+
+<main>
+  <section class="stage-col">
+    <div class="canvas-frame">
+      <div class="stage-head">
+        <div class="stage-title">
+          🌋 暗礁火山古祭坛 · 猩红披风巨剑猎人 vs 重甲双角角龙 Boss
+          <span class="mode-badge" id="modeBadge">自动演武中 · 按键立即接管</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--muted);font-family:Consolas,monospace;" id="statusBanner">
+          60Hz 软件帧缓冲 · 零外部依赖 · file:// 直开
+        </div>
+      </div>
+
+      <div class="viewports" id="viewports">
+        <div class="vp-box vp-off" id="vpOffBox">
+          <div class="vp-head">
+            <span class="tag">✗ 无打击感 (OFF · 像空气切豆腐)</span>
+            <span class="sub">无顿帧 / 无刀光 / 无拖刀火星 / 无震屏</span>
+          </div>
+          <canvas id="cvOff" width="520" height="312"></canvas>
+        </div>
+        <div class="vp-box vp-on" id="vpOnBox">
+          <div class="vp-head">
+            <span class="tag">✓ MH Wilds 七通道全开 (ON · 刀刀入肉)</span>
+            <span class="sub" id="vpOnSub">11f 肉质拖刀 + 新月刀光 + 5 节点 Verlet 披风</span>
+          </div>
+          <canvas id="cvOn" width="520" height="312"></canvas>
+        </div>
+      </div>
+
+      <div class="timeline-card">
+        <div class="tl-top">
+          <span class="tl-move" id="tlMove">当前招式：待机警戒 (READY)</span>
+          <span class="tl-phase" id="tlPhase">阶段：IDLE · 帧 0 / 0</span>
+        </div>
+        <div class="tl-bar" id="tlBar">
+          <div class="tl-seg anticipation" id="segAnt" style="width:28%">起手</div>
+          <div class="tl-seg active" id="segAct" style="width:14%">判定</div>
+          <div class="tl-seg hitstop" id="segHit" style="width:18%">顿帧卡肉</div>
+          <div class="tl-seg follow" id="segFol" style="width:20%">收刀惯性</div>
+          <div class="tl-seg recovery" id="segRec" style="width:20%">硬直</div>
+          <div class="tl-cursor" id="tlCursor"></div>
+        </div>
+        <div class="tl-legend">
+          <span>顿帧预算：<b id="tlBudget" class="ok">0f / 18f</b> (≤30%)</span>
+          <span>WCAG 闪光：<b id="tlFlash" class="ok">0 / 3 s⁻¹</b></span>
+          <span>8f 输入缓冲：<b id="tlBuffer">命中 0 · 丢弃 0</b></span>
+          <span>角龙状态：<b id="tlBossState">PATROL · 伤口就绪</b></span>
+        </div>
+      </div>
+
+      <div class="moves-grid" id="movesGrid">
+        <button class="move-btn" data-move="combo">
+          <div class="m-top"><span class="m-name">① 三段重斩连击</span><span class="m-key">1 / J</span></div>
+          <div class="m-desc">纵斩→横扫→强蓄力斩 · 非对称拉弓慢蓄与拖尘收刀</div>
+        </button>
+        <button class="move-btn" data-move="tcs">
+          <div class="m-top"><span class="m-name">② 三段真蓄力斩</span><span class="m-key">2 / K</span></div>
+          <div class="m-desc">1→2→3 阶蓄光 + 360° 翻身下劈 + 11f 肉质拖刀撞墙</div>
+        </button>
+        <button class="move-btn" data-move="tackle">
+          <div class="m-top"><span class="m-name">③ 肩撞铁山靠</span><span class="m-key">3 / L</span></div>
+          <div class="m-desc">4f 起手霸体金边顶撞龙车 · 直接跳过前段蓄力</div>
+        </button>
+        <button class="move-btn" data-move="clash">
+          <div class="m-top"><span class="m-name">④ 角力拼刀</span><span class="m-key">4 / U</span></div>
+          <div class="m-desc">Power Clash 脚跟蹬地滑步擦火星 · 推开巨龙接重劈</div>
+        </button>
+        <button class="move-btn" data-move="offset">
+          <div class="m-top"><span class="m-name">⑤ 相杀上撩</span><span class="m-key">5 / I</span></div>
+          <div class="m-desc">Offset 上撩撞碎红光重击 · 十字星芒 + 强打断倒地</div>
+        </button>
+        <button class="move-btn" data-move="focus">
+          <div class="m-top"><span class="m-name">⑥ 集中伤口处决</span><span class="m-key">6 / O</span></div>
+          <div class="m-desc">Focus Strike 锁定猩红伤口 · 2f+2f+10f 三段爆甲</div>
+        </button>
+        <button class="move-btn" data-move="roll">
+          <div class="m-top"><span class="m-name">⑦ 收刀翻滚闪避</span><span class="m-key">Space</span></div>
+          <div class="m-desc">Tucked Roll 13f 无敌帧青蓝残影与落地尘烟</div>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>七通道独立开关 <span>实时作用于右屏 ON</span></h2>
+      <div class="channels" id="channelList">
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="hitstop" checked />1. 顿帧肉质卡肉</span><span class="ch-tag">11f + 2/5/8 拖刀</span></label>
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="flashDim" checked />2. 闪白压暗与集中线</span><span class="ch-tag">45% 压暗 + 黑边</span></label>
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="smear" checked />3. 增厚新月像素刀光</span><span class="ch-tag">Crescent / Iso</span></label>
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="squash" checked />4. 二阶挤压与冲刺切变</span><span class="ch-tag">SquashSpring</span></label>
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="shake" checked />5. 平滑像素震屏与推镜</span><span class="ch-tag">Trauma² 禁旋转</span></label>
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="particles" checked />6. 火星碎甲与不冻披风</span><span class="ch-tag">弹跳鳞甲 + Verlet</span></label>
+        <label class="ch-row"><span class="ch-left"><input type="checkbox" data-ch="audio" checked />7. 分层音效与 BGM 闪避</span><span class="ch-tag">55Hz + 120ms Duck</span></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>实时打击感遥测 <span>ON 视口</span></h2>
+      <div class="metrics">
+        <div class="metric"><div class="k">实时顿帧 Hitstop</div><div class="v" id="mHitstop">0f</div></div>
+        <div class="metric"><div class="k">1s 顿帧预算 (≤18f)</div><div class="v ok" id="mBudget">0 / 18f</div></div>
+        <div class="metric"><div class="k">震屏 Trauma / 偏移</div><div class="v" id="mTrauma">0.00 (0,0)</div></div>
+        <div class="metric"><div class="k">WCAG 闪光 (≤3/s)</div><div class="v ok" id="mFlash">0 / 3</div></div>
+        <div class="metric"><div class="k">活跃像素粒子</div><div class="v" id="mParticles">0</div></div>
+        <div class="metric"><div class="k">角龙血量 / 韧性</div><div class="v warn" id="mBossHp">4800 / 100</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>MH Wilds 巨剑工艺要点</h2>
+      <ul class="hint-list">
+        <li><b>肉质拖刀卡肉</b>：真蓄力斩 11f 顿帧内第 <b>2 / 5 / 8 帧</b>连续引爆次级火星与鳞甲碎片，同时 Verlet 猩红披风保持未冻结飘动。</li>
+        <li><b>延迟击退 + 撞墙弹回</b>：顿帧期仅做 <b>±2px 活体微颤</b>，顿帧结束首帧才爆发击退，撞击火山岩壁触发 <b>WALL SLAM</b>。</li>
+        <li><b>8f 真实时间输入缓冲</b>：顿帧中提前按招式不会吞键，收招首帧自动消费并弹出青色 <b>BUFFER</b> 像素牌。</li>
+        <li><b>OFF vs ON 双屏对照</b>：左屏剔除全部七通道，同一套真蓄挥砍瞬间退化为「空气切豆腐」，直观看懂每一通道价值。</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<script src="./engine/pixel_action_core.js"></script>
+<script src="./engine/action_fantasy_pixel.js"></script>
+</body>
+</html>

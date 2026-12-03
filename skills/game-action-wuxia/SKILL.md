@@ -1,42 +1,43 @@
 ---
 name: game-action-wuxia
 description: >-
-  一站式设计、落地并自检武侠冷兵器动作战斗（对标街霸6/只狼/影之刃零/燕云十六声/永劫无间/黑神话·识破）：原生内聚整合真 3D 蒙皮骨骼身法、
-  C2 五次多项式惯性混合（消跳帧与糊模）、snappy_whip 寸劲曲线与 _Rec 收刀/KipUp 鲤鱼打挺、街霸6式 1f 完美招架（2f 窗+慢镜零硬直反打）、
-  疾风生冲取消（Drive Rush）、26f 浓墨霸体反击（Drive Impact 扛2段+震跪）、0.4s 连按衰减（12f→6f→3f）、太极卸势、切手「识破」（前8f）、
-  白蓝红三角克制、气血-架势联动、活体顿帧 55Hz 微颤与 CEDEC 2024 顿帧不冻衣袂物理链，以及完整七通道水墨打击感与 E1–E8 验收。
-  提「武侠弹反」「拼刀」「街霸6斗气」「太极卸势」「识破」「振刀」「动画物理」「水墨打击感」时触发。西方魂系归 game-action-fantasy；修仙飞剑归 game-action-xianxia。
+  一站式设计、落地并验收 2D 像素东方武侠动作与七通道打击感（继承 game-hit-feel-guide 纯软件像素帧缓冲 + OFF vs ON 对比架构）：
+  2D 像素侠客动态剪影与顿帧不冻 Verlet 像素衣袂、三兵器形态差异（唐横刀细长弧光/红缨长枪枪花/太极剑阴阳气环）、1f 瞬发弹反与 0.4s
+  衰减（12f→6f→3f）+ 连弹泛音递升（+40 cents）、完美格挡慢放与绿冲青芒残影、26f 浓墨霸体、太极卸势旋转阴阳阵、看破 Bayer 半透残影、
+  红光振刀敌方像素武器脱手旋转插地、踏步跃斩与一闪朱印处决、鲤鱼打挺受身（KipUp），以及完整七通道水墨打击感与 E1–E8 验收。
+  提「2D像素武侠」「拼刀弹反」「太极卸势」「看破识破」「振刀夺刃」「一闪」「水墨打击感」时触发。西方重武归 game-action-fantasy；修仙飞剑归 game-action-xianxia。
 ---
 
-# 武侠动作战斗：街霸 6 流畅度、蒙皮身法、兵刃克制与七通道水墨打击感
+# 2D 像素东方武侠动作：侠客剪影、拼刀卸势振刀与七通道水墨打击感
 
-本 Skill 原生整合真 3D 蒙皮骨骼、Capcom《街霸6》斗气机制与 CEDEC 2024『アニメ物理』流畅度规范及完整七通道水墨金铁打击感，可直接一站式施工与 E1–E8 自检。
+原生整合纯软件 2D 像素武侠动作工艺、冷兵器帧级博弈与完整七通道水墨金铁打击感（`OFF vs ON` 双屏对比 + E1–E8 自检），开箱一站式施工。
 
-参考文档、模拟脚本与三引擎参考代码：
-- 蒙皮接入、街霸 6 斗气 × CEDEC 2024 物理、帧级矩阵、七通道配方与 E1–E8 标准：[`references/deflect-taiji-and-weapon-counter.md`](references/deflect-taiji-and-weapon-counter.md)
+参考文档、模拟脚本与参考逻辑代码：
+- 2D 像素剪影、三兵器、帧级博弈、七通道参数与 `OFF vs ON` / E1–E8 口径：[`references/deflect-taiji-and-weapon-counter.md`](references/deflect-taiji-and-weapon-counter.md)
 - 零依赖快慢刀决斗模拟与顿帧预算审计 CLI：[`scripts/wuxia_parry_duel_sim.py`](scripts/wuxia_parry_duel_sim.py)
-- 可复制 `WuxiaDeflectPosture` 参考实现（按官方 API 编写，JS 已跑 Node 冒烟，Godot/Unity 接入先空场景验证）：[`examples/godot/wuxia_deflect_posture.gd`](examples/godot/wuxia_deflect_posture.gd) · [`examples/phaser/wuxia-deflect-posture.js`](examples/phaser/wuxia-deflect-posture.js) · [`examples/unity/WuxiaDeflectPosture.cs`](examples/unity/WuxiaDeflectPosture.cs)
+- 可复制 `WuxiaDeflectPosture` 逻辑实现（JS 已跑 Node 冒烟，Godot/Unity 接入先空场景验证）：[`examples/godot/wuxia_deflect_posture.gd`](examples/godot/wuxia_deflect_posture.gd) · [`examples/phaser/wuxia-deflect-posture.js`](examples/phaser/wuxia-deflect-posture.js) · [`examples/unity/WuxiaDeflectPosture.cs`](examples/unity/WuxiaDeflectPosture.cs)
 
 ## 一站式施工步骤
 
-1. **落地真 3D 蒙皮骨骼、C2 五次惯性混合与 `snappy_whip` 收刀生命周期（严禁积木火柴人）**
-   - 必须用标准蒙皮 `.glb` + `SkeletonUtils.clone` + `hand_r` 真实兵刃挂件，严禁方块圆柱积木人；以 **C2 五次多项式惯性混合**替代线性 `crossFadeTo` 并强制 `clampWhenFinished = true`，彻底消除 `1f` 弹反/识破瞬切跳帧与回弹。
-   - 禁 `clip_speed > 1.8×` 暴力快进；按 `Sword_Light_A/B/C/D` ➔ 专属 `_Rec` 卸力收刀 ➔ `Sword_Idle`（倒地接 `KipUp` 鲤鱼打挺）编排，配 **`snappy_whip`** 非线性寸劲曲线（`0.72×` 蓄势 ➔ `1.75×` 破空 ➔ `0.80×` 收劲）与五大骨骼身法（沉肩坠肘、拧腰刺枪、太极圆弧引手、振刀错锋挑飞 3D 武器刚体、踏竹折身）。
-   - **完成标准**：握点零悬空、识破触发蒙皮烘焙青玉残影、全招式无缝收刀零首帧闪回。
+1. **构建纯软件 2D 像素侠客剪影、Verlet 衣袂与三兵器刀光**
+   - 低分辨率逻辑帧缓冲整数 `3×–4×` 缩放（`imageSmoothingEnabled = false`），部位三阶定向明暗 + 单次扫描 1px 外轮廓与高光侧缘；5 节点 **Verlet 像素衣袂/飘带/枪缨**在顿帧期间仍按真实时间步进飘动（活体顿帧）。
+   - 区分三兵器像素签章：**唐横刀**（细长增厚新月弧光）、**红缨长枪**（直线穿刺枪花与摇曳红缨）、**太极剑**（圆融黑白阴阳气环）；落地沉肩坠肘、拧腰突刺、太极虚实步、错锋振刀与**鲤鱼打挺受身（KipUp）**关键剪影。
+   - **完成标准**：三兵器形态与刀光 1 帧可辨，零模糊亚像素，顿帧期间人定衣动。
 
-2. **实现街霸 6 斗气融合、1f 弹反衰减、太极卸势与白蓝红三角克制**
-   - **1f 瞬发弹反 & 完美招架**：首 **`2f`** 核心窗触发街霸 6 式 `0.22×` 慢镜特写与零硬直反打（`+12~18f` 帧优）；常规 `12f` 宽容弹反在 `0.4s` 滚动空按内严格衰减 **`12f → 6f → 3f`**；气血决定架势回速（**半血 `<=50%` 减半 `0.5×`**）。
-   - **斗气 × 武侠博弈**：命中确认耗真气触发**疾风生冲取消（Drive Rush，动捕步幅突进 `+4f` 帧优）**；**`26f` 浓墨霸体反击（Drive Impact）**高辨识前兆硬扛 2 段普攻并致敌 **`48f` 震跪**；**太极卸势**切向偏转 `65°–85°`（自损 `0`、返还 `60%–75%` 反震）；轻连取消窗派生**切手「识破」（前 `8f`）**；闭环 **`白光普攻 > 红光振刀 > 蓝霸体蓄力 > 白光普攻`**；红危 `22–30f` 前兆供「看破踩剑/踏刃跳踩」。
+2. **落地 1f 弹反衰减、完美格挡、绿冲、太极卸势、看破与振刀闭环**
+   - **`1f` 瞬发弹反 & 完美格挡**：首 `2f` 极窄核心窗触发 `0.22×` 短慢放与零硬直反打；常规 `12f` 宽容窗在 `0.4s` 滚动空按内衰减 **`12f → 6f → 3f`**（仅撤回命中当次按键），连续格挡顿帧收敛在 `2–3f`；气血联动架势回速（**半血 `<=50%` 减半 `0.5×`**）。
+   - **高阶博弈**：命中确认触发**绿冲（Drive Rush）**拖出 Bayer 青芒残影（`+4f` 帧优）；**`26f` 浓墨霸体**扛 2 段致敌震跪；**太极卸势**展开旋转阴阳像素阵，切向偏转 `65°–85°`（自损 `0`、返还 `60%–75%` 反震）；轻连取消窗派生**看破（前 `8f`）**留 Bayer 4×4 青玉半透残影反斩。
+   - **三角克制与终结**：闭环 **`白光普攻 > 红光振刀 > 蓝霸体蓄力 > 白光普攻`**，红光振刀令敌方**像素武器脱手旋转插地**；红危 `22–30f` 前兆接「看破踩剑 / 踏刃跳踩 / 踏步跃斩」；架势满触**一闪朱印处决**（压暗 `35%` + 黑边 + 16 射线集中线 + 朱红像素篆印）。
    - **完成标准**：3×3 三角零支配解，精准节拍 vs 乱按连拍弹反率显著分层。
 
-3. **内聚落地七通道水墨金铁打击感、活体顿帧微颤与 CEDEC 2024『アニメ物理』链**
-   - 统一经 `FeedbackDirector` 调度：**高频拼刀 `2–3f`**、**太极卸势 `4f`**、**破架势/振刀/识破 `8–10f`**（真实时间计时、`mixer.timeScale = 0.02`、1s 滚动 `<= 300ms`）；受创目标叠加 **`55Hz` 活体顿帧微颤**，顿帧期间**绝不冻结腰带/衣袂/剑穗二级弹簧物理链**（`unscaledDeltaTime` 延迟追随）。
-   - 顿帧后首帧顺向击退；水墨 Catmull-Rom 刀轨 + 方向火星（1s 闪光 `<= 3 次`）；连弹金铁泛音 **`+40 cents/次`** + 爆发压 BGM 至 `35%`；3D 相机**仅 Pitch/Yaw `trauma²` 旋转震屏**；`120ms` 真实时间缓冲零吞键。
-   - **完成标准**：切场景无残留慢动作，人定衣动、高频连弹丝滑不卡顿。
+3. **深度整合七通道水墨金铁打击感（单一 `FeedbackDirector`）**
+   - **时间/物理**：拼刀 `2–3f`、卸势 `4f`、看破/振刀/一闪 `8–10f`，真实时间计时且 **1s 滚动 `<= 300ms`（`18f/60f`）**；顿帧后首帧顺向击退 + `55Hz` 活体微颤（碰撞体不动）。
+   - **镜头/视听/输入**：2D 平移+微旋 `trauma²` 震屏（HUD 不动）；金铁泛音连弹 **`+40 cents/次`**（封顶 `+240`）+ 爆发 `120ms` BGM 闪避至 `35%`；**`120ms / 8f`** 真实时间输入缓冲防吞键；**WCAG 全屏闪白 `<= 3 次/s`**；池化像素标签与屏边警戒 `hurtEdge` + 减少震屏/闪光开关。
+   - **完成标准**：切场景自动复原 `timeScale`，高频连弹丝滑不卡顿且零吞键。
 
-4. **执行 CLI 决斗模拟与 E1–E8 一站式验收**
+4. **执行 CLI 决斗模拟与 `OFF vs ON` / E1–E8 对比验收**
    ```bash
    python scripts/wuxia_parry_duel_sim.py --self-test --format md
    python scripts/wuxia_parry_duel_sim.py --self-test --format json
    ```
-   - 对照 `references/deflect-taiji-and-weapon-counter.md` 第 10.2 节逐项打分 E1–E8（AI 自评封顶 `4.5`，`5.0` 留真人实机确认），脚本退出码必须为 `0`。
+   - 对照 `references/deflect-taiji-and-weapon-counter.md` 第 7.2 节逐项核验 `OFF vs ON` 差异与 E1–E8（AI 封顶 `4.5`，`5.0` 留真人实机确认），脚本退出码必须为 `0`。

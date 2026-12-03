@@ -1,4 +1,4 @@
-// XianxiaSwordArray - Phaser / Three.js Browser ES Module Reference Implementation
+// XianxiaSwordArray - Phaser / 2D Canvas Browser ES Module Reference Implementation
 // Implements 1..36 instanced flying-sword formations (Liangyi Guard / Zhuxian Rain / Suoyao Cage),
 // high-frequency hit-feel budget limiter (first sword 2f, rest 0f; <=300ms/s hitstop; <=3 flashes/s),
 // cross-realm oppression shatter via perfect-dodge golden afterimages, and Fa Tian Xiang Di avatar FSM.

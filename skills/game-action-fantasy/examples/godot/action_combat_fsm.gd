@@ -1,6 +1,6 @@
 # ActionCombatFSM - Godot 4 (GDScript 2.0) Reference Implementation
-# Medieval Zweihander 5-state skeletal FSM (Attack / Quickstep & Tucked Roll / Half-Sword Block /
-# 45-deg Deflect / Guard & Two-Stage Lethal Counter) + self-contained 7-channel 3D hit-feel closed loop.
+# Medieval Zweihander 5-state FSM (Attack / Quickstep & Tucked Roll / Half-Sword Block /
+# 45-deg Deflect / Guard & Two-Stage Lethal Counter) + self-contained 7-channel 2D pixel hit-feel closed loop.
 # Note: Authored against Godot 4.x GDScript 2.0 API; verify in an empty scene upon integration.
 class_name ActionCombatFSM
 extends RefCounted
@@ -421,7 +421,7 @@ func _build_feedback(tier: String, hitstop_f: int, trauma_add: float, sfx_layer:
 	return {
 		"tier": tier,
 		"hitstop_frames": hitstop_f,
-		"camera_shake_mode": "3d_pitch_yaw_only",
+		"camera_shake_mode": "2d_translate_only",
 		"trauma_add": trauma_add,
 		"flash_allowed": allow_flash(),
 		"flash_style": "rim_side_light" if is_large_boss else "brief_white_1_2f",

@@ -1,6 +1,6 @@
 // ActionCombatFSM - Unity (C#) Reference Implementation
-// Medieval Zweihander 5-state skeletal FSM (Attack / Quickstep & Tucked Roll / Half-Sword Block /
-// 45-deg Deflect / Guard & Two-Stage Lethal Counter) + self-contained 7-channel 3D hit-feel closed loop.
+// Medieval Zweihander 5-state FSM (Attack / Quickstep & Tucked Roll / Half-Sword Block /
+// 45-deg Deflect / Guard & Two-Stage Lethal Counter) + self-contained 7-channel 2D pixel hit-feel closed loop.
 // Note: Authored as engine-agnostic C# for Unity 6 / .NET; verify in an empty scene upon integration.
 using System;
 using System.Collections.Generic;
@@ -38,7 +38,7 @@ namespace GameDevGuide.ActionFantasy
     {
         public string Tier = "light";
         public int HitstopFrames;
-        public string CameraShakeMode = "3d_pitch_yaw_only";
+        public string CameraShakeMode = "2d_translate_only";
         public double TraumaAdd;
         public bool FlashAllowed = true;
         public string FlashStyle = "brief_white_1_2f";

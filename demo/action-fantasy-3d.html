@@ -434,6 +434,26 @@
     padding: 3px 6px;
   }
 
+  /* 加载蒙层（GLB 就绪并渲染首帧后立即隐藏） */
+  .loading-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(9, 12, 22, 0.88);
+    color: #f4c867;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    transition: opacity 0.2s;
+  }
+  .loading-mask.hidden { opacity: 0; pointer-events: none; display: none; }
+  .loading-mask small { color: #96aad0; font-size: 11px; font-weight: 600; }
+
   /* 3D 投影池化伤害飘字 */
   .dmg-pool {
     position: absolute;
@@ -687,7 +707,7 @@
 <body class="dark">
 <header>
   <div class="brand">
-    <h1>中世纪双手大剑 3D 动作与打击感实验室 <small>18 关节双骑士骨骼 × 左手二骨解析 IK × 7 套 HEMA 剑术动作 × 原生内聚七通道</small></h1>
+    <h1>中世纪双手大剑 3D 动作与打击感实验室 <small>65 骨真蒙皮双骑士 × 51 实拍骨骼剪辑 × CC0 哥特圣殿 GLB × 原生内聚七通道</small></h1>
     <div class="links">
       <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -735,7 +755,7 @@
   <section class="stage-col">
     <div class="canvas-frame">
       <div class="stage-bar">
-        <div class="stage-title" id="stageTitle">哥特圣殿遗迹 · 银钢红金大剑骑士 vs 黑铁重剑冠军骑士（Zweihänder 2.25m + 实时左手 2-Bone IK）</div>
+        <div class="stage-title" id="stageTitle">哥特圣殿遗迹 · 圣堂银钢红金重剑骑士 vs 黑曜熔火暗黑重剑骑士（SkinnedMesh + Claymore + PBR PMREM）</div>
         <div class="stage-badges">
           <span class="badge" id="modeBadge">实战自由对决</span>
           <span class="badge gold" id="speedBadge">1.0× 原速</span>
@@ -744,14 +764,18 @@
 
       <div class="viewport-wrap" id="viewportWrap">
         <canvas id="glCanvas"></canvas>
+        <div class="loading-mask" id="loadingMask">
+          <span>⚔ 正在加载 65 骨蒙皮骑士与哥特圣殿 GLB 资产…</span>
+          <small>ual_combat_rig.glb · Claymore · Helmet1/3 · Arch · Candelabrum · Banner</small>
+        </div>
 
         <div class="hud-overlay">
           <div class="orbit-hint">左键360°环绕 · 右键格挡</div>
 
           <div class="boss-hud">
             <div class="boss-head">
-              <div class="boss-name">黑铁重剑冠军骑士 · BLACK IRON CHAMPION</div>
-              <div class="boss-state-tag" id="bossStateTag">高架对峙 Vom Tag</div>
+              <div class="boss-name">黑曜熔火暗黑重剑骑士 · OBSIDIAN DARK KNIGHT</div>
+              <div class="boss-state-tag" id="bossStateTag">持剑戒备 Sword_Idle</div>
             </div>
             <div class="bar-track">
               <div class="bar-trail" id="bossHpTrail"></div>
@@ -836,8 +860,8 @@
         <button class="ench-btn ice" id="enchIceBtn" type="button">❄️ 霜冻附魔</button>
       </div>
       <div class="ik-box" id="ikStatusBox">
-        左手二骨解析 IK：<b>锁定配重球 Pommel</b>（挥砍/高架/偏斜）<br/>
-        进入半剑格挡或两段贯穿反击时自动平滑切换至 <b>中段未开刃 Ricasso</b>！
+        真 3D 蒙皮骨骼状态：<b>65 骨 SkinnedMesh + AnimationMixer</b><br/>
+        当前动作剪辑：<b id="activeClipText">Sword_Idle</b> · Catmull-Rom 刀光丝带与蒙皮残影已就绪
       </div>
     </div>
 
@@ -886,8 +910,8 @@
           <div class="v ok" id="mFlash">0 / 3 s⁻¹</div>
         </div>
         <div class="metric">
-          <div class="k">左手 IK / 对手状态</div>
-          <div class="v" id="mIkState">配重球 · 对峙</div>
+          <div class="k">蒙皮剪辑 / 对手状态</div>
+          <div class="v" id="mIkState">Sword_Idle · 对峙</div>
         </div>
       </div>
     </div>
@@ -901,7 +925,6 @@
   </aside>
 </main>
 
-<script src="./vendor/three.min.js"></script>
-<script src="./engine/action_fantasy_3d.js"></script>
+<script type="module" src="./engine/action_fantasy_3d.js"></script>
 </body>
 </html>

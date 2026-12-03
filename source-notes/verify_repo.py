@@ -7,7 +7,7 @@ verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本：
   3. 12 份 field-cases-*.md 实战经验零丢失检查（总计 >= 1730 条，支持 --source-zip 逐类核验）
   4. 24 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
   5. 11 个可执行 CLI 脚本存在性与语法检查
-  6. 4 个 HTML 交互实验室与离线 demo/vendor/three.min.js 存在性检查
+  6. 4 个 HTML 交互实验室、离线 Three.js ES 模块依赖、rig_loader.js 与 16 份 CC0 .glb 3D 资产（总计 < 8 MB）存在性与合法性检查
   7. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
   8. 11 张多帧 GIF + 1 张实验室截图 + 30 张浅/深双套高清图解 PNG 存在性与尺寸检查
 """
@@ -135,8 +135,35 @@ REQUIRED_LAB_FILES: list[str] = [
     "demo/action-fantasy-3d.html",
     "demo/action-wuxia-3d.html",
     "demo/action-xianxia-3d.html",
-    "demo/vendor/three.min.js",
+    "demo/engine/rig_loader.js",
+    "demo/vendor/three.module.min.js",
+    "demo/vendor/GLTFLoader.js",
+    "demo/vendor/SkeletonUtils.js",
+    "demo/vendor/BufferGeometryUtils.js",
+    "demo/vendor/LICENSE-three.txt",
+    "demo/assets/models/ATTRIBUTION.md",
 ]
+
+REQUIRED_GLB_FILES: list[str] = [
+    "ual_combat_rig.glb",
+    "Arch.glb",
+    "Armor_Black.glb",
+    "Armor_Golden.glb",
+    "Armor_Metal.glb",
+    "Banner.glb",
+    "Candelabrum_tall.glb",
+    "Claymore.glb",
+    "Helmet1.glb",
+    "Helmet2.glb",
+    "Helmet3.glb",
+    "Katana.glb",
+    "Rock1.glb",
+    "Rock2.glb",
+    "ShoulderPads.glb",
+    "Sword.glb",
+]
+
+MAX_GLB_TOTAL_BYTES = 8 * 1024 * 1024  # 8 MB hard cap
 
 TAGGED_BULLET_RE = re.compile(r"^\s*- \[(?:要求|否决|坑|做法|流程|默认)\]", re.MULTILINE)
 FENCE_RE = re.compile(r"```[\s\S]*?```", re.MULTILINE)
@@ -478,6 +505,33 @@ def check_images_and_pages() -> None:
                 errors.append(f"[DIAGRAM] Cannot open images/diagrams/{theme}/{fname}: {exc}")
 
 
+def check_glb_assets() -> tuple[int, int]:
+    models_dir = ROOT / "demo" / "assets" / "models"
+    if not models_dir.is_dir():
+        errors.append("[GLB] Missing demo/assets/models/ directory")
+        return 0, 0
+
+    for fname in REQUIRED_GLB_FILES:
+        p = models_dir / fname
+        if not p.is_file() or p.stat().st_size < 1024:
+            errors.append(f"[GLB] Missing or tiny GLB asset: demo/assets/models/{fname}")
+            continue
+        header = p.read_bytes()[:4]
+        if header != b"glTF":
+            errors.append(
+                f"[GLB] Invalid binary glTF magic {header!r} in demo/assets/models/{fname}"
+            )
+
+    all_glbs = sorted(models_dir.glob("*.glb"))
+    total_bytes = sum(p.stat().st_size for p in all_glbs)
+    if total_bytes >= MAX_GLB_TOTAL_BYTES:
+        errors.append(
+            f"[GLB] Total size of demo/assets/models/*.glb is {total_bytes / (1024 * 1024):.2f} MB "
+            f"(>= {MAX_GLB_TOTAL_BYTES / (1024 * 1024):.0f} MB limit)"
+        )
+    return len(all_glbs), total_bytes
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Automated quality gate for game-dev-guide repository."
@@ -497,6 +551,7 @@ def main() -> None:
     check_cli_scripts()
     check_markdown_links()
     check_images_and_pages()
+    glb_count, glb_bytes = check_glb_assets()
 
     if errors:
         print(f"[FAIL] Repository gate failed with {len(errors)} error(s):")
@@ -510,7 +565,7 @@ def main() -> None:
         f"15 self-contained skills (<=60 lines, strict frontmatter), "
         f"{total_entries} field-case entries{zip_note}, "
         "24 byte-synced engine examples, 11 valid CLI scripts, "
-        "4 HTML labs + vendor three.min.js, "
+        f"4 HTML labs + Three.js ES modules + rig_loader + {glb_count} CC0 GLB models ({glb_bytes / (1024 * 1024):.2f} MB < 8 MB), "
         "0 broken Markdown links/anchors, 42 valid visual assets (30 PNG diagrams + 11 multi-frame GIFs + 1 lab screenshot)."
     )
 

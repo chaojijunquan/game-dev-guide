@@ -11,6 +11,7 @@
 5. [跨境界威压公式与完美闪避越级破局](#5-跨境界威压公式与完美闪避越级破局)
 6. [九重天劫渡劫斩雷与法天象地巨神缩放](#6-九重天劫渡劫斩雷与法天象地巨神缩放)
 7. [原生七通道高频限流引擎、E1–E8 验收与反模式](#7-原生七通道高频限流引擎e1e8-验收与反模式)
+8. [真 3D 仙侠骨骼施法、真飞剑 InstancedMesh 与法相变身管线（严禁锥形积木人）](#8-真-3d-仙侠骨骼施法真飞剑-instancedmesh-与法相变身管线严禁锥形积木人)
 
 ---
 
@@ -149,3 +150,50 @@
 | 36 剑各自建刚体节点与独立音源 | Draw Call、物理与音频通道爆炸掉帧 | `InstancedMesh`/MultiMesh 单批次 + 3 组交错扫掠 + 五声音阶 `40ms` 节流 |
 | 跨境界直接强制 `miss` 或 99% 减伤 | 动作游戏沦为数值挂机，失去操作成就感 | 威压减伤封顶 `75%` + 完美闪避金色残影叠「破境心剑」击穿威压 |
 | 法天象地只放大模型不改骨骼/前摇/低频 | 像放大手办，毫无巨神压迫感 | 骨架 `2.6–3.0×` + 臂长 `2.4×` + 前摇 `1.35×` + `40–70Hz` 低频压 BGM `35%` |
+| 用圆锥/圆柱几何体拼凑道袍小人或长方体冒充飞剑 | 失真粗糙、毫无肢体发力与动作教学价值 | 必须加载标准蒙皮 `.glb` 骨架与真实 3D 武器 `.glb` 抽取 `InstancedMesh`（见第 8 节） |
+
+---
+
+## 8. 真 3D 仙侠骨骼施法、真飞剑 InstancedMesh 与法相变身管线（严禁锥形积木人）
+
+> **硬性视觉底线**：严禁在 3D 修仙动作游戏、原型验证或可玩教学实验室中用 `ConeGeometry`、`CylinderGeometry`、`SphereGeometry` 拼凑圆锥道袍积木人或用拉伸方盒充当飞剑。所有角色必须基于标准蒙皮 `.glb`（如 67 骨 UE5/Godot 比例骨架 + CC0 武器/发冠/肩甲挂件）驱动，并通过真实 `AnimationMixer` 与实例化网格落地。
+
+### 8.1 角色蒙皮克隆与 `AnimationClip` 帧表绑定
+
+- **多角色独立骨架**：加载核心蒙皮 `.glb` 后，严禁直接 `.clone()` 导致多角色共享同一套骨骼矩阵；必须调用 `SkeletonUtils.clone(gltf.scene)` 为剑修主角、妖尊 Boss 与法相各自派生独立 `Skeleton` 与 `AnimationMixer`。
+- **关键仙侠动作 Clip 映射与 `timeScale` 帧表同步**：
+  令动作表目标时长为 $F_{\text{target}}$（单位：60fps 帧），则统一换算公式为：
+  $$\text{timeScale} = \frac{\text{clip.duration} \times 60}{F_{\text{target}}}$$
+
+| 仙侠战斗态 | 推荐标准 `AnimationClip` 绑定 | 过渡淡入（`fade`） | 工程要点 |
+| --- | --- | ---: | --- |
+| **近身剑诀连斩 / 待机** | `Sword_Idle`、`Sword_Light_A/B/C`、`Sword_Regular_Combo` | `0.08–0.12s` | 武器挂 `hand_r` 骨骼，每帧采样 `bladeBase` / `bladeTip` 生成 Catmull-Rom 灵气刀光丝带 |
+| **单手掐诀剑指（引阵/切阵）** | `Spell_Simple_Enter` → `Spell_Simple_Idle_Loop` → `Spell_Simple_Shoot` | `0.08s` | 前 `8f` 出剑指即脱手指挥 36 剑切换两仪/诛仙/锁妖阵，不锁死下肢位移 |
+| **双手结印（八卦大阵/万剑归宗）** | `Spell_Double_Enter` → `Spell_Double_Idle_Loop` → `Spell_Double_Shoot_Loop` | `0.10s` | 配合地面八卦贴花展开与高空 36 剑聚阵蓄势 `16f` 落点预警 |
+| **缩地成寸（6f 完美闪避）** | `Dodge_Left` / `Dodge_Right` / `BackFlip` | `0.05s` | 闪避瞬间立即触发蒙皮姿态烘焙生成静态金色残影（见 8.3） |
+| **法天象地（巨神变身 + 覆地重砸）** | `MonsterTransformation` → `Sword_GroundPound` | `0.12s` | `MonsterTransformation` 驱动 `0.45s` 法相放大至 `2.6–3.0×` 与相机拉远 `2.4×`，衔接 `Sword_GroundPound`（`1.35×` 慢前摇、`8–10f` 顿帧） |
+
+- **骨骼顶点级真实顿帧**：命中顿帧期间将对应参战对象的 `mixer.timeScale = 0.02`（绝不置 `0` 防止物理/动画状态除零），由真实时间计时器 + 递增 ID 恢复，确保顿帧期间 `120ms` 输入缓冲、相机衰减与五声音阶音频淡出不受冻结。
+
+### 8.2 从真实 3D 飞剑 `.glb` 抽取 `BufferGeometry` 构建单批次 36 剑 `InstancedMesh`
+
+1. **提取与规范化网格**：加载真实 CC0 飞剑 `.glb`（如 `Sword.glb` 或 `Katana.glb`），递归收集其全部子 `Mesh`，调用 `mesh.updateWorldMatrix(true, false)` 将局部层级变换烘焙到克隆后的 `BufferGeometry`，用 `BufferGeometryUtils.mergeGeometries` 合并为单一非索引/对齐几何体；统一将剑柄置于原点、剑尖指向 `+Z`（或 `+Y`）、归一化剑身长度并清除冗余属性。
+2. **单 Draw Call 36 剑实例池**：
+   - Three.js：`const swordArrayMesh = new THREE.InstancedMesh(mergedSwordGeo, glowSwordMat, 36)`，启用 `instanceColor` 区分三阵灵力色（两仪青金 / 诛仙紫金 / 锁妖赤焰），每帧仅更新 `36` 个 `Matrix4` 并标记 `instanceMatrix.needsUpdate = true`；
+   - Godot 4：`MultiMeshInstance3D` 设 `instance_count = 36` 并绑定飞剑 `ArrayMesh`；
+   - Unity：`Graphics.DrawMeshInstanced(swordMesh, 0, swordMat, matrices36)`。
+3. **挂件对位铁律**：头冠/头盔挂 `head` 骨、肩甲挂 `clavicle_l/r` 或 `upperarm_l/r`、手持主剑挂 `hand_r` 骨并做实机近景校准——**剑柄必须牢握右手掌心、剑锋顺小臂自然延伸、发冠/肩甲居中贴合不悬空不穿模**。
+
+### 8.3 缩地成寸蒙皮姿态烘焙：金色菲涅尔法身残影池
+
+- **严禁给残影挂活跃骨架**：若直接克隆整套 `SkinnedMesh + AnimationMixer` 做残影，每次闪避都会倍增蒙皮矩阵计算与 GC 压力。
+- **静态顶点烘焙流程（`GhostAfterimagePool`）**：
+  1. 预分配固定 `3–4` 个静态 `Mesh` 槽位（对象池硬上限，零运行时堆分配）；
+  2. 在 `6f` 完美闪避触发帧，遍历主角 `SkinnedMesh` 顶点，调用 `skinnedMesh.applyBoneTransform(i, tempVec)`（或等效蒙皮矩阵求值）将**当前帧实时骨骼姿态**写入池中静态 `BufferGeometry` 的 `position` 属性；
+  3. 同步角色当前世界矩阵，套用**金色菲涅尔半透明着色器/自发光材质**（`transparent: true`, `depthWrite: false`, `blending: THREE.AdditiveBlending`），保持 `1.2s` 清晰雕塑折身姿态（前 `0.4s` 吸引敌方连段朝向，尾段 `opacity` 平滑衰减并释放一道破罡反击剑气）。
+
+### 8.4 光影质感与本地离线运行门禁
+
+- **PBR 金属/玉石打光**：开启 `renderer.toneMapping = THREE.ACESFilmicToneMapping`，用 `PMREMGenerator` 从程序化天穹/云海环境贴图生成 `scene.environment`，确保金甲、玉石八卦台与 36 柄灵剑具备真实反射高光，而非死灰无光漫反射。
+- **规避 `file://` CORS 拦截**：加载外部 `.glb` 资产必须通过本地 HTTP 服务（如 `python -m http.server 8080`）或线上静态站点访问；若检测到 `location.protocol === 'file:'`，页面必须弹出清晰指引与一键在线入口，严禁静默黑屏报错。
+- **实机近景三项肉眼核验**：接入后必须在 `Sword_Idle`、`Spell_Simple_Shoot`、`MonsterTransformation` / `Sword_GroundPound` 三态拍近景截图确认：① 蒙皮变形无撕裂塌陷；② 手持剑柄握紧掌心且 36 剑尖朝向与飞行轨迹一致；③ 头冠/肩甲居中贴合无悬空穿插。

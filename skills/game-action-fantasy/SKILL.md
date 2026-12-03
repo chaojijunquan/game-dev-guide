@@ -13,14 +13,14 @@ description: >-
 目标：开箱整合**中世纪双手大剑五态骨骼曲线 + 60fps 帧承诺 + 120ms 真实时间缓冲 + 4.5s 韧性破防 + 七通道 3D 打击感闭环**，做到重兵有势、格挡偏斜分明、零吞键零眩晕。
 
 参考与工具（按需读）：
-- 五态骨骼姿态、60fps 帧表、魔武连携与七通道 E1–E8 配方：[`references/frame-data-poise-and-spellblade.md`](references/frame-data-poise-and-spellblade.md)
+- 五态骨骼、3D 蒙皮 `.glb`/`AnimationMixer` 管线与七通道 E1–E8 配方：[`references/frame-data-poise-and-spellblade.md`](references/frame-data-poise-and-spellblade.md)
 - 招式表、五态骨骼与打击感静态审计 CLI：[`scripts/action_frame_poise_auditor.py`](scripts/action_frame_poise_auditor.py)
 - 五态状态机与七通道事件代码：[`examples/godot/`](examples/godot/)、[`examples/phaser/`](examples/phaser/)、[`examples/unity/`](examples/unity/)
 
 ## 施工步骤
 
-1. **落地中世纪双手大剑五态骨骼姿态与 60fps 状态机**
-   按 [`references/frame-data-poise-and-spellblade.md`](references/frame-data-poise-and-spellblade.md) 接入 `ActionCombatFSM` 五大差异化状态：
+1. **落地真 3D 蒙皮骨骼管线与中世纪双手大剑五态状态机**
+   严禁用 `BoxGeometry`/`CylinderGeometry` 拼凑积木火柴人；加载标准蒙皮 `.glb`（67 骨人形骨架 + `SkeletonUtils.clone` + `PMREMGenerator`/`ACESFilmicToneMapping` 打光），按 `timeScale` 同步公式将动捕片段绑定到 `ActionCombatFSM` 五大状态：
    - **大剑攻击**：斜劈 Zornhau（腰胯先于双肩拧转 `3–4f`）→ 逆撩 Unterhau → 横扫 + 蓄力过顶霸体砸地；`Startup >= 4f`，快慢刀下劈加速前兆 `>= 3–5f`。
    - **闪避**：`11f` 压重心垫步侧滑（Quickstep，`f3..f13`）与 `13f` 收颚曲膝斜肩团身翻滚（Tucked Roll，`f4..f16`，禁木板直立空翻）。
    - **格挡（Block）**：持续半剑横架（右手握柄 + 左手铁手甲托剑脊 Ricasso），减伤 `85%`、耗耐力、受击双肘缓冲后缩 + 擦火星滑退 `0.45m`、开 `18f` 防反窗。

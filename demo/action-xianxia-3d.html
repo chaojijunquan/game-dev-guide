@@ -20,14 +20,32 @@
     --green: #72f0a5;
     --header-bg: linear-gradient(180deg, #111a31 0%, #090e1c 100%);
     --nav-bg: #0c1223;
+    --body-bg: radial-gradient(circle at 30% 0%, #14223d 0%, #080d1a 55%);
+  }
+  body.light {
+    --bg: #f3f6fc;
+    --panel: #ffffff;
+    --panel2: #ecf1fa;
+    --line: #c4d1e8;
+    --text: #141c2f;
+    --muted: #4f6284;
+    --gold: #a96a00;
+    --jade: #0a7a8e;
+    --violet: #683dc4;
+    --crimson: #c72844;
+    --green: #167a42;
+    --header-bg: linear-gradient(180deg, #ffffff 0%, #edf2fb 100%);
+    --nav-bg: #e9eff9;
+    --body-bg: radial-gradient(circle at 30% 0%, #ffffff 0%, #edf2fa 60%);
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: radial-gradient(circle at 30% 0%, #14223d 0%, var(--bg) 55%);
+    background: var(--body-bg);
     color: var(--text);
     font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    transition: background 0.15s, color 0.15s;
   }
   header {
     display: flex;
@@ -78,23 +96,24 @@
   .header-right {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     flex-wrap: wrap;
   }
   .pill-btn {
     font: inherit;
-    font-size: 12px;
+    font-size: 11.8px;
     font-weight: 800;
     color: var(--text);
     background: var(--panel);
     border: 1.8px solid var(--line);
     border-radius: 7px;
-    padding: 6px 11px;
+    padding: 6px 10px;
     cursor: pointer;
     transition: all 0.12s;
   }
   .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
-  .pill-btn.on { border-color: var(--green); color: var(--green); background: rgba(114, 240, 165, 0.1); }
+  .pill-btn.on { border-color: var(--green); color: var(--green); background: rgba(114, 240, 165, 0.12); }
+  .pill-btn.slow-on { border-color: var(--jade); color: var(--jade); background: rgba(92, 230, 223, 0.14); }
   .pill-btn.demo-on { border-color: var(--gold); color: #0c1220; background: var(--gold); }
 
   nav.labs-bar {
@@ -126,7 +145,7 @@
   .lab-link.active {
     border-color: var(--gold);
     color: var(--gold);
-    background: linear-gradient(180deg, #1d2948 0%, #141d35 100%);
+    background: var(--panel2);
     box-shadow: 0 0 12px rgba(245, 204, 102, 0.22);
   }
   .kbd-strip {
@@ -134,7 +153,7 @@
     align-items: center;
     gap: 6px;
     flex-wrap: wrap;
-    font-size: 11.5px;
+    font-size: 11.4px;
     color: var(--muted);
   }
   .kbd {
@@ -144,13 +163,13 @@
     border: 1.2px solid var(--line);
     color: var(--gold);
     font-weight: 800;
-    font-size: 11px;
+    font-size: 10.8px;
     font-family: Consolas, monospace;
   }
 
   main {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 356px;
+    grid-template-columns: minmax(0, 1fr) 360px;
     gap: 15px;
     padding: 14px 20px 26px;
     max-width: 1380px;
@@ -169,7 +188,7 @@
     display: flex;
     flex-direction: column;
     gap: 9px;
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
   }
   .stage-bar {
     display: flex;
@@ -198,13 +217,13 @@
   .stage-actions { display: flex; gap: 5px; flex-wrap: wrap; }
   .act-btn {
     font: inherit;
-    font-size: 11.6px;
+    font-size: 11.4px;
     font-weight: 800;
     color: var(--text);
     background: var(--panel2);
     border: 1.5px solid var(--line);
     border-radius: 6px;
-    padding: 5px 9px;
+    padding: 5px 8px;
     cursor: pointer;
     transition: all 0.1s;
   }
@@ -214,14 +233,10 @@
   .act-btn.ult {
     border-color: var(--violet);
     color: #efe2ff;
-    background: linear-gradient(135deg, rgba(145, 92, 255, 0.32), rgba(245, 204, 102, 0.22));
+    background: linear-gradient(135deg, rgba(145, 92, 255, 0.34), rgba(245, 204, 102, 0.24));
   }
+  body.light .act-btn.ult { color: #3a1a78; }
   .act-btn.ult:hover { border-color: var(--gold); color: var(--gold); }
-  .act-btn.active {
-    background: var(--gold);
-    color: #0b1120;
-    border-color: var(--gold);
-  }
 
   .viewport-wrap {
     position: relative;
@@ -231,14 +246,34 @@
     border-radius: 8px;
     overflow: hidden;
     border: 1.5px solid #354b7a;
-    background: #060a14;
+    background: #070b17;
     user-select: none;
+    cursor: grab;
   }
+  .viewport-wrap.dragging { cursor: grabbing; }
   #xianxiaCanvas {
     display: block;
     width: 100%;
     height: 100%;
   }
+
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: rgba(8, 12, 24, 0.92);
+    color: #f5cc66;
+    font-size: 13.5px;
+    font-weight: 800;
+    transition: opacity 0.25s ease;
+  }
+  .loading-overlay small { color: #8ea5cf; font-size: 11.5px; font-weight: 600; }
+  .loading-overlay.hidden { opacity: 0; pointer-events: none; }
 
   /* 防光敏紫金边缘辉光层（替代全屏死白闪屏，WCAG 2.3.1 <=3次/秒） */
   .edge-glow {
@@ -260,16 +295,17 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 12px 14px;
+    padding: 11px 13px;
   }
   .boss-hud {
     align-self: center;
     width: min(520px, 84%);
-    background: rgba(9, 14, 28, 0.74);
+    background: rgba(9, 14, 28, 0.76);
     border: 1px solid rgba(182, 136, 255, 0.45);
     border-radius: 8px;
     padding: 7px 11px;
     backdrop-filter: blur(4px);
+    color: #f0f5ff;
   }
   .boss-top {
     display: flex;
@@ -281,9 +317,9 @@
     font-weight: 900;
   }
   .boss-name { color: #e8d8ff; letter-spacing: 0.4px; }
-  .boss-name em { font-style: normal; color: var(--violet); font-size: 11px; margin-left: 5px; }
+  .boss-name em { font-style: normal; color: #c49dff; font-size: 11px; margin-left: 5px; }
   .pressure-tag {
-    font-size: 10.8px;
+    font-size: 10.6px;
     font-weight: 800;
     padding: 2px 7px;
     border-radius: 99px;
@@ -294,7 +330,7 @@
   .pressure-tag.broken {
     border-color: rgba(114, 240, 165, 0.7);
     background: rgba(29, 128, 76, 0.34);
-    color: var(--green);
+    color: #72f0a5;
   }
   .pressure-tag.warning {
     border-color: rgba(255, 105, 128, 0.85);
@@ -303,7 +339,7 @@
   }
   .bar-track {
     position: relative;
-    height: 11px;
+    height: 10px;
     border-radius: 5px;
     background: rgba(255, 255, 255, 0.08);
     overflow: hidden;
@@ -325,7 +361,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 10.8px;
+    font-size: 10.6px;
     color: #d6c3ff;
     font-weight: 800;
   }
@@ -344,16 +380,16 @@
 
   .center-banner {
     position: absolute;
-    top: 84px;
+    top: 82px;
     left: 50%;
     padding: 4px 14px;
     border-radius: 99px;
-    font-size: 12.6px;
+    font-size: 12.2px;
     font-weight: 900;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.5px;
     white-space: nowrap;
     color: #fff6da;
-    background: linear-gradient(90deg, rgba(14, 22, 44, 0.25), rgba(18, 28, 56, 0.86) 20%, rgba(18, 28, 56, 0.86) 80%, rgba(14, 22, 44, 0.25));
+    background: linear-gradient(90deg, rgba(14, 22, 44, 0.25), rgba(18, 28, 56, 0.88) 20%, rgba(18, 28, 56, 0.88) 80%, rgba(14, 22, 44, 0.25));
     border-top: 1px solid rgba(245, 204, 102, 0.72);
     border-bottom: 1px solid rgba(92, 230, 223, 0.58);
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
@@ -373,8 +409,8 @@
     gap: 10px;
   }
   .player-hud {
-    width: 268px;
-    background: rgba(9, 14, 28, 0.74);
+    width: 264px;
+    background: rgba(9, 14, 28, 0.76);
     border: 1px solid rgba(92, 230, 223, 0.42);
     border-radius: 8px;
     padding: 7px 10px;
@@ -382,6 +418,7 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+    color: #f0f5ff;
   }
   .stat-line {
     display: flex;
@@ -390,7 +427,7 @@
     font-size: 11px;
     font-weight: 800;
   }
-  .stat-line span.lbl { width: 42px; color: var(--muted); }
+  .stat-line span.lbl { width: 40px; color: #9eb5dd; }
   .stat-line .mini-track {
     flex: 1;
     height: 7px;
@@ -402,28 +439,42 @@
   .mini-fill.qi { height: 100%; background: linear-gradient(90deg, #2798cf, #5ce6df); }
   .mini-fill.dao { height: 100%; background: linear-gradient(90deg, #d99528, #f5cc66 65%, #fff0b8); }
   .stat-line b {
-    width: 44px;
+    width: 42px;
     text-align: right;
     font-family: Consolas, monospace;
-    color: var(--text);
-    font-size: 10.8px;
+    color: #f0f5ff;
+    font-size: 10.6px;
   }
 
   .array-pill-hud {
-    background: rgba(9, 14, 28, 0.76);
+    background: rgba(9, 14, 28, 0.78);
     border: 1px solid rgba(245, 204, 102, 0.5);
     border-radius: 8px;
     padding: 6px 10px;
-    font-size: 11.4px;
+    font-size: 11.2px;
     font-weight: 800;
-    color: var(--gold);
+    color: #f5cc66;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 3px;
     backdrop-filter: blur(4px);
   }
-  .array-pill-hud small { color: var(--jade); font-size: 10.6px; font-weight: 700; }
+  .array-pill-hud small { color: #5ce6df; font-size: 10.4px; font-weight: 700; }
+
+  .cam-tip {
+    position: absolute;
+    left: 13px;
+    bottom: 86px;
+    font-size: 10.2px;
+    font-weight: 700;
+    color: rgba(215, 232, 255, 0.78);
+    background: rgba(9, 14, 28, 0.6);
+    border: 1px solid rgba(92, 230, 223, 0.25);
+    padding: 2px 8px;
+    border-radius: 99px;
+    pointer-events: none;
+  }
 
   /* 3D 投影对象池化飘字层 */
   .float-layer {
@@ -481,8 +532,8 @@
     padding: 6px 8px;
   }
   .metric.wide { grid-column: 1 / -1; }
-  .metric .k { font-size: 10.8px; color: var(--muted); display: flex; justify-content: space-between; }
-  .metric .v { font-size: 13px; font-weight: 900; color: var(--gold); margin-top: 2px; font-family: Consolas, monospace; }
+  .metric .k { font-size: 10.6px; color: var(--muted); display: flex; justify-content: space-between; gap: 4px; }
+  .metric .v { font-size: 12.6px; font-weight: 900; color: var(--gold); margin-top: 2px; font-family: Consolas, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .metric .v.good { color: var(--green); }
   .metric .v.jade { color: var(--jade); }
   .metric .v.violet { color: var(--violet); }
@@ -490,7 +541,7 @@
     margin-top: 4px;
     height: 6px;
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(128, 150, 190, 0.18);
     overflow: hidden;
   }
   .budget-fill {
@@ -509,15 +560,15 @@
     text-align: center;
     padding: 4px 2px;
     border-radius: 5px;
-    font-size: 11px;
+    font-size: 10.8px;
     font-weight: 800;
-    background: rgba(255, 255, 255, 0.05);
+    background: rgba(128, 150, 190, 0.09);
     border: 1px solid var(--line);
     color: var(--muted);
     transition: all 0.08s;
   }
   .penta-note.lit {
-    background: rgba(245, 204, 102, 0.24);
+    background: rgba(245, 204, 102, 0.26);
     border-color: var(--gold);
     color: var(--gold);
     transform: translateY(-1px);
@@ -546,7 +597,7 @@
   .form-btn.active {
     border-color: var(--gold);
     color: var(--gold);
-    background: rgba(245, 204, 102, 0.14);
+    background: rgba(245, 204, 102, 0.15);
   }
   .skill-grid {
     display: grid;
@@ -555,7 +606,7 @@
   }
   .skill-btn {
     font: inherit;
-    font-size: 11.6px;
+    font-size: 11.4px;
     font-weight: 800;
     padding: 7px 8px;
     border-radius: 7px;
@@ -573,7 +624,7 @@
     font-size: 10px;
     padding: 1px 5px;
     border-radius: 4px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(128, 150, 190, 0.15);
     color: var(--jade);
     font-family: Consolas, monospace;
   }
@@ -585,23 +636,23 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    font-size: 11.4px;
+    font-size: 11.2px;
     color: var(--muted);
-    max-height: 112px;
+    max-height: 104px;
     overflow-y: auto;
   }
   .log-list li {
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(128, 150, 190, 0.06);
     border-left: 2.5px solid var(--jade);
     padding: 3px 7px;
     border-radius: 0 4px 4px 0;
     line-height: 1.4;
   }
-  .log-list li.gold { border-left-color: var(--gold); color: #f6e7be; }
-  .log-list li.violet { border-left-color: var(--violet); color: #e2d0ff; }
+  .log-list li.gold { border-left-color: var(--gold); color: var(--gold); }
+  .log-list li.violet { border-left-color: var(--violet); color: var(--violet); }
 
   .hint {
-    font-size: 11.9px;
+    font-size: 11.8px;
     color: var(--muted);
     line-height: 1.58;
     margin: 0;
@@ -609,9 +660,9 @@
   .hint b { color: var(--gold); }
   .hint code {
     font-family: Consolas, monospace;
-    font-size: 11.2px;
+    font-size: 11px;
     color: var(--jade);
-    background: rgba(92, 230, 223, 0.1);
+    background: rgba(92, 230, 223, 0.12);
     padding: 1px 4px;
     border-radius: 4px;
   }
@@ -620,7 +671,7 @@
 <body>
 <header>
   <div class="brand">
-    <h1>☯️ <span class="accent">修仙御剑神通</span> 3D 云海仙台动作实验室 <small>36 柄 InstancedMesh 飞剑 × 缩地成寸 × 番天印 × 法天象地 × 高频防崩七通道</small></h1>
+    <h1>☯️ <span class="accent">修仙御剑神通</span> 3D 云海仙台动作实验室 <small>65骨真蒙皮仙尊 × 36柄真3D飞剑 InstancedMesh × 缩地成寸法身残影 × 法天象地劈劫雷</small></h1>
     <div class="links">
       <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -634,8 +685,11 @@
     </div>
   </div>
   <div class="header-right">
+    <button id="slowMoBtn" class="pill-btn" type="button">🐢 0.35× 慢放</button>
     <button id="sfxToggle" class="pill-btn" type="button">🔇 音效: 关</button>
     <button id="autoDemoBtn" class="pill-btn" type="button">🎬 5秒高光演示</button>
+    <button id="camResetBtn" class="pill-btn" type="button">🎥 重置视角</button>
+    <button id="themeToggle" class="pill-btn" type="button">☀ 浅色主题</button>
     <button id="resetBtn" class="pill-btn" type="button">🔄 重置仙战</button>
   </div>
 </header>
@@ -649,8 +703,9 @@
   </div>
   <div class="kbd-strip">
     <span class="kbd">WASD</span> 御风
-    <span class="kbd">Space</span> 缩地成寸
+    <span class="kbd">Q</span> 掐诀引阵
     <span class="kbd">J</span> 灵剑连斩
+    <span class="kbd">Space</span> 缩地成寸
     <span class="kbd">K</span> 切36剑阵
     <span class="kbd">1</span> 番天印
     <span class="kbd">2</span> 九宫阵
@@ -663,10 +718,11 @@
     <div class="canvas-frame">
       <div class="stage-bar">
         <div class="stage-title">
-          <span>☁️ 九霄云海·浮空八卦仙台</span>
-          <span class="stage-badge" id="phaseBadge">两仪护体阵 · 36 飞剑待命</span>
+          <span>☁️ 九霄云海·仙门八卦仙台</span>
+          <span class="stage-badge" id="phaseBadge">两仪护体阵 · 36 真飞剑待命</span>
         </div>
         <div class="stage-actions">
+          <button class="act-btn" id="btnCast" type="button">[Q] 掐诀引阵</button>
           <button class="act-btn" id="btnSlash" type="button">[J] 灵剑连斩</button>
           <button class="act-btn" id="btnDodge" type="button">[Space] 缩地成寸</button>
           <button class="act-btn gold" id="btnCycleForm" type="button">[K] 切36剑阵</button>
@@ -678,13 +734,18 @@
 
       <div class="viewport-wrap" id="stageViewport">
         <canvas id="xianxiaCanvas"></canvas>
+        <div class="loading-overlay" id="loadingOverlay">
+          <div>☯️ 正在凝聚云海仙门与 65 骨蒙皮仙尊法身……</div>
+          <small>加载 CC0 骨骼动作库 ual_combat_rig.glb × 36 柄真 3D 飞剑 InstancedMesh</small>
+        </div>
+        <div class="cam-tip">🖱️ 拖拽 360° 环绕 · 滚轮缩放</div>
         <div class="edge-glow" id="edgeGlow"></div>
         <div class="float-layer" id="floatLayer"></div>
 
         <div class="hud-layer">
           <div class="boss-hud">
             <div class="boss-top">
-              <div class="boss-name">九幽天魔·化神期妖尊 <em>[灵罡护体 × 九霄雷劫]</em></div>
+              <div class="boss-name">幽冥天魔·化神期魔尊 <em>[灵罡护体 × 九霄雷劫]</em></div>
               <div class="pressure-tag" id="bossPressureTag">化神威压 · 运转</div>
             </div>
             <div class="bar-track">
@@ -716,13 +777,13 @@
               </div>
               <div class="stat-line">
                 <span class="lbl">道心</span>
-                <div class="mini-track"><div class="mini-fill dao" id="playerDaoFill" style="width:55%"></div></div>
-                <b id="playerDaoVal">55%</b>
+                <div class="mini-track"><div class="mini-fill dao" id="playerDaoFill" style="width:65%"></div></div>
+                <b id="playerDaoVal">65%</b>
               </div>
             </div>
             <div class="array-pill-hud">
-              <span id="hudFormationName">☯️ 两仪护体阵（36 飞剑）</span>
-              <small id="hudFormationTip">自动截击魔弹反刺 · 护体灵芒</small>
+              <span id="hudFormationName">☯️ 两仪护体阵（36 真飞剑）</span>
+              <small id="hudFormationTip">36剑阴阳护主 · 自动截击魔弹反刺</small>
             </div>
           </div>
         </div>
@@ -730,12 +791,11 @@
     </div>
 
     <div class="card">
-      <h2>高频多段防崩护栏 × 修仙动作规格 <span class="ok">game-hit-feel-guide 对齐</span></h2>
+      <h2>真蒙皮骨骼 × 高频多段防崩护栏 <span class="ok">game-action-xianxia 对齐</span></h2>
       <p class="hint">
-        <b>① 万剑归宗只停首剑 2f、余 35 剑 0f</b>：36 柄 <code>InstancedMesh</code> 飞剑齐射时按 <code>burstId</code> 锁定首剑顿帧，1 秒累计顿帧严格封顶 <code>&lt;= 300ms</code>；
-        <b>② 五声音阶递增剑鸣</b>：开启 Web Audio 后，剑雨按「宫 C5→商 D5→角 E5→徵 G5→羽 A5→高宫 C6」爬升取代噪杂爆音；
-        <b>③ 天劫防光敏红线 WCAG 2.3.1</b>：全屏闪光硬限流 <code>&lt;= 3 次/秒</code>，改以天空压暗 + 紫金边缘辉光呈现九霄劫雷压迫感；
-        <b>④ 3D 旋转震屏 + 120ms 输入缓冲</b>：相机仅做 Pitch/Yaw <code>trauma²</code> 旋转震屏（零平移防 3D 眩晕），法天象地时平滑拉远仰视 2.6× 巨神法相。
+        <b>① 65 骨真蒙皮仙尊 × 幽冥魔尊</b>：彻底告别几何积木人，采用 CC0 <code>ual_combat_rig.glb</code> 骨骼 + <code>PMREMGenerator</code> 仙家环境反射、<code>SwordTrailRibbon</code> 玉青/炽金刀光丝带与 <code>GhostAfterimagePool</code> 蒙皮烘焙金色法身残影；
+        <b>② 36 柄真 3D 飞剑 InstancedMesh</b>：从 <code>Sword.glb</code> 经 <code>BufferGeometryUtils.mergeGeometries</code> 合并单 Draw Call 实例化，严格恪守<b>首剑 2f / 余 35 剑 0f</b> 与 <code>&lt;= 300ms/s</code> 顿帧预算；
+        <b>③ 防光敏与 3D 旋转震屏</b>：WCAG 2.3.1 闪光限流 <code>&lt;= 3 次/秒</code>，相机仅做 Pitch/Yaw <code>trauma²</code> 旋转震屏（平移=0）并支持 360° 拖拽观战与 <code>0.35×</code> 慢放。
       </p>
     </div>
   </section>
@@ -744,6 +804,10 @@
     <div class="card">
       <h2>七通道高频防崩遥测 <span class="ok" id="guardStatus">护栏全绿</span></h2>
       <div class="metrics">
+        <div class="metric wide">
+          <div class="k"><span>真蒙皮骨骼 &amp; 当前 Clip</span><span id="mSkinnedStat">SkinnedMesh: 0</span></div>
+          <div class="v jade" id="mCurrentClip">Sword_Idle</div>
+        </div>
         <div class="metric wide">
           <div class="k"><span>1秒顿帧预算（防PPT护栏）</span><span id="hitstopRuleTag">首剑 2f / 余35剑 0f</span></div>
           <div class="v" id="mHitstopBudget">0 / 300 ms</div>
@@ -777,12 +841,12 @@
           </div>
         </div>
         <div class="metric">
-          <div class="k"><span>InstancedMesh 飞剑</span></div>
+          <div class="k"><span>InstancedMesh 真飞剑</span></div>
           <div class="v" id="mSwordCount">36 / 36 活跃</div>
         </div>
         <div class="metric">
-          <div class="k"><span>对象池 &amp; 分身</span></div>
-          <div class="v jade" id="mPoolStat">飘字0/24 · 雷0</div>
+          <div class="k"><span>法身残影 &amp; 雷柱</span></div>
+          <div class="v jade" id="mPoolStat">残影0 · 雷0</div>
         </div>
       </div>
     </div>
@@ -795,12 +859,14 @@
         <button class="form-btn" data-form="2" type="button">🌀 锁妖绞杀</button>
       </div>
       <div class="skill-grid">
-        <button class="skill-btn" id="sideDodge" type="button"><span>✨ 缩地成寸</span><span class="tag">Space</span></button>
+        <button class="skill-btn" id="sideCast" type="button"><span>🖐️ 掐诀引阵</span><span class="tag">Q</span></button>
         <button class="skill-btn" id="sideSlash" type="button"><span>🗡️ 灵剑连斩</span><span class="tag">J</span></button>
+        <button class="skill-btn" id="sideDodge" type="button"><span>✨ 缩地成寸</span><span class="tag">Space</span></button>
         <button class="skill-btn" id="sideSeal" type="button"><span>🔱 祭番天印</span><span class="tag">1 · 7f</span></button>
         <button class="skill-btn" id="sideArray" type="button"><span>💠 九宫困仙</span><span class="tag">2 · 阵</span></button>
+        <button class="skill-btn" id="sideSlow" type="button"><span>🐢 慢放审招</span><span class="tag">0.35×</span></button>
         <button class="skill-btn" id="sideTitan" type="button" style="grid-column: 1 / -1; border-color: rgba(245,204,102,0.55); color: var(--gold);">
-          <span>👑 终极神通 · 法天象地（2.6× 巨神劈劫雷）</span><span class="tag">R · 9f</span>
+          <span>👑 终极神通 · 法天象地（2.6× 紫金巨神劈劫雷）</span><span class="tag">R · 9f</span>
         </button>
       </div>
     </div>
@@ -808,13 +874,12 @@
     <div class="card">
       <h2>实时仙战事件日志</h2>
       <ul class="log-list" id="combatLog">
-        <li class="gold">云海浮空八卦仙台就绪：36 柄 InstancedMesh 飞剑已结两仪护体阵。</li>
+        <li class="gold">正在初始化 65 骨真蒙皮仙尊、幽冥魔尊与 36 柄真 3D 飞剑大阵……</li>
       </ul>
     </div>
   </aside>
 </main>
 
-<script src="./vendor/three.min.js"></script>
-<script src="./engine/action_xianxia_3d.js"></script>
+<script type="module" src="./engine/action_xianxia_3d.js"></script>
 </body>
 </html>

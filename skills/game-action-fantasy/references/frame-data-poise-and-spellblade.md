@@ -12,6 +12,7 @@
 6. [内聚七通道 3D 动作打击感分档配方与硬护栏](#6-内聚七通道-3d-动作打击感分档配方与硬护栏)
 7. [E1–E8 动作打击感与骨骼可读性验收表](#7-e1e8-动作打击感与骨骼可读性验收表)
 8. [剑与魔法 3D 动作常见反模式清单](#8-剑与魔法-3d-动作常见反模式清单)
+9. [3D 蒙皮骨骼资产管线与 AnimationMixer 帧表绑定规范（严禁几何积木火柴人）](#9-3d-蒙皮骨骼资产管线与-animationmixer-帧表绑定规范严禁几何积木火柴人)
 
 ---
 
@@ -122,3 +123,60 @@
 - **击退与顿帧同时发生**：在定格帧里把敌人推走，破坏兵刃入肉再弹飞的释放感。
 - **3D 镜头平移震屏 + 大 Boss 全白死闪**：引发强烈 3D 晕动与满屏白闪，违反 WCAG 2.3.1。
 - **无硬直递减的无限真连**：轻快武器把精英怪无限按死在墙角，摧毁韧性与攻防博弈。
+
+---
+
+## 9. 3D 蒙皮骨骼资产管线与 AnimationMixer 帧表绑定规范（严禁几何积木火柴人）
+
+### 9.1 反积木人资产红线与 `SkeletonUtils.clone`
+
+- **绝对红线**：在任何 3D 动作指南、战斗原型或可玩演示中，**严禁**使用 `BoxGeometry`、`CylinderGeometry`、`SphereGeometry` 拼凑几何积木火柴人充当角色。几何积木既无法表达肩胯拧转、重心下沉与半剑托脊姿态，也会误导下游团队跳过真实蒙皮与骨骼挂点管线。
+- **标准蒙皮资产规范**：必须采用标准带权重的蒙皮人形 `.glb`（推荐 67 骨 UE5 / Godot / Mixamo 人形比例骨架，含完整脊柱 `spine_01..03`、锁骨 `clavicle_l/r` 与右手武器挂点 `hand_r`），并挂载 CC0 / 原创低多边形金属大剑与板甲护件，确保双肩、肘腕与膝踝在弯曲时具备真实蒙皮形变。
+- **多实例克隆纪律**：同一 `.glb` 资产在场景中实例化为敌我双方或多名杂兵时，**严禁**调用 `gltf.scene.clone()`（会导致多个角色共享同一 `Skeleton` 骨骼矩阵、一人出招全员抽搐）；必须统一走 `SkeletonUtils.clone(gltf.scene)`，并为每个角色创建独立的 `AnimationMixer`。
+
+### 9.2 动捕/手 K `AnimationClip` 与 60fps 帧表 `timeScale` 同步公式
+
+将外部动捕/手 K 片段映射到 `ActionCombatFSM` 的 60fps `Startup / Active / Recovery / Cancel` 帧表时，必须按下列映射与变速公式强制对齐逻辑与画面，禁止「刀已挥过半秒才出判定」：
+
+| 逻辑动作 / 五态 | 绑定 `AnimationClip` | 60fps 目标帧段（S / A / R） | 关键同步锚点 |
+|---|---|---|---|
+| **斜劈 / 逆撩 / 横扫 / 过顶砸地** | `Sword_Heavy_A` / `B` / `C` / `D` | `16/5/20`、`14/5/18`、`18/6/22`、`34/7/32` | 腰胯领先双肩 `3–4f`；`Active` 精确对齐刀锋扫过胸线区间 |
+| **团身翻滚（Tucked Roll）** | `Roll` | `27f`（`f4..f16` 13f 无敌） | 收颚曲膝斜肩触地起算无敌帧，末 `4f` 接取消窗 |
+| **垫步侧滑（Quickstep）** | `Dodge_Left` / `Dodge_Right` | `20f`（`f3..f13` 11f 无敌） | 屈膝低重心横移，全程保持朝向锁定不乱转 |
+| **半剑格挡 / 45° 偏斜** | `Sword_Block`（分段截取/定姿） | 格挡持续；偏斜 `4f` 起手 + `11f` 窗 | 偏斜以 `Sword_Block` 起架迎刃段加速切入，成功接 `6f` 顿帧 |
+| **受击滑退 / 重击击飞** | `Hit_Knockback` | 按招式受击硬直 + `0.45m` 格挡滑退 | 仅在顿帧结束后的第一帧触发位移与播放 |
+| **破防处决倒地 / 终结** | `IdleToLay` | 贯胸 `4f` → 拔剑 `10f` → 倒地收尾 | 拔剑顿帧释放瞬间切入 `IdleToLay` 倒地 |
+
+**精确 `timeScale` 同步公式**：
+
+```text
+# 1) 整段对齐（无分段快慢刀）
+target_duration_sec = (Startup + Active + Recovery) / 60.0
+action.timeScale    = clip.duration / target_duration_sec
+
+# 2) 三段式分段对齐（推荐，可独立调快慢刀蓄力与下劈加速）
+# 设动画师在 clip 中标定 [t_start=0, t_active_in, t_active_out, t_end=clip.duration]
+phase_timeScale(phase) = (t_phase_end - t_phase_start) / (target_phase_frames / 60.0)
+# 在 ActionCombatFSM 进入 Startup / Active / Recovery 时实时切换 action.timeScale，
+# 保证 Active 帧窗与刀刃物理扫掠 100% 同帧！
+```
+
+### 9.3 骨骼顶点级真实顿帧（`mixer.timeScale = 0.02`）与实时缓冲解耦
+
+- **顶点级顿帧实现**：命中瞬间不要直接冻结整个渲染循环，而是将参战攻防双方的 `AnimationMixer.timeScale` 压至 **`0.02`**（严禁设为 `0.0`，避免部分混合权重/根运动除零或事件死锁），让角色骨架在刀刃嵌肉瞬间保留极微弱的肌肉绷紧张力，同时火花、残影、镜头震屏继续按真实时间推进。
+- **与 `120ms` 输入缓冲完全解耦**：顿帧倒计时、`ActionCombatFSM` 的 `120ms` 输入缓冲队列、3D 相机 Pitch/Yaw `trauma²` 衰减及音频 BGM 压低恢复，**全部使用 `unscaledDeltaTime`**；顿帧计时归零（容差 `<= 1e-3s`）首帧立刻恢复 `mixer.timeScale = 1.0`，同时释放受击击退位移与 `Hit_Knockback` 动画。
+
+### 9.4 `hand_r` 骨骼挂点实时采样 Catmull-Rom 刀光丝带
+
+- **挂点与采样节点**：武器网格作为子节点挂载到骨架右手骨 `hand_r`（对齐握柄轴向），并在武器根节点下放置 `bladeBase`（护手上方）与 `bladeTip`（剑尖）两个空锚点。
+- **零 GC 环形缓冲与插值构建**：
+  1. 仅在 `Active` 阶段及前后 `1–2f` 开启采样；每帧在 `mixer.update(dt)` 之后调用 `weaponRoot.updateWorldMatrix(true, false)`，用 `getWorldPosition()` 读取 `bladeBase` 与 `bladeTip` 写入定长环形缓冲（建议 `16–24` 个历史点）。
+  2. 对 `basePoints` 与 `tipPoints` 分别构建 `THREE.CatmullRomCurve3`（`centripetal` 弦长参数化防尖角折返），按 `32–48` 细分段写入预分配的 `BufferGeometry` 顶点与 UV 数组（零每帧 `new` 分配）。
+  3. 片元着色器按 `vUv.x` 生命期衰减透明度、叠加菲涅尔刀锋高光与元素附魔色调（冰蓝/焰橙/雷紫/圣金），顿帧期间冻结采样写入但维持当前刀光微闪，释放感倍增。
+
+### 9.5 `PMREMGenerator` + `ACESFilmicToneMapping` 金属质感打光要点
+
+- **色域与色调映射**：渲染器强制开启 `renderer.outputColorSpace = THREE.SRGBColorSpace` 与 `renderer.toneMapping = THREE.ACESFilmicToneMapping`（`toneMappingExposure = 1.05–1.15`），防止金属高光与剑脊擦出的火星直接过曝成死白块。
+- **必须配置 PMREM 环境反射**：中世纪板甲与双手大剑的 `MeshStandardMaterial` 通常具有高金属度（`metalness: 0.78–0.92`、`roughness: 0.22–0.38`）；**无环境贴图时高金属 PBR 材质必然呈死黑塑料感**。离线/无外链场景务必用 `new THREE.PMREMGenerator(renderer).fromScene(studioEnvScene, 0.04).texture` 烘焙程序化三光带环境贴图并赋给 `scene.environment`。
+- **三点战阵布光与 Boss 侧光受击**：主方向光（暖金 `30°–45°` 侧前方，开 `PCFSoftShadowMap` 投射角色与大剑脚下硬朗投影）+ 强冷色背侧轮廓光（Rim Light，分离银钢骑士/黑铁 Boss 与深色战场背景）+ 低强度 `HemisphereLight` 补暗部；大型 Boss 受击时仅短促拉高 Rim Light 强度 `1–2f`，严禁整模型全白闪屏。
+

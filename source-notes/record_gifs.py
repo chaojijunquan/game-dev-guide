@@ -1,22 +1,26 @@
 #!/usr/bin/env python3
 """
 Record deterministic 60Hz 2D pixel scenes (source-notes/scenes.html) and Three.js 3D action demos
-(demo/action-{fantasy,wuxia,xianxia}-3d.html?autoscene=1) into sharp zero-dither GIFs,
-and capture images/lab-screenshot.png from demo/gamedev-lab.html (default Tab 1).
+(demo/action-{fantasy,wuxia,xianxia}-3d.html?autoscene=1 over local ThreadingHTTPServer to avoid
+file:// CORS blocks on ES Modules & GLB fetches) into sharp zero-dither GIFs, and capture
+images/lab-screenshot.png from demo/gamedev-lab.html (default Tab 1).
 
 Usage:
-    python source-notes/record_gifs.py                          # all 11 GIFs + lab-screenshot.png
+    python source-notes/record_gifs.py                            # all 11 GIFs + lab-screenshot.png
     python source-notes/record_gifs.py fantasy3d wuxia3d xianxia3d  # 3D action GIFs only
-    python source-notes/record_gifs.py hero lab                 # selected scene(s)
+    python source-notes/record_gifs.py hero lab                   # selected scene(s)
 """
 from __future__ import annotations
 
+import functools
 import glob
+import http.server
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -39,32 +43,52 @@ TARGETS_2D = {
 
 TARGETS_3D = {
     "fantasy3d": {
+        "rel_url": "/demo/action-fantasy-3d.html",
         "html": ROOT / "demo" / "action-fantasy-3d.html",
         "out": "gif08-action-fantasy-3d.gif",
-        "frames": 96,
-        "fps": 15,
-        "dt": 1.0 / 15.0,
+        "frames": 90,
+        "fps": 14,
+        "dt": 1.0 / 14.0,
         "scale_w": 640,
+        "max_colors": 128,
     },
     "wuxia3d": {
+        "rel_url": "/demo/action-wuxia-3d.html",
         "html": ROOT / "demo" / "action-wuxia-3d.html",
         "out": "gif09-action-wuxia-3d.gif",
         "frames": 75,
         "fps": 15,
         "dt": 1.0 / 15.0,
-        "scale_w": 680,
+        "scale_w": 720,
+        "max_colors": 192,
     },
     "xianxia3d": {
+        "rel_url": "/demo/action-xianxia-3d.html",
         "html": ROOT / "demo" / "action-xianxia-3d.html",
         "out": "gif10-action-xianxia-3d.gif",
         "frames": 75,
         "fps": 15,
         "dt": 1.0 / 15.0,
         "scale_w": 680,
+        "max_colors": 144,
     },
 }
 
 TARGETS = {**TARGETS_2D, **{k: v["out"] for k, v in TARGETS_3D.items()}}
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args) -> None:  # noqa: A002
+        pass
+
+
+def start_local_http_server(directory: Path) -> tuple[http.server.ThreadingHTTPServer, int]:
+    handler = functools.partial(QuietHandler, directory=str(directory))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, port
 
 
 def find_ffmpeg() -> str:
@@ -106,10 +130,10 @@ def launch_browser(p, enable_webgl: bool = False):
         return p.chromium.launch(executable_path=exe, args=args)
 
 
-def encode_gif(ffmpeg: str, frames_dir: Path, fps: int, out: Path, scale_w: int | None = None, is_3d: bool = False) -> None:
+def encode_gif(ffmpeg: str, frames_dir: Path, fps: int, out: Path, scale_w: int | None = None, is_3d: bool = False, max_colors: int = 192) -> None:
     prefix = f"scale={scale_w}:-1:flags=lanczos," if scale_w else ""
     if is_3d:
-        graph = f"{prefix}split[a][b];[a]palettegen=max_colors=96:stats_mode=diff:reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+        graph = f"{prefix}split[a][b];[a]palettegen=max_colors={max_colors}:stats_mode=diff:reserve_transparent=0[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
     else:
         graph = f"{prefix}split[a][b];[a]palettegen=max_colors=128:stats_mode=full:reserve_transparent=0[p];[b][p]paletteuse=dither=none"
     cmd = [
@@ -159,19 +183,18 @@ def cleanup_stale_gifs() -> None:
             print(f"  [CLEAN] Removed stale GIF: {p.name}")
 
 
-def record_3d_scene(browser, ffmpeg: str, key: str) -> None:
+def record_3d_scene(browser, ffmpeg: str, base_url: str, key: str) -> None:
     cfg = TARGETS_3D[key]
     html_path: Path = cfg["html"]
     if not html_path.exists():
         raise SystemExit(f"3D demo HTML not found: {html_path}")
-    page = browser.new_page(viewport={"width": 880, "height": 511}, device_scale_factor=1)
+    page = browser.new_page(viewport={"width": 960, "height": 540}, device_scale_factor=1)
     errors: list[str] = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-    page.goto(html_path.as_uri() + "?autoscene=1")
-    page.wait_for_function("window.ACTION_DEMO && window.ACTION_DEMO.ready === true", timeout=20000)
+    page.goto(f"{base_url}{cfg['rel_url']}?autoscene=1", wait_until="domcontentloaded")
+    page.wait_for_function("window.ACTION_DEMO && window.ACTION_DEMO.ready === true", timeout=30000)
 
-    # Locate the main 3D viewport stage container if available, otherwise clip full viewport
     target_loc = None
     for sel in ("#stage", "#viewport", ".stage-wrap", ".viewport-wrap", ".canvas-wrap", "canvas"):
         loc = page.locator(sel)
@@ -185,7 +208,8 @@ def record_3d_scene(browser, ffmpeg: str, key: str) -> None:
     dt = float(cfg["dt"])
     loop_sec = page.evaluate("Number(window.ACTION_DEMO && window.ACTION_DEMO.loopSec) || 0")
     frames = max(60, int(round(loop_sec * fps))) if loop_sec and loop_sec > 0 else int(cfg["frames"])
-    scale_w = int(cfg.get("scale_w", 680))
+    scale_w = int(cfg.get("scale_w", 720))
+    max_colors = int(cfg.get("max_colors", 192))
     out = OUT / cfg["out"]
     with tempfile.TemporaryDirectory() as tmp:
         tmpd = Path(tmp)
@@ -195,7 +219,7 @@ def record_3d_scene(browser, ffmpeg: str, key: str) -> None:
                 target_loc.screenshot(path=str(tmpd / f"f{i:04d}.png"))
             else:
                 page.screenshot(path=str(tmpd / f"f{i:04d}.png"))
-        encode_gif(ffmpeg, tmpd, fps, out, scale_w=scale_w, is_3d=True)
+        encode_gif(ffmpeg, tmpd, fps, out, scale_w=scale_w, is_3d=True, max_colors=max_colors)
         if os.environ.get("KEEP_FRAMES"):
             keep = ROOT / "source-notes" / "_frames" / key
             keep.mkdir(parents=True, exist_ok=True)
@@ -215,37 +239,48 @@ def record(names: list[str], with_lab: bool = True) -> None:
     names_2d = [n for n in names if n in TARGETS_2D]
     names_3d = [n for n in names if n in TARGETS_3D]
 
-    with sync_playwright() as p:
-        browser = launch_browser(p, enable_webgl=bool(names_3d))
-        if names_2d:
-            page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=1)
-            for name in names_2d:
-                page.goto(SCENES_HTML.as_uri() + f"?scene={name}&record=1")
-                page.wait_for_function("window.SCENE && window.SCENE.ready")
-                frames = int(page.evaluate("SCENE.frames"))
-                fps = int(page.evaluate("SCENE.fps"))
-                stage = page.locator("#stage")
-                with tempfile.TemporaryDirectory() as tmp:
-                    tmpd = Path(tmp)
-                    for i in range(frames):
-                        page.evaluate("SCENE.step()")
-                        stage.screenshot(path=str(tmpd / f"f{i:04d}.png"))
-                    out = OUT / TARGETS_2D[name]
-                    encode_gif(ffmpeg, tmpd, fps, out)
-                    if os.environ.get("KEEP_FRAMES"):
-                        keep = ROOT / "source-notes" / "_frames" / name
-                        keep.mkdir(parents=True, exist_ok=True)
-                        for f in tmpd.glob("*.png"):
-                            shutil.copy(f, keep / f.name)
-                print(f"  [OK] {out.name}: {frames} frames @ {fps}fps, {out.stat().st_size / 1024:.1f} KB")
-            page.close()
+    server = None
+    base_url = ""
+    if names_3d:
+        server, port = start_local_http_server(ROOT)
+        base_url = f"http://127.0.0.1:{port}"
 
-        for key in names_3d:
-            record_3d_scene(browser, ffmpeg, key)
+    try:
+        with sync_playwright() as p:
+            browser = launch_browser(p, enable_webgl=bool(names_3d))
+            if names_2d:
+                page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=1)
+                for name in names_2d:
+                    page.goto(SCENES_HTML.as_uri() + f"?scene={name}&record=1")
+                    page.wait_for_function("window.SCENE && window.SCENE.ready")
+                    frames = int(page.evaluate("SCENE.frames"))
+                    fps = int(page.evaluate("SCENE.fps"))
+                    stage = page.locator("#stage")
+                    with tempfile.TemporaryDirectory() as tmp:
+                        tmpd = Path(tmp)
+                        for i in range(frames):
+                            page.evaluate("SCENE.step()")
+                            stage.screenshot(path=str(tmpd / f"f{i:04d}.png"))
+                        out = OUT / TARGETS_2D[name]
+                        encode_gif(ffmpeg, tmpd, fps, out)
+                        if os.environ.get("KEEP_FRAMES"):
+                            keep = ROOT / "source-notes" / "_frames" / name
+                            keep.mkdir(parents=True, exist_ok=True)
+                            for f in tmpd.glob("*.png"):
+                                shutil.copy(f, keep / f.name)
+                    print(f"  [OK] {out.name}: {frames} frames @ {fps}fps, {out.stat().st_size / 1024:.1f} KB")
+                page.close()
 
-        if with_lab:
-            capture_lab_screenshot(browser)
-        browser.close()
+            for key in names_3d:
+                record_3d_scene(browser, ffmpeg, base_url, key)
+
+            if with_lab:
+                capture_lab_screenshot(browser)
+            browser.close()
+    finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":

@@ -733,15 +733,15 @@
     /* ==================== FIG 13 ==================== */
     fig13() {
       let s = `<svg viewBox="0 0 908 402">`;
-      // Top Band: Pure-Software 2D Pixel Action & 7-Channel Hit-Feel Pipeline
+      // Top Band: Pure-Software 2D Pixel Action & Restrained Anti-Light-Pollution Pipeline
       s += `<rect x="10" y="10" width="888" height="114" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
-      s += `<text x="26" y="34" fill="${C.gold}" font-size="14.5" font-weight="900">纯软件 2D 像素动作引擎架构：FB + Mask 3阶明暗轮廓 × 顿帧不冻披风 × 七通道打击感</text>`;
+      s += `<text x="26" y="34" fill="${C.gold}" font-size="14.5" font-weight="900">纯软件 2D 像素动作引擎：剪影主导 90% 打击感 × 克制防光污染（VFX 屏占比 ≤10%）</text>`;
 
       const segs = [
-        { x: 24, w: 206, col: C.cyan, bg: C.cyanBg, t: '纯软件 FB + Mask 像素剪影', sub: '3阶定向明暗 · 1px黑边 · 增厚新月刀光' },
+        { x: 24, w: 206, col: C.cyan, bg: C.cyanBg, t: 'FB + Mask 3阶明暗轮廓', sub: '1px黑边 · 4–10px细锐Bayer半透刀光' },
         { x: 240, w: 206, col: C.gold, bg: C.goldBg, t: '60Hz 非对称重量缓动', sub: '0.68×拉弓慢蓄 → 1.68×重劈 → 0.76×拖刀' },
-        { x: 456, w: 206, col: C.red, bg: C.redBg, t: '七通道打击感 (OFF vs ON)', sub: '11f肉质拖刀/微颤/挤压/2D平移震屏/鸭音' },
-        { x: 672, w: 212, col: C.green, bg: C.greenBg, t: '工程硬护栏与实时遥测', sub: '8f输入缓冲 · 顿帧≤18f/60f · 闪光≤3/s' },
+        { x: 456, w: 206, col: C.red, bg: C.redBg, t: '克制七通道 (OFF vs ON)', sub: '11f肉质微颤/延迟击退/3.5px平移震/鸭音' },
+        { x: 672, w: 212, col: C.green, bg: C.greenBg, t: '防光污染与工程硬护栏', sub: '零全屏白闪 · 顿帧≤18f/60f · 8f缓冲' },
       ];
       segs.forEach((g, idx) => {
         s += `<rect x="${g.x}" y="46" width="${g.w}" height="64" rx="7" fill="${g.bg}" stroke="${g.col}" stroke-width="1.6"/>`;
@@ -750,17 +750,17 @@
         if (idx < 3) s += arrow(g.x + g.w + 1, 78, segs[idx + 1].x - 2, 78, C.text, 1.8);
       });
 
-      // Bottom Band: MH Wilds Greatsword 5 Core Mechanics x 7-Channel Matrix
+      // Bottom Band: MH Wilds Greatsword 5 Core Mechanics x Restrained 7-Channel Matrix
       s += `<rect x="10" y="138" width="888" height="252" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
-      s += `<text x="26" y="162" fill="${C.cyan}" font-size="14.5" font-weight="900">《怪物猎人：荒野》2D 像素巨剑五大核心机制 × 七通道差异化反馈矩阵</text>`;
+      s += `<text x="26" y="162" fill="${C.cyan}" font-size="14.5" font-weight="900">《怪物猎人：荒野》2D 像素巨剑五大核心机制 × 克制七通道反馈矩阵</text>`;
 
       const hy = 174;
       s += `<rect x="24" y="${hy}" width="860" height="26" rx="5" fill="${C.card2}" stroke="${C.line}" stroke-width="1.2"/>`;
       const cols = [
         [34, '巨剑核心机制（2D 像素实机）'],
-        [218, '60Hz 动作帧与像素剪影工艺'],
-        [468, '肉质顿帧 / 刀光 / 颗粒 / 音画反馈'],
-        [726, '战术收益与工程护栏'],
+        [218, '60Hz 动作帧与克制像素剪影'],
+        [468, '肉质顿帧 / 局部点芒 / 音画反馈'],
+        [726, '防光污染与工程护栏'],
       ];
       cols.forEach(([x, lbl]) => {
         s += `<text x="${x}" y="${hy + 17}" fill="${C.gold}" font-size="11" font-weight="900">${lbl}</text>`;
@@ -769,37 +769,37 @@
       const rows = [
         [
           '① 三段真蓄力斩 (TCS)',
-          '1→2→3 阶猩红鎏金蓄光 + 360° 翻身下劈',
-          '11f 肉质拖刀(2/5/8帧火星) · 压暗+集中线黑边',
-          '撞墙反弹 · 120ms BGM 闪避',
+          '下蹲蓄压 + 刀脊 1px 反光 + 360° 翻身下劈',
+          '11f 肉质拖刀(2/5/8帧 3火星) · 18%微压暗+5px黑边',
+          '撞墙反弹 · 零全屏白闪',
           C.red, C.redBg,
         ],
         [
           '② 肩撞铁山靠 (Tackle)',
           '4f 起手霸体金边 rimOutline 沉肩顶撞冲锋',
-          '4f 闷顿 + 灰白尘烟 + 低频钝击 · 跳过前段蓄力',
-          '硬吃怪物冲撞 · 直升真蓄阶段',
+          '4f 闷顿 + 局部脚尘 + 低频钝击 · 跳过前段蓄力',
+          '仅受击体 1–2f Mask 闪白',
           C.gold, C.goldBg,
         ],
         [
           '③ 角力拼刀 (Power Clash)',
           '大剑架住巨龙下砸 · 脚跟蹬地滑步擦地火星',
-          '双刃高频火星 + 2D 平移微震 + 推开衔接强重劈',
-          '零视角眩晕 · 像素对齐平移',
+          '4–6px 局部四向火星 + ≤3.5px 2D 平移微震',
+          '零视角眩晕 · 1× 清爽小字',
           C.orange, C.orangeBg,
         ],
         [
           '④ 相杀上撩 (Offset Slash)',
-          '2–5f 相杀窗逆撩巨剑撞碎红光危技蓄势',
-          '8f 脆顿 + 金色上撩新月刀光 + 星芒强打断倒地',
-          '触发 TOPPLE · 十字追击连斩',
+          '2–5f 相杀窗逆撩撞碎红光危技 + 6–10px 细弧',
+          '8f 脆顿 + 6px 局部十字点芒强打断倒地追击',
+          '触发 TOPPLE · 不遮人物剪影',
           C.purple, C.purpleBg,
         ],
         [
           '⑤ 集中伤口处决 (Focus)',
           '青色瞄准环锁脉动红伤 WOUND 三段连刺',
-          '2f+2f+10f 三段撕裂爆甲 · GhostBar 延迟白条',
-          'Verlet 披风顿帧不冻 · 8f 缓冲',
+          '2f+2f+10f 撕裂爆甲(4碎屑) · GhostBar 白条暴降',
+          'Verlet 披风不冻 · VFX ≤10%',
           C.cyan, C.cyanBg,
         ],
       ];
@@ -813,7 +813,7 @@
       });
 
       s += `</svg>`;
-      return header('图 13 · 2D 像素奇幻重武动作：《怪物猎人：荒野》巨剑五机制 × 七通道打击感', '纯软件像素帧缓冲 + 顿帧不冻披风 + 11f 肉质拖刀多段卡肉 + OFF vs ON 对比架构（对应 game-action-fantasy）') + s;
+      return header('图 13 · 2D 像素奇幻重武动作：《怪物猎人：荒野》巨剑五机制 × 克制防光污染七通道', '剪影主导 90% 打击感 + 4–10px 细锐 Bayer 刀光 + 11f 肉质拖刀 + VFX ≤10% 红线（对应 game-action-fantasy）') + s;
     },
 
     /* ==================== FIG 14 ==================== */
@@ -834,8 +834,8 @@
         s += `<text x="${b.x + b.w / 2}" y="116" text-anchor="middle" fill="${C.muted}" font-size="10.2">${b.d}</text>`;
         if (i < 2) s += arrow(b.x + b.w + 2, 89, dec[i + 1].x - 3, 89, C.text, 1.8);
       });
-      s += `<text x="26" y="154" fill="${C.cyan}" font-size="11.2" font-weight="800">• 连续格挡顿帧收敛 2–3f + 叮音递增 +40 cents；绿冲 Bayer 青芒残影</text>`;
-      s += `<text x="26" y="173" fill="${C.muted}" font-size="10.6">• 三兵器像素形态差异：唐横刀细长弧光 / 红缨长枪枪花 / 太极剑阴阳气环</text>`;
+      s += `<text x="26" y="154" fill="${C.cyan}" font-size="11.2" font-weight="800">• 交锋处 5–6px 四向金铁点芒 + 2–3f 轻顿 + 叮音递增 +40 cents</text>`;
+      s += `<text x="26" y="173" fill="${C.muted}" font-size="10.6">• 三兵器 3–6px 细锐 Bayer 半透弧光（3–5f）：唐横刀 / 红缨长枪 / 太极剑</text>`;
 
       // Top Right: White / Blue / Red Counter Triangle + Disarm
       s += `<rect x="466" y="10" width="432" height="176" rx="10" fill="${C.card}" stroke="${C.red}" stroke-width="2"/>`;
@@ -851,32 +851,32 @@
 
       s += `<rect x="618" y="122" width="136" height="50" rx="7" fill="${C.redBg}" stroke="${C.red}" stroke-width="1.8"/>`;
       s += `<text x="686" y="143" text-anchor="middle" fill="${C.red}" font-size="12" font-weight="900">红光振刀夺刃</text>`;
-      s += `<text x="686" y="162" text-anchor="middle" fill="${C.text}" font-size="10">9f 顿帧飞刃插青石</text>`;
+      s += `<text x="686" y="162" text-anchor="middle" fill="${C.text}" font-size="10">1px 银弧飞刃插石</text>`;
 
       s += arrow(754, 75, 610, 75, C.cyan, 2.2);
       s += `<text x="682" y="68" text-anchor="middle" fill="${C.cyan}" font-size="10.2" font-weight="900">霸体硬吃</text>`;
       s += arrow(734, 122, 792, 102, C.red, 2.2);
       s += arrow(560, 102, 624, 128, C.gold, 2.2);
 
-      // Bottom Left: Taiji + Mikiri Bayer Ghost + KipUp
+      // Bottom Left: Restrained Taiji + Mikiri Bayer Ghost + KipUp
       s += `<rect x="10" y="202" width="440" height="174" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
-      s += `<text x="26" y="227" fill="${C.cyan}" font-size="14" font-weight="900">太极旋转阴阳阵 × 看破 Bayer 青玉残影 × 鲤鱼打挺</text>`;
+      s += `<text x="26" y="227" fill="${C.cyan}" font-size="14" font-weight="900">低透明 Bayer 阴阳阵 × 2 道淡残影 × 鲤鱼打挺</text>`;
       s += `<rect x="24" y="242" width="412" height="56" rx="7" fill="${C.cyanBg}" stroke="${C.cyan}" stroke-width="1.4"/>`;
-      s += `<text x="36" y="263" fill="${C.cyan}" font-size="12" font-weight="900">太极卸势化劲：旋转像素阴阳鱼阵引偏冲量令敌踉跄</text>`;
-      s += `<text x="36" y="284" fill="${C.text}" font-size="10.8">顿帧不冻 5 节点 Verlet 青衫飘带随旋身翻飞，返还真气破架势</text>`;
+      s += `<text x="36" y="263" fill="${C.cyan}" font-size="12" font-weight="900">太极卸势化劲：脚下低透明(0.28)像素阴阳阵引偏冲量</text>`;
+      s += `<text x="36" y="284" fill="${C.text}" font-size="10.8">顿帧不冻 5 节点 Verlet 青衫飘带随旋身翻飞，零多余光环遮挡</text>`;
       s += `<rect x="24" y="308" width="412" height="54" rx="7" fill="${C.card2}" stroke="${C.green}" stroke-width="1.4"/>`;
-      s += `<text x="36" y="328" fill="${C.green}" font-size="12" font-weight="900">前 8f 看破（Bayer 4×4 青玉半透残影）+ 鲤鱼打挺 KipUp</text>`;
-      s += `<text x="36" y="349" fill="${C.text}" font-size="10.8">穿身反撩破红「危」突刺；倒地瞬间鲤鱼打挺弹起无缝续战</text>`;
+      s += `<text x="36" y="328" fill="${C.green}" font-size="12" font-weight="900">前 8f 看破/绿冲（最多 2 道淡 Bayer 残影）+ 鲤鱼打挺</text>`;
+      s += `<text x="36" y="349" fill="${C.text}" font-size="10.8">穿身反撩破红「危」突刺；倒地瞬间 KipUp 弹起无缝续战</text>`;
 
-      // Bottom Right: Vitality-Posture & Isshin Crimson Seal Execution
+      // Bottom Right: Vitality-Posture & Restrained Isshin Crimson Seal Execution
       s += `<rect x="466" y="202" width="432" height="174" rx="10" fill="${C.card}" stroke="${C.purple}" stroke-width="2"/>`;
-      s += `<text x="482" y="227" fill="${C.purple}" font-size="14" font-weight="900">气血-架势耦合 × 水墨「一闪·斩」朱印处决</text>`;
+      s += `<text x="482" y="227" fill="${C.purple}" font-size="14" font-weight="900">气血-架势耦合 × 水墨克制「一闪·斩」处决</text>`;
 
       const vp = [
         ['气血 100%–75%', '架势回稳 100% · 须拼刀压制防敌回稳', C.green],
-        ['气血 74%–40%', '架势回稳降至 50% · GhostBar 延迟白条显势差', C.gold],
-        ['气血 < 40%', '架势回稳骤降 20% · 26f 浓墨霸体强破僵局', C.red],
-        ['架势 100% 破防', '9px 黑边压暗 45% + 16 射线集中线 + 朱红篆印「斩」', C.purple],
+        ['气血 74%–40%', '架势回稳降至 50% · GhostBar 白条显势差', C.gold],
+        ['气血 < 40%', '架势回稳骤降 20% · 仅受击体 1–2f 闪白', C.red],
+        ['架势 100% 破防', '1px 冷白刀丝 + 20%微压暗 + 5px黑边 + 13×13 朱印', C.purple],
       ];
       vp.forEach(([k, v, col], i) => {
         const y = 242 + i * 31;
@@ -885,20 +885,20 @@
         s += `<text x="588" y="${y + 17}" fill="${C.text}" font-size="10.5">${v}</text>`;
       });
       s += `</svg>`;
-      return header('图 14 · 2D 像素武侠动作：1f 弹反衰减、红光振刀飞刃与水墨一闪七通道', '纯软件像素青衫侠客 + Verlet 飘带 + 叮音 +40¢ 递增 + OFF vs ON 双屏拼刀对比（对应 game-action-wuxia）') + s;
+      return header('图 14 · 2D 像素武侠动作：1f 弹反衰减、细锐弧光与水墨克制一闪七通道', '3–6px 细锐冷钢半透弧光 + 5–6px 金铁点芒 + 1px 贯屏刀丝与 13×13 朱印（零全屏白闪，对应 game-action-wuxia）') + s;
     },
 
     /* ==================== FIG 15 ==================== */
     fig15() {
       let s = `<svg viewBox="0 0 908 388">`;
-      // Top Band: 36 Pixel Flying Swords Three Formations
+      // Top Band: 36 Pixel Flying Swords Three Formations (Restrained 6px Needles)
       s += `<rect x="10" y="10" width="888" height="148" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
-      s += `<text x="26" y="34" fill="${C.cyan}" font-size="14.5" font-weight="900">2D 像素 36 柄飞剑三大御剑阵型 × 五声音阶递增剑鸣（云海八卦祭坛）</text>`;
+      s += `<text x="26" y="34" fill="${C.cyan}" font-size="14.5" font-weight="900">2D 像素 36 柄 6px 细锐银青剑针三阵 × 五声音阶剑鸣（云海清冷八卦祭坛）</text>`;
 
       const forms = [
-        ['① 莲花护体阵（防守反刺）', '36 像素飞剑环绕剑仙双轨护体\n自动截击妖弹并触发银蓝反刺\nVerlet 像素仙袂顿帧不冻飘逸', C.cyan, C.cyanBg],
-        ['② 剑雨齐射阵（苍穹倾泻）', '高空展开青金八卦像素剑扇\n36 剑化流光暴雨倾泻穿刺妖尊\n首剑 2f 顿帧 · 余 35 剑 0f 限流', C.gold, C.goldBg],
-        ['③ 万剑归宗阵（螺旋合击）', '苍穹巨环锁敌持续削破灵罡盾\n宫商角徵羽五声音阶递增剑鸣\n40ms 节流并发 ≤12 清越不炸耳', C.purple, C.purpleBg],
+        ['① 莲花护体阵（防守反刺）', '36 柄 6px 细锐银青剑针护体\n自动截击妖弹，2px 淡 Bayer 尾迹\nVerlet 像素仙袂顿帧不冻飘逸', C.cyan, C.cyanBg],
+        ['② 剑雨齐射阵（苍穹倾泻）', '高空青金八卦剑扇有序穿刺\n2–3px 点状接触闪 + 合批小跳字\n首剑 2f 顿帧 · 余 35 剑 0f 限流', C.gold, C.goldBg],
+        ['③ 万剑归宗阵（螺旋合击）', '苍穹细环锁敌持续削破灵罡盾\n宫商角徵羽五声音阶递增剑鸣\n40ms 节流并发 ≤12 清越不炸耳', C.purple, C.purpleBg],
       ];
       forms.forEach(([h, d, col, bg], i) => {
         const x = 24 + i * 292;
@@ -909,14 +909,14 @@
         });
       });
 
-      // Bottom Left: Suodi Bayer Ghosts + Fantian Seal + 2.6x Fa-Tian-Xiang-Di
+      // Bottom Left: Suodi Bayer Ghosts + Fantian Seal + 2.1x Translucent Avatar
       s += `<rect x="10" y="174" width="440" height="202" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
-      s += `<text x="26" y="199" fill="${C.gold}" font-size="14" font-weight="900">缩地成寸残影 × 翻天印碎盾 × 2.6× 法天象地劈劫雷</text>`;
+      s += `<text x="26" y="199" fill="${C.gold}" font-size="14" font-weight="900">缩地成寸残影 × 翻天印碎盾 × 2.1× 半透法相劈劫雷</text>`;
       const xx = [
-        ['缩地成寸破压', '3 道金色 Bayer 4×4 残影闪避 → 瞬破跨境界威压', C.cyan],
+        ['缩地成寸破压', '最多 2–3 道淡 Bayer 金色残影闪避 → 瞬破威压', C.cyan],
         ['翻天印像素巨印', '盘龙金篆方印镇压碎灵盾 + 自动联动 6 剑追击', C.gold],
-        ['太极五行八卦阵', '斜视八卦祭坛 + 8 灵火玉柱，点亮阵眼加速回元', C.green],
-        ['2.6× 法天象地', '鎏金像素法相 + 黑边集中线一剑劈开九霄天劫雷柱', C.purple],
+        ['太极五行八卦阵', '地面低调 Bayer 青金八卦纹，去除刺眼竖光柱', C.green],
+        ['2.1× 半透法相', '本尊前景清晰 + 身后 0.48 半透法相劈 2–3px 劫雷', C.purple],
       ];
       xx.forEach(([k, v, col], i) => {
         const y = 214 + i * 38;
@@ -925,15 +925,15 @@
         s += `<text x="128" y="${y + 20}" fill="${C.text}" font-size="10">${v}</text>`;
       });
 
-      // Bottom Right: OFF (Bad PPT) vs ON (Throttled 7-Channel) Dual-Screen Guardrails
+      // Bottom Right: OFF (PPT Lag + Text Spam, ZERO white flash) vs ON (Throttled Restrained)
       s += `<rect x="466" y="174" width="432" height="202" rx="10" fill="${C.card}" stroke="${C.red}" stroke-width="2"/>`;
-      s += `<text x="482" y="199" fill="${C.red}" font-size="14" font-weight="900">高频多段防 PPT 双屏对照（✗ OFF vs ✓ ON）</text>`;
+      s += `<text x="482" y="199" fill="${C.red}" font-size="14" font-weight="900">高频多段防崩双屏对照（✗ PPT vs ✓ 限流，零白闪）</text>`;
 
       const gd = [
-        ['✗ 错：逐剑顿帧', '36 剑每剑停 2f = 1200ms 变 PPT（超 300ms 红线）', C.red, C.redBg],
+        ['✗ 错：逐剑卡顿', '36 剑每剑停 4f 卡成 PPT（预算爆红超 300ms）', C.red, C.redBg],
         ['✓ 对：首剑限流', '首剑 2f / 余 35 剑 0f；1s 顿帧预算严守 ≤18f/60f', C.green, C.greenBg],
-        ['✗ 错：死白频闪', '高频全屏白闪 6/s 触发 WCAG 光敏红警与画面糊白', C.orange, C.orangeBg],
-        ['✓ 对：压暗侧光', '背景压暗 45% + 紫金侧光 ≤3 闪/s + 120ms 鸭音', C.purple, C.purpleBg],
+        ['✗ 错：乱字糊脸', '36 路独立飘字重叠遮蔽角色（反例亦禁白闪伤眼）', C.orange, C.orangeBg],
+        ['✓ 对：克制清朗', '合批小跳字 + 20%微压暗 + VFX ≤10% + 120ms 鸭音', C.purple, C.purpleBg],
       ];
       gd.forEach(([k, v, col, bg], i) => {
         const y = 214 + i * 38;
@@ -942,7 +942,7 @@
         s += `<text x="582" y="${y + 20}" fill="${C.text}" font-size="10">${v}</text>`;
       });
       s += `</svg>`;
-      return header('图 15 · 2D 像素修仙御剑：36 剑三阵、防 PPT 顿帧限流（OFF vs ON）与法天象地', '以纯软件像素帧缓冲 + 首剑 2f/余 35 剑 0f 限流 + 五声音阶剑鸣攻克高频多段卡顿与光污染（对应 game-action-xianxia）') + s;
+      return header('图 15 · 2D 像素修仙御剑：6px 细锐剑针、防 PPT 限流对照与 2.1× 半透法相', '首剑 2f/余 35 剑 0f 限流 + 半透法相虚影 + 零全屏白闪与 VFX ≤10% 红线（对应 game-action-xianxia）') + s;
     },
   };
 

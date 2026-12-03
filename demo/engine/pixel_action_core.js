@@ -630,17 +630,18 @@
     }
 
     /**
-     * Thickened pixel crescent blade smear (side view).
+     * Restrained sharp Bayer-translucent pixel crescent blade arc (side view).
      * palTriplet: [outerHighlightCol, midMainCol, innerTrailCol]
-     * sw: sweep width / taper factor (0.3..1.4, default 1.0)
+     * sw: sweep width / taper factor (default 1.0, radial thickness clamped <= 11px)
      */
     crescent(cx, cy, rOut, rIn, a0, a1, palTriplet, sw) {
       this.isoCrescent(cx, cy, rOut, rIn, a0, a1, palTriplet, sw, 1.0);
     }
 
     /**
-     * 2.5D Isometric / Oblique projected crescent pixel blade smear.
-     * tiltY: vertical foreshortening (1.0 = side view circle, 0.45..0.60 = 2.5D iso ring)
+     * 2.5D Isometric / Oblique projected restrained crescent pixel blade arc.
+     * Only outer 1-2px leading edge is solid highlight; mid-body & tail use 4x4 Bayer dithering
+     * so character, weapon & monster silhouettes stay 100% readable through the slash.
      */
     isoCrescent(cx, cy, rOut, rIn, a0, a1, palTriplet, sw, tiltY) {
       const sweep = a1 - a0;
@@ -659,7 +660,9 @@
       const absSweep = Math.abs(sweep);
       const dir = sweep >= 0 ? 1 : -1;
       const invTy = 1 / Math.max(0.15, ty);
-      const baseThick = Math.max(2, (rOut - rIn) * taper);
+      // Restrained razor-steel thickness cap <= 11px (no 25px solid neon slabs)
+      const baseThick = Math.min(11, Math.max(2, (rOut - rIn) * taper));
+      const effRIn = Math.max(0, rOut - baseThick);
       const TWO_PI = Math.PI * 2;
 
       for (let y = minY; y <= maxY; y++) {
@@ -668,54 +671,60 @@
         for (let x = minX; x <= maxX; x++) {
           const dx = x - cx;
           const r = Math.hypot(dx, dy);
-          if (r > rOut || r < rIn - 1) continue;
+          if (r > rOut || r < effRIn - 1) continue;
 
           const ang = Math.atan2(dy, dx);
-          // Compute signed progress along sweep from a0 -> a1 in [0, 1]
           let delta = (ang - a0) * dir;
           delta = ((delta % TWO_PI) + TWO_PI) % TWO_PI;
           if (delta > absSweep) continue;
-          const u = delta / absSweep; // 0 = thin tail, 1 = thick leading blade edge
+          const u = delta / absSweep; // 0 = thin tail, 1 = leading blade edge
 
-          // Tapered crescent envelope: sharp point at u=0, fullest meat at u=0.82, crisp nose at u=1
-          const env = Math.pow(u, 0.62) * (1 - 0.18 * Math.pow(Math.max(0, u - 0.85) / 0.15, 2));
+          const env = Math.pow(u, 0.70) * (1 - 0.16 * Math.pow(Math.max(0, u - 0.86) / 0.14, 2));
           const localIn = rOut - baseThick * env;
           if (r < localIn) continue;
 
-          const radialFrac = (r - localIn) / Math.max(1e-4, rOut - localIn); // 0 = inner edge, 1 = outer cutting edge
-          if (u < 0.18 && !bayerPass(x, y, u / 0.18)) continue;
+          const radialFrac = (r - localIn) / Math.max(1e-4, rOut - localIn);
 
-          if (radialFrac > 0.72 || (u > 0.90 && radialFrac > 0.35)) {
+          // Only the crisp outer 1-2px leading blade edge renders solid highlight
+          if (radialFrac > 0.84 && u > 0.45) {
             this.u32[row + x] = cHi;
-          } else if (radialFrac > 0.30) {
-            this.u32[row + x] = cMid;
-          } else {
-            if (u < 0.35 && !bayerPass(x, y, 0.55)) continue;
-            this.u32[row + x] = cSh;
+            continue;
           }
+
+          // Mid-body & tail always pass 4x4 Bayer ordered transparency to preserve silhouette clarity
+          const alpha = 0.22 + 0.38 * u * radialFrac;
+          if (!bayerPass(x, y, alpha)) continue;
+          this.u32[row + x] = radialFrac > 0.42 ? cMid : cSh;
         }
       }
     }
 
-    speedlines(cx, cy, count, col, phase, innerR) {
-      const n = count || 16;
+    /**
+     * Local restrained wind-cut dashes (4-6 short 8-14px, 1px-thin, Bayer 0.45 translucent).
+     * Never stretches across the screen or overlaps HUD.
+     */
+    speedlines(cx, cy, count, col, phase) {
+      const rawN = count === undefined ? 5 : count;
+      const n = Math.min(6, Math.max(4, rawN | 0));
       const c = (col === undefined ? PAL.W : col) >>> 0;
       const ph = phase || 0;
-      const r0 = innerR === undefined ? Math.min(this.w, this.h) * 0.28 : innerR;
-      const r1 = Math.hypot(this.w, this.h);
       for (let i = 0; i < n; i++) {
-        const ang = (i / n) * Math.PI * 2 + ph + ((i & 1) ? 0.04 : -0.02);
-        const startR = r0 * (0.85 + ((i * 37) % 10) * 0.045);
-        const x0 = cx + Math.cos(ang) * startR;
-        const y0 = cy + Math.sin(ang) * startR;
-        const x1 = cx + Math.cos(ang) * r1;
-        const y1 = cy + Math.sin(ang) * r1;
-        this.line(x0, y0, x1, y1, c, (i % 3 === 0) ? 2 : 1);
+        const ang = (i / n) * Math.PI * 2 + ph + ((i & 1) ? 0.12 : -0.08);
+        const startR = 16 + ((i * 5) % 7); // 16..22px around contact point
+        const segLen = 8 + ((i * 3) % 7);  // 8..14px short crisp wind dash
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const steps = Math.ceil(segLen * 1.5);
+        for (let s = 0; s <= steps; s++) {
+          const dist = startR + (s / steps) * segLen;
+          const ix = Math.round(cx + ca * dist);
+          const iy = Math.round(cy + sa * dist);
+          if (bayerPass(ix, iy, 0.45)) this.px(ix, iy, c);
+        }
       }
     }
 
     letterbox(barH, col) {
-      const h = (barH === undefined ? 9 : barH) | 0;
+      const h = Math.min(6, Math.max(0, (barH === undefined ? 5 : barH) | 0));
       if (h <= 0) return;
       const c = (col === undefined ? PAL.K : col) >>> 0;
       this.rect(0, 0, this.w, h, c);
@@ -724,8 +733,8 @@
 
     hurtEdge(col, alpha, border) {
       const c = (col === undefined ? PAL.RED_HI : col) >>> 0;
-      const a = alpha === undefined ? 0.45 : alpha;
-      const b = Math.max(2, (border === undefined ? 10 : border) | 0);
+      const a = Math.min(0.28, alpha === undefined ? 0.18 : alpha);
+      const b = Math.min(7, Math.max(2, (border === undefined ? 6 : border) | 0));
       if (a <= 0.01) return;
       for (let y = 0; y < this.h; y++) {
         const dy = Math.min(y, this.h - 1 - y);
@@ -740,37 +749,27 @@
       }
     }
 
+    /**
+     * Crisp 1px restrained contact cross-needle starburst (default 4 rays, radius 4-8px).
+     */
     starburst(cx, cy, r, rays, colCore, colEdge, rot) {
-      const n = Math.max(4, (rays || 8) | 0);
+      const n = Math.min(6, Math.max(4, (rays === undefined ? 4 : rays) | 0));
+      const cr = Math.min(10, Math.max(3, r || 6));
       const cCore = (colCore === undefined ? PAL.W : colCore) >>> 0;
       const cEdge = (colEdge === undefined ? PAL.GOLD_HI : colEdge) >>> 0;
       const baseRot = rot || 0;
-      // Draw alternating long primary cross spikes and shorter diagonal spikes
       for (let i = 0; i < n; i++) {
         const ang = baseRot + (i / n) * Math.PI * 2;
-        const isMain = (i & 1) === 0;
-        const len = isMain ? r : r * 0.56;
-        const halfW = isMain ? Math.max(1.5, r * 0.14) : Math.max(1.0, r * 0.09);
-        const perp = ang + Math.PI * 0.5;
-        const tx = cx + Math.cos(ang) * len;
-        const ty = cy + Math.sin(ang) * len;
-        const lx = cx + Math.cos(perp) * halfW;
-        const ly = cy + Math.sin(perp) * halfW;
-        const rx = cx - Math.cos(perp) * halfW;
-        const ry = cy - Math.sin(perp) * halfW;
-        this.tri(lx, ly, rx, ry, tx, ty, cEdge);
-        // Bright white inner spine
-        const tx2 = cx + Math.cos(ang) * (len * 0.62);
-        const ty2 = cy + Math.sin(ang) * (len * 0.62);
-        this.tri(
-          cx + Math.cos(perp) * (halfW * 0.5),
-          cy + Math.sin(perp) * (halfW * 0.5),
-          cx - Math.cos(perp) * (halfW * 0.5),
-          cy - Math.sin(perp) * (halfW * 0.5),
-          tx2, ty2, cCore
-        );
+        const len = (i & 1) === 0 ? cr : cr * 0.72;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        this.line(cx, cy, cx + ca * len, cy + sa * len, cEdge, 1);
+        this.line(cx, cy, cx + ca * (len * 0.55), cy + sa * (len * 0.55), cCore, 1);
       }
-      this.disc(cx, cy, Math.max(2, r * 0.22), cCore);
+      this.px(cx, cy, cCore);
+      this.px(cx + 1, cy, cCore);
+      this.px(cx - 1, cy, cCore);
+      this.px(cx, cy + 1, cCore);
+      this.px(cx, cy - 1, cCore);
     }
 
     ring(cx, cy, r, thickness, col, tiltY) {
@@ -1468,9 +1467,9 @@
     }
 
     spawnSparks(x, y, dirAngle, count, col, spread, speed) {
-      const n = count || 10;
-      const sp = spread === undefined ? 0.85 : spread;
-      const spd = speed === undefined ? 3.2 : speed;
+      const n = Math.min(10, Math.max(1, (count === undefined ? 5 : count) | 0));
+      const sp = spread === undefined ? 0.78 : spread;
+      const spd = speed === undefined ? 2.6 : speed;
       for (let i = 0; i < n; i++) {
         // Deterministic pseudo-random spread based on index & coordinates
         const h1 = Math.sin((i + 1) * 12.9898 + x * 0.17 + y * 0.31) * 43758.5453;
@@ -1478,15 +1477,15 @@
         const h2 = Math.sin((i + 3) * 78.233 + x * 0.29 + y * 0.11) * 24634.6345;
         const r2 = h2 - Math.floor(h2);
         const ang = dirAngle + (r1 - 0.5) * 2 * sp;
-        const v = spd * (0.45 + r2 * 0.95);
+        const v = spd * (0.45 + r2 * 0.85);
         this.spawn({
           kind: 'spark',
           x, y,
           vx: Math.cos(ang) * v,
-          vy: Math.sin(ang) * v - 0.6,
-          grav: 0.12, drag: 0.92,
-          life: (10 + r2 * 12) | 0,
-          size: r1 > 0.65 ? 2 : 1,
+          vy: Math.sin(ang) * v - 0.45,
+          grav: 0.12, drag: 0.90,
+          life: (6 + r2 * 3.5) | 0,
+          size: 1,
           col: r1 > 0.72 ? PAL.W : (col || PAL.GOLD_HI),
           col2: col || PAL.ORANGE_MID,
         });
@@ -1494,7 +1493,7 @@
     }
 
     spawnShards(x, y, count, col, groundY, dirX) {
-      const n = count || 7;
+      const n = Math.min(6, Math.max(1, (count === undefined ? 4 : count) | 0));
       const d = dirX === undefined ? 1 : dirX;
       for (let i = 0; i < n; i++) {
         const h1 = Math.sin((i + 5) * 45.164 + x * 0.23) * 19134.12;
@@ -1504,12 +1503,12 @@
         this.spawn({
           kind: 'shard',
           x, y,
-          vx: d * (0.8 + r1 * 2.6) + (r2 - 0.5) * 1.4,
-          vy: -(1.4 + r2 * 2.4),
-          grav: 0.22, drag: 0.96, bounce: 0.42,
+          vx: d * (0.7 + r1 * 2.1) + (r2 - 0.5) * 1.1,
+          vy: -(1.2 + r2 * 1.9),
+          grav: 0.22, drag: 0.95, bounce: 0.38,
           groundY: groundY === undefined ? y + 24 : groundY,
-          life: (24 + r1 * 18) | 0,
-          size: r2 > 0.55 ? 2 : 1,
+          life: (14 + r1 * 10) | 0,
+          size: 1,
           col: col || PAL.HIDE_HI,
           col2: PAL.K,
         });
@@ -1517,19 +1516,19 @@
     }
 
     spawnDust(x, y, dirX, count, col) {
-      const n = count || 6;
+      const n = Math.min(6, Math.max(1, (count === undefined ? 4 : count) | 0));
       const d = dirX === undefined ? 0 : dirX;
       for (let i = 0; i < n; i++) {
         const r = ((i * 37) % 10) / 10;
         this.spawn({
           kind: 'dust',
-          x: x + (r - 0.5) * 6,
+          x: x + (r - 0.5) * 5,
           y: y - r * 2,
-          vx: d * (0.4 + r * 1.2) + (r - 0.5) * 0.9,
-          vy: -(0.25 + r * 0.65),
+          vx: d * (0.35 + r * 0.95) + (r - 0.5) * 0.7,
+          vy: -(0.2 + r * 0.5),
           grav: -0.01, drag: 0.90,
-          life: (14 + i * 2) | 0,
-          size: 2 + (i % 3),
+          life: (10 + i * 2) | 0,
+          size: 2 + (i % 2),
           col: col || PAL.STONE_HI,
         });
       }
@@ -1539,10 +1538,10 @@
       return this.spawn({
         kind: 'star',
         x, y, vx: 0, vy: 0, grav: 0, drag: 1,
-        size: radius || 14,
+        size: Math.min(9, Math.max(4, radius || 6)),
         col: colCore === undefined ? PAL.W : colCore,
         col2: colEdge === undefined ? PAL.GOLD_HI : colEdge,
-        life: life || 7,
+        life: life ? Math.min(5, Math.max(2, life)) : 4,
       });
     }
 
@@ -1550,10 +1549,10 @@
       return this.spawn({
         kind: 'ring',
         x, y, vx: 0, vy: 0, grav: 0, drag: 1,
-        size: maxR || 24,
+        size: maxR || 20,
         col: col === undefined ? PAL.W : col,
         tiltY: tiltY === undefined ? 0.52 : tiltY,
-        life: life || 12,
+        life: life || 10,
       });
     }
 
@@ -1565,12 +1564,12 @@
       t.str = String(str);
       t.x = x;
       t.y = y;
-      t.vy = o.vy === undefined ? -0.55 : o.vy;
-      t.life = o.life || 34;
+      t.vy = o.vy === undefined ? -0.45 : o.vy;
+      t.life = Math.min(26, o.life || 22);
       t.maxLife = t.life;
       t.col = (col === undefined ? PAL.W : col) >>> 0;
       t.shadowCol = (o.shadowCol === undefined ? PAL.K : o.shadowCol) >>> 0;
-      t.scale = o.scale || 1;
+      t.scale = 1; // Always crisp 5x7px scale=1 (never giant scale=2 text covering characters)
       return t;
     }
 
@@ -1618,22 +1617,22 @@
         if (!p.alive) continue;
         const frac = p.life / Math.max(1, p.maxLife);
         if (p.kind === 'spark') {
-          const tx = p.x - p.vx * 1.8;
-          const ty = p.y - p.vy * 1.8;
-          fb.line(tx, ty, p.x, p.y, frac > 0.45 ? p.col : p.col2, p.size > 1 && frac > 0.5 ? 2 : 1);
+          const tx = p.x - p.vx * 1.1;
+          const ty = p.y - p.vy * 1.1;
+          fb.line(tx, ty, p.x, p.y, frac > 0.45 ? p.col : p.col2, 1);
         } else if (p.kind === 'shard') {
           const sz = p.size;
           fb.rect(p.x - 1, p.y - 1, sz + 2, sz + 2, p.col2);
           fb.rect(p.x, p.y, sz, sz, p.col);
         } else if (p.kind === 'dust') {
-          const r = p.size * (0.7 + (1 - frac) * 0.8);
-          fb.ditherDisc(p.x, p.y, r, p.col, Math.min(0.85, frac * 0.9));
+          const r = p.size * (0.7 + (1 - frac) * 0.7);
+          fb.ditherDisc(p.x, p.y, r, p.col, Math.min(0.65, frac * 0.7));
         } else if (p.kind === 'star') {
-          const r = p.size * (0.45 + Math.sin(frac * Math.PI) * 0.75);
-          fb.starburst(p.x, p.y, r, 8, p.col, p.col2, (1 - frac) * 0.4);
+          const r = p.size * (0.55 + Math.sin(frac * Math.PI) * 0.45);
+          fb.starburst(p.x, p.y, r, 4, p.col, p.col2, (1 - frac) * 0.25);
         } else if (p.kind === 'ring') {
           const r = Math.max(2, p.size * (1 - frac * 0.85));
-          fb.ring(p.x, p.y, r, frac > 0.5 ? 2 : 1, p.col, p.tiltY);
+          fb.ring(p.x, p.y, r, 1, p.col, p.tiltY);
         } else {
           fb.rect(p.x, p.y, p.size, p.size, p.col);
         }
@@ -1907,6 +1906,7 @@
     constructor(opts) {
       const o = opts || {};
       this.enabled = o.enabled === undefined ? true : !!o.enabled;
+      this.allowScreenFlash = !!o.allowScreenFlash; // Anti-light-pollution: disabled by default
       this.maxBudgetFrames = o.maxBudgetFrames === undefined ? 18 : o.maxBudgetFrames; // <= 30% of 60f
       this.maxFlashPerSec = o.maxFlashPerSec === undefined ? 3 : o.maxFlashPerSec;    // WCAG hard cap
 
@@ -1996,15 +1996,15 @@
 
     addTrauma(amount, dirX, dirY) {
       if (!this.enabled) return;
-      this.trauma = Math.min(1.0, this.trauma + (amount || 0.25));
-      if (dirX) this.kickX += dirX * 4.5 * Math.min(1, amount || 0.3);
-      if (dirY) this.kickY += dirY * 3.5 * Math.min(1, amount || 0.3);
+      this.trauma = Math.min(1.0, this.trauma + (amount || 0.22));
+      if (dirX) this.kickX += dirX * 2.2 * Math.min(1, amount || 0.3);
+      if (dirY) this.kickY += dirY * 1.7 * Math.min(1, amount || 0.3);
     }
 
     requestScreenFlash(frames, col) {
-      if (!this.enabled) return false;
+      if (!this.enabled || !this.allowScreenFlash) return false;
       if (this.getFlashCount1s() >= this.maxFlashPerSec) return false; // WCAG hard guard!
-      this.screenFlashTimer = Math.max(this.screenFlashTimer, frames || 1);
+      this.screenFlashTimer = Math.max(this.screenFlashTimer, Math.min(2, frames || 1));
       this.screenFlashCol = (col === undefined ? PAL.W : col) >>> 0;
       this._flashRing[this._flashIdx] = 1;
       return true;
@@ -2013,7 +2013,9 @@
     requestBgDim(frames, factor) {
       if (!this.enabled) return;
       this.bgDimTimer = Math.max(this.bgDimTimer, frames || 6);
-      this.bgDimFactor = factor === undefined ? 0.42 : factor;
+      // Restrained gentle background dim (default 0.80 = -20%, floor 0.72 so arena never blacks out)
+      const f = factor === undefined ? 0.80 : factor;
+      this.bgDimFactor = Math.max(0.72, Math.min(1.0, f));
     }
 
     /**
@@ -2092,28 +2094,33 @@
         this.zoomPulse = Math.max(this.zoomPulse, s.zoom || 0.75);
       }
 
-      // Optional WCAG-guarded full-screen flash & background dim
+      // Optional WCAG-guarded subtle edge flash (off by default) & gentle background dim (0.80)
       let flashed = false;
-      if (s.screenFlash) {
+      if (s.screenFlash === true && this.allowScreenFlash) {
         flashed = this.requestScreenFlash(s.screenFlashFrames || 1, s.screenFlashCol || PAL.W);
       }
       if (s.bgDim || tier === 'finisher' || tier === 'tcs') {
-        this.requestBgDim(s.bgDimFrames || Math.max(6, granted), s.bgDimFactor || 0.42);
+        this.requestBgDim(s.bgDimFrames || Math.max(5, granted), s.bgDimFactor === undefined ? 0.80 : s.bgDimFactor);
       }
 
-      // Channel 5: Starburst, sparks, shards, floating damage/label
-      const sparkCount = s.sparkCount !== undefined ? s.sparkCount : (tier === 'finisher' || tier === 'tcs' ? 18 : tier === 'heavy' ? 12 : 7);
+      // Channel 5: Restrained local contact sparks, 4-ray cross needle, explicit shards & crisp scale=1 digits
+      const isFin = tier === 'finisher' || tier === 'tcs';
+      const defaultSparks = isFin ? 9 : tier === 'heavy' ? 6 : tier === 'medium' ? 4 : 3;
+      const sparkCount = s.sparkCount !== undefined ? Math.min(10, s.sparkCount) : defaultSparks;
+      const defaultStarR = isFin ? 8 : tier === 'heavy' ? 6 : tier === 'medium' ? 5 : 4;
+      const starR = s.starRadius !== undefined ? Math.min(9, s.starRadius) : defaultStarR;
       const baseAng = Math.atan2(dirY, dirX);
-      this.particles.spawnStarburst(x, y, s.starRadius || (tier === 'finisher' || tier === 'tcs' ? 18 : tier === 'heavy' ? 13 : 9), PAL.W, s.sparkCol || PAL.GOLD_HI);
-      this.particles.spawnSparks(x, y, baseAng, sparkCount, s.sparkCol || PAL.GOLD_HI, 0.95, tier === 'finisher' ? 4.2 : 3.2);
-      if (tier === 'heavy' || tier === 'finisher' || tier === 'tcs' || s.shards) {
-        this.particles.spawnShards(x, y, s.shards || (tier === 'finisher' ? 10 : 6), s.shardCol || PAL.HIDE_HI, s.groundY, dirX);
+      this.particles.spawnStarburst(x, y, starR, PAL.W, s.sparkCol || PAL.GOLD_HI, 4);
+      this.particles.spawnSparks(x, y, baseAng, sparkCount, s.sparkCol || PAL.GOLD_HI, 0.78, isFin ? 3.1 : 2.5);
+      // Only spawn shards on explicit armor/shield break (s.shards > 0), never auto-spam
+      if (s.shards && s.shards > 0) {
+        this.particles.spawnShards(x, y, Math.min(6, s.shards), s.shardCol || PAL.HIDE_HI, s.groundY, dirX);
       }
       if (s.dmg !== undefined) {
-        this.particles.spawnText(String(s.dmg), x, y - 14, s.dmgCol || (tier === 'finisher' || tier === 'tcs' ? PAL.GOLD_HI : PAL.W), { scale: (tier === 'finisher' || tier === 'tcs') ? 2 : 1, life: 36 });
+        this.particles.spawnText(String(s.dmg), x, y - 12, s.dmgCol || (isFin ? PAL.GOLD_HI : PAL.W), { scale: 1, life: 22 });
       }
-      if (s.label) {
-        this.particles.spawnText(s.label, x, y - 26, s.labelCol || PAL.GOLD_HI, { life: 38 });
+      if (s.label && s.showLabel === true) {
+        this.particles.spawnText(s.label, x, y - 22, s.labelCol || PAL.GOLD_HI, { scale: 1, life: 22 });
       }
 
       // Channel 7: Web Audio layered impact
@@ -2149,14 +2156,14 @@
         this.hitstop--;
         this.hitstopElapsed++;
 
-        // MH Wilds meat-drag multi-tick sparks during heavy hitstop!
+        // MH Wilds meat-drag multi-tick sparks during heavy hitstop (restrained: 3 sparks + 1 chip per tick)
         if (this._meatDrag) {
           const md = this._meatDrag;
           if (md.ticks.indexOf(this.hitstopElapsed) !== -1) {
             md.fired++;
-            const jitterY = (md.fired - 1) * 3;
-            this.particles.spawnSparks(md.x, md.y + jitterY, Math.atan2(md.dirY, md.dirX) + 0.3, 6, md.col, 0.7, 3.0);
-            this.particles.spawnShards(md.x, md.y + jitterY, 3, md.shardCol, md.groundY, md.dirX);
+            const jitterY = (md.fired - 1) * 2;
+            this.particles.spawnSparks(md.x, md.y + jitterY, Math.atan2(md.dirY, md.dirX) + 0.3, 3, md.col, 0.65, 2.4);
+            this.particles.spawnShards(md.x, md.y + jitterY, 1, md.shardCol, md.groundY, md.dirX);
             this.audio.playMeatDrag(md.fired - 1);
             if (md.onTick) md.onTick(md.fired, md.x, md.y + jitterY);
           }
@@ -2179,16 +2186,16 @@
         this.simFrame++;
       }
 
-      // Channel 4: Smooth trauma^2 camera shake + directional kick + zoom pulse decay
+      // Channel 4: Smooth restrained trauma^2 camera shake (maxPx 3.5) + directional kick
       if (this.enabled && (this.trauma > 0.002 || Math.abs(this.kickX) > 0.05 || Math.abs(this.kickY) > 0.05)) {
         const sq = this.trauma * this.trauma;
-        const maxPx = 7.5;
+        const maxPx = 3.5;
         const t = this.realFrame;
         this.camX = Math.round(Math.sin(t * 1.93) * maxPx * sq + this.kickX);
         this.camY = Math.round(Math.cos(t * 2.41) * maxPx * 0.75 * sq + this.kickY);
-        this.trauma = Math.max(0, this.trauma - 0.042);
-        this.kickX *= 0.72;
-        this.kickY *= 0.72;
+        this.trauma = Math.max(0, this.trauma - 0.048);
+        this.kickX *= 0.70;
+        this.kickY *= 0.70;
       } else {
         this.camX = 0;
         this.camY = 0;
@@ -2238,10 +2245,9 @@
         hitWall = true;
       }
       if (hitWall && this.enabled) {
-        this.addTrauma(0.36, entity.vx > 0 ? 1 : -1, 0);
-        this.particles.spawnDust(entity.x, entity.y || 0, entity.vx > 0 ? 1 : -1, 7, PAL.STONE_HI);
-        this.particles.spawnSparks(entity.x, (entity.y || 0) - 10, entity.vx > 0 ? 0 : Math.PI, 8, PAL.GOLD_HI);
-        this.particles.spawnText('WALL SLAM', entity.x, (entity.y || 0) - 26, PAL.ORANGE_HI, { life: 26 });
+        this.addTrauma(0.24, entity.vx > 0 ? 1 : -1, 0);
+        this.particles.spawnDust(entity.x, entity.y || 0, entity.vx > 0 ? 1 : -1, 4, PAL.STONE_HI);
+        this.particles.spawnSparks(entity.x, (entity.y || 0) - 10, entity.vx > 0 ? 0 : Math.PI, 4, PAL.GOLD_HI);
         if (onSlam) onSlam(entity);
       }
       return hitWall;
@@ -2253,18 +2259,19 @@
     consumeBufferedInput(x, y, predicate) {
       const res = this.inputBuffer.consume(this.realFrame, predicate);
       if (res && res.wasBuffered && this.enabled) {
-        this.particles.spawnText('BUFFER', x, y - 28, PAL.CYAN_HI, { life: 24 });
+        this.particles.spawnText('BUFFER', x, y - 24, PAL.CYAN_HI, { scale: 1, life: 20 });
       }
       return res;
     }
 
     /**
-     * Apply post-pass screen flash & dim overlay to FB if active.
+     * Anti-light-pollution post-FX: default no-op (never washes out the full screen).
+     * Only when allowScreenFlash === true does it apply a subtle <= 0.18 screen-edge tint.
      */
     applyPostFX(fb) {
-      if (!this.enabled) return;
+      if (!this.enabled || !this.allowScreenFlash) return;
       if (this.screenFlashTimer > 0) {
-        fb.ditherFade(this.screenFlashCol, 0.55);
+        fb.hurtEdge(this.screenFlashCol, 0.16, 6);
       }
     }
 
@@ -2296,7 +2303,7 @@
   // 13. Export Surface on window.PixelActionCore (and globalThis)
   // ---------------------------------------------------------------------------
   const PixelActionCore = {
-    VERSION: '2.0.0',
+    VERSION: '2.1.0',
     // Color & Palette
     PAL,
     PAL_HEX,

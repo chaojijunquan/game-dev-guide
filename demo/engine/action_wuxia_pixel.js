@@ -103,10 +103,10 @@
         edge: PAL.W,
       },
       comboSpecs: [
-        { name: '流云·斜劈', ant: 5, act: 4, fol: 6, rec: 8, a0: -2.2, a1: 0.75, rOut: 34, rIn: 14, dmg: 12, posture: 14, hs: 2, thrust: false },
-        { name: '流云·逆撩', ant: 4, act: 4, fol: 6, rec: 8, a0: 1.15, a1: -1.75, rOut: 35, rIn: 14, dmg: 14, posture: 16, hs: 2, thrust: false },
-        { name: '流云·横斩', ant: 6, act: 5, fol: 7, rec: 9, a0: -1.55, a1: 1.55, rOut: 38, rIn: 13, dmg: 18, posture: 20, hs: 3, thrust: false },
-        { name: '流云·回身一闪', ant: 7, act: 5, fol: 9, rec: 11, a0: -2.45, a1: 1.1, rOut: 42, rIn: 12, dmg: 26, posture: 28, hs: 5, thrust: false },
+        { name: '流云·斜劈', ant: 5, act: 4, fol: 6, rec: 8, a0: -2.2, a1: 0.75, rOut: 33, rIn: 28, dmg: 12, posture: 14, hs: 2, thrust: false },
+        { name: '流云·逆撩', ant: 4, act: 4, fol: 6, rec: 8, a0: 1.15, a1: -1.75, rOut: 34, rIn: 29, dmg: 14, posture: 16, hs: 2, thrust: false },
+        { name: '流云·横斩', ant: 6, act: 5, fol: 7, rec: 9, a0: -1.55, a1: 1.55, rOut: 35, rIn: 30, dmg: 18, posture: 20, hs: 3, thrust: false },
+        { name: '流云·回身一闪', ant: 7, act: 5, fol: 9, rec: 11, a0: -2.45, a1: 1.1, rOut: 37, rIn: 31, dmg: 26, posture: 28, hs: 5, thrust: false },
       ],
     },
     spear: {
@@ -128,10 +128,10 @@
         edge: PAL.W,
       },
       comboSpecs: [
-        { name: '骤雨·中平刺', ant: 5, act: 4, fol: 5, rec: 8, a0: -0.35, a1: 0.35, rOut: 44, rIn: 24, dmg: 13, posture: 15, hs: 2, thrust: true },
-        { name: '骤雨·连环花', ant: 4, act: 4, fol: 5, rec: 7, a0: 0.45, a1: -0.45, rOut: 46, rIn: 24, dmg: 15, posture: 17, hs: 2, thrust: true },
-        { name: '骤雨·扫千军', ant: 6, act: 5, fol: 7, rec: 9, a0: -1.8, a1: 1.2, rOut: 44, rIn: 18, dmg: 20, posture: 22, hs: 3, thrust: false },
-        { name: '骤雨·贯虹破阵', ant: 8, act: 6, fol: 9, rec: 11, a0: -0.25, a1: 0.25, rOut: 52, rIn: 22, dmg: 30, posture: 32, hs: 6, thrust: true },
+        { name: '骤雨·中平刺', ant: 5, act: 4, fol: 5, rec: 8, a0: -0.35, a1: 0.35, rOut: 40, rIn: 35, dmg: 13, posture: 15, hs: 2, thrust: true },
+        { name: '骤雨·连环花', ant: 4, act: 4, fol: 5, rec: 7, a0: 0.45, a1: -0.45, rOut: 42, rIn: 37, dmg: 15, posture: 17, hs: 2, thrust: true },
+        { name: '骤雨·扫千军', ant: 6, act: 5, fol: 7, rec: 9, a0: -1.8, a1: 1.2, rOut: 38, rIn: 33, dmg: 20, posture: 22, hs: 3, thrust: false },
+        { name: '骤雨·贯虹破阵', ant: 8, act: 6, fol: 9, rec: 11, a0: -0.25, a1: 0.25, rOut: 45, rIn: 39, dmg: 30, posture: 32, hs: 6, thrust: true },
       ],
     },
     taiji: {
@@ -151,10 +151,10 @@
         edge: PAL.W,
       },
       comboSpecs: [
-        { name: '太极·云手点剑', ant: 5, act: 4, fol: 6, rec: 8, a0: -1.8, a1: 1.0, rOut: 34, rIn: 15, dmg: 11, posture: 16, hs: 2, thrust: false },
-        { name: '太极·阴阳画圆', ant: 5, act: 5, fol: 6, rec: 8, a0: 1.4, a1: -2.0, rOut: 36, rIn: 14, dmg: 14, posture: 19, hs: 2, thrust: false },
-        { name: '太极·拨云见日', ant: 6, act: 5, fol: 7, rec: 9, a0: -2.2, a1: 1.4, rOut: 38, rIn: 13, dmg: 17, posture: 23, hs: 3, thrust: false },
-        { name: '太极·两仪归元', ant: 7, act: 6, fol: 9, rec: 10, a0: -2.6, a1: 2.1, rOut: 40, rIn: 13, dmg: 24, posture: 34, hs: 5, thrust: false },
+        { name: '太极·云手点剑', ant: 5, act: 4, fol: 6, rec: 8, a0: -1.8, a1: 1.0, rOut: 33, rIn: 28, dmg: 11, posture: 16, hs: 2, thrust: false },
+        { name: '太极·阴阳画圆', ant: 5, act: 5, fol: 6, rec: 8, a0: 1.4, a1: -2.0, rOut: 34, rIn: 29, dmg: 14, posture: 19, hs: 2, thrust: false },
+        { name: '太极·拨云见日', ant: 6, act: 5, fol: 7, rec: 9, a0: -2.2, a1: 1.4, rOut: 35, rIn: 30, dmg: 17, posture: 23, hs: 3, thrust: false },
+        { name: '太极·两仪归元', ant: 7, act: 6, fol: 9, rec: 10, a0: -2.6, a1: 2.1, rOut: 37, rIn: 31, dmg: 24, posture: 34, hs: 5, thrust: false },
       ],
     },
   };
@@ -552,8 +552,8 @@
         p.recF = 8;
         p.taijiActiveF = 18;
         p.hitDealt = false;
-        this.taijiVfx.timer = 38;
-        this.taijiVfx.max = 38;
+        this.taijiVfx.timer = 20;
+        this.taijiVfx.max = 20;
         this.taijiVfx.x = p.x;
         this.taijiVfx.y = this.groundY + (this.view === 'iso' ? p.z * 0.5 : 0);
         if (this._ch('audio')) this.audio.playCharge(2);
@@ -577,7 +577,7 @@
         p.seeThroughF = 10;
         p.invulnF = 12;
         p.hitDealt = false;
-        if (this._ch('particles')) this._spawnGhost(PAL.JADE_HI, 0.72, 18);
+        if (this._ch('particles')) this._spawnGhost(PAL.JADE_HI, 0.28, 10);
         if (!fromAuto && b.state === 'idle') {
           this._startBossAttack('blue', 1);
           b.stateFrame = Math.max(0, b.windupF - 3);
@@ -640,8 +640,8 @@
           p.vx = -p.facing * 2.2;
           p.invulnF = 18;
           if (this._ch('particles')) {
-            this._spawnGhost(PAL.CYAN_HI, 0.72, 16);
-            this.director.particles.spawnText('KIP-UP!', p.x, this.groundY - 34, PAL.CYAN_HI, { life: 28 });
+            this._spawnGhost(PAL.CYAN_HI, 0.28, 10);
+            this.director.particles.spawnText('KIP-UP', p.x, this.groundY - 34, PAL.CYAN_HI, { life: 20 });
           }
           this._log('Space 鲤鱼打挺受身（KipUp · 无敌翻跃起身）', 'cyan');
         } else {
@@ -656,8 +656,8 @@
           p.vx = (Math.abs(b.x - p.x) < 52 ? -p.facing : p.facing) * 4.4;
           if (this.view === 'iso') p.z = clamp(p.z + (p.comboStep % 2 === 0 ? -6 : 6), -12, 12);
           if (this._ch('particles')) {
-            this._spawnGhost(PAL.JADE_MID, 0.65, 16);
-            this.director.particles.spawnDust(p.x, this.groundY, -Math.sign(p.vx), 6, PAL.STONE_HI);
+            this._spawnGhost(PAL.JADE_MID, 0.26, 10);
+            this.director.particles.spawnDust(p.x, this.groundY, -Math.sign(p.vx), 4, PAL.STONE_HI);
           }
           if (this._ch('audio')) this.audio.playSlash('light');
           this._log('Space 凌波微步（13f 无敌轻功残影闪避）', '');
@@ -690,11 +690,12 @@
         y: this.groundY + this.player.y + (this.view === 'iso' ? this.player.z * 0.5 : 0),
         flipX: this.player.facing < 0,
         col: col || PAL.JADE_HI,
-        alpha: alpha || 0.7,
-        life: life || 18,
-        maxLife: life || 18,
+        alpha: Math.min(0.28, alpha || 0.28),
+        life: Math.min(10, life || 10),
+        maxLife: Math.min(10, life || 10),
       });
-      if (this.ghosts.length > 10) this.ghosts.shift();
+      // Hard cap: max 2 subtle Bayer ghosts on screen at once (no neon clutter!)
+      while (this.ghosts.length > 2) this.ghosts.shift();
     }
 
     _spawnSlash(spec) {
@@ -796,10 +797,9 @@
         if (this.isshan.sealDelay > 0) {
           this.isshan.sealDelay--;
           if (this.isshan.sealDelay === 0) {
-            this.isshan.sealTimer = 36;
+            this.isshan.sealTimer = 34;
             if (this._ch('particles')) {
-              this.director.particles.spawnSparks(this.isshan.cx, this.isshan.cy, 0, 18, PAL.RED_HI, Math.PI, 4.0);
-              this.director.particles.spawnRing(this.isshan.cx, this.isshan.cy, 36, PAL.RED_HI, 1.0, 14);
+              this.director.particles.spawnSparks(this.isshan.cx, this.isshan.cy, 0, 5, PAL.RED_HI, Math.PI, 2.8);
             }
           }
         }
@@ -925,11 +925,11 @@
       if (p.downedF > 0) p.downedF--;
       if (p.kipUpF > 0) p.kipUpF--;
 
-      // Drive Rush green chase burst after Perfect Parry
+      // Drive Rush green chase burst after Perfect Parry (max 2 subtle Bayer ghosts)
       if (p.driveRushF > 0) {
         p.driveRushF--;
         p.vx = p.facing * 4.6;
-        if ((p.driveRushF % 3) === 0) this._spawnGhost(PAL.JADE_HI, 0.72, 16);
+        if (p.driveRushF === 9 || p.driveRushF === 4) this._spawnGhost(PAL.JADE_HI, 0.28, 10);
         if (p.driveRushF === 0) {
           this._executeMove('combo', true);
         }
@@ -1028,7 +1028,7 @@
       const hitX = (p.x + b.x) * 0.5 + dir * 4;
       const hitY = this.groundY - 22 + (this.view === 'iso' ? p.z * 0.5 : 0);
 
-      // Weapon-specific crescent or spear thrust beam!
+      // Weapon-specific crisp thin crescent (4-6px, 4-5f) or slender spear thrust!
       if (sp.thrust) {
         this._spawnSlash({
           kind: 'thrust',
@@ -1037,8 +1037,8 @@
           dir,
           len: sp.rOut,
           pal: w.trailPal,
-          life: 9,
-          maxLife: 9,
+          life: 4,
+          maxLife: 4,
         });
       } else {
         const a0 = dir > 0 ? sp.a0 : Math.PI - sp.a0;
@@ -1052,19 +1052,19 @@
           a0,
           a1,
           pal: w.trailPal,
-          sw: 1.05,
-          life: 11,
-          maxLife: 11,
+          sw: 0.85,
+          life: 5,
+          maxLife: 5,
         });
       }
 
-      if (Math.abs(b.x - p.x) > sp.rOut + 26) return;
+      if (Math.abs(b.x - p.x) > sp.rOut + 28) return;
 
       b.hp = Math.max(6, b.hp - sp.dmg * 0.45);
       this.bossHpBar.set(b.hp);
       this._addBossPosture(sp.posture);
       if (this._ch('flashDim')) {
-        b.flashTimer = 4;
+        b.flashTimer = 2;
         b.flashCol = PAL.W;
       }
       this.windGust = Math.min(1.6, this.windGust + 0.5);
@@ -1083,11 +1083,12 @@
         victimSpring: this.bossSpring,
         attackerSpring: this.playerSpring,
         sparkCol: w.trailPal[1],
-        shardCol: PAL.RED_HI,
+        sparkCount: isFinal ? 6 : 4,
+        starRadius: isFinal ? 6 : 4,
+        shards: 0,
         groundY: this.groundY,
         dmg: sp.dmg,
         dmgCol: isFinal ? PAL.GOLD_HI : PAL.W,
-        label: isFinal ? 'FINISHER!' : null,
         sound: 'slash',
       });
     }
@@ -1096,13 +1097,12 @@
       const p = this.player;
       const b = this.boss;
       const dir = p.facing;
-      const cx = (p.x + b.x) * 0.5;
       const cy = this.groundY - 24;
 
-      // Cross-through dash with Bayer ghosts
-      for (let k = 0; k < 3; k++) {
-        this._spawnGhost(PAL.JADE_GLINT, 0.75 - k * 0.18, 22 - k * 3);
-        p.x = clamp(p.x + dir * 24, 24, this.w - 24);
+      // Clean cross-through dash with max 2 subtle Bayer ghosts
+      for (let k = 0; k < 2; k++) {
+        this._spawnGhost(PAL.JADE_GLINT, 0.28 - k * 0.06, 10 - k * 2);
+        p.x = clamp(p.x + dir * 32, 24, this.w - 24);
       }
       p.facing = b.x >= p.x ? 1 : -1;
 
@@ -1115,32 +1115,31 @@
       b.intent = 'none';
 
       if (this._ch('flashDim')) {
-        b.flashTimer = 8;
+        b.flashTimer = 2;
         b.flashCol = PAL.W;
-        this.letterboxTimer = 46;
-        this.speedlineTimer = 26;
-        this.hurtEdgeTimer = 18;
-        this.hurtEdgeCol = PAL.RED_HI;
+        this.letterboxTimer = 24;
       }
 
       if (this.isOn) {
-        this.isshan.timer = 46;
-        this.isshan.max = 46;
+        this.isshan.timer = 26;
+        this.isshan.max = 26;
         this.isshan.slashY = cy;
-        this.isshan.sealDelay = 8; // 延迟绽放朱红篆印「斩」
+        this.isshan.sealDelay = 6; // 延迟绽放 13x13 精致朱红篆印「斩」
         this.isshan.sealTimer = 0;
-        this.isshan.cx = clamp(b.x, 42, this.w - 42);
-        this.isshan.cy = Math.max(46, cy - 22);
+        // Place the crisp 13x13 seal cleanly beside Boss silhouette (never blocking character!)
+        const sideOff = b.x > this.w * 0.62 ? -28 : 28;
+        this.isshan.cx = clamp(b.x + sideOff, 24, this.w - 24);
+        this.isshan.cy = Math.max(36, cy - 22);
       }
 
-      this.windGust = 2.0;
+      this.windGust = 1.9;
       this._fireHit({
         tier: 'finisher',
         frames: 11,
         meatDrag: true,
         meatDragTicks: [2, 5, 8],
         x: b.x,
-        y: cy + 10, // Keep 999 damage pop cleanly below the crimson seal!
+        y: cy + 6,
         dirX: dir,
         dirY: -0.1,
         target: b,
@@ -1149,21 +1148,19 @@
         victimSquash: -0.45,
         attackerSpring: this.playerSpring,
         sparkCol: PAL.RED_HI,
-        shardCol: PAL.GOLD_HI,
+        sparkCount: 7,
+        starRadius: 7,
+        shards: 0,
         groundY: this.groundY,
-        screenFlash: true,
-        screenFlashCol: PAL.W,
+        screenFlash: false,
         bgDim: true,
-        bgDimFrames: 24,
-        bgDimFactor: 0.42,
-        zoom: 0.85,
+        bgDimFrames: 8,
+        bgDimFactor: 0.80,
         dmg: 999,
         dmgCol: PAL.GOLD_WHITE,
-        label: 'ISSHAN - CRIMSON SEAL!',
-        labelCol: PAL.RED_HI,
         sound: 'slash',
       });
-      this._log('✦ 一闪朱印处决「斩」！11f 巅峰卡肉 + 黑边压暗 + 16 射线集中线', 'red');
+      this._log('✦ 一闪朱印处决「斩」！11f 肉质微颤 + 1px 冷白刀丝 + 5px 细黑边与 13×13 朱印', 'red');
     }
 
     _addBossPosture(amount) {
@@ -1285,18 +1282,19 @@
               : [PAL.W, PAL.STEEL_HI, PAL.STEEL_SH];
         const a0 = b.facing > 0 ? -2.2 : Math.PI + 2.2;
         const a1 = b.facing > 0 ? 0.8 : Math.PI - 0.8;
+        // Thin 3px crisp cold-steel glint arc (4f) — zero double-arc clutter!
         this._spawnSlash({
           kind: 'crescent',
           cx: b.x + b.facing * 8,
           cy: clashY + 2,
-          rOut: 38,
-          rIn: 14,
+          rOut: 30,
+          rIn: 27,
           a0,
           a1,
           pal: colTrip,
-          sw: 1.0,
-          life: 10,
-          maxLife: 10,
+          sw: 0.8,
+          life: 4,
+          maxLife: 4,
         });
       }
 
@@ -1308,31 +1306,31 @@
         return;
       }
 
-      // ② 看破 (See-Through)：前 8f 判定，留 Bayer 青玉残影穿身反撩！
+      // ② 看破 (See-Through)：前 8f 判定，最多 2 道淡 Bayer 青玉残影穿身反撩！
       if (p.seeThroughF > 0) {
-        for (let k = 0; k < 3; k++) {
-          this._spawnGhost(PAL.JADE_HI, 0.78 - k * 0.2, 22 - k * 4);
-          p.x = clamp(p.x + p.facing * 18, 24, this.w - 24);
+        for (let k = 0; k < 2; k++) {
+          this._spawnGhost(PAL.JADE_HI, 0.28 - k * 0.06, 10 - k * 2);
+          p.x = clamp(p.x + p.facing * 26, 24, this.w - 24);
         }
         p.facing = b.x >= p.x ? 1 : -1;
         this._spawnSlash({
           kind: 'crescent',
           cx: b.x,
           cy: clashY,
-          rOut: 40,
-          rIn: 13,
+          rOut: 36,
+          rIn: 30,
           a0: p.facing > 0 ? 1.4 : Math.PI - 1.4,
           a1: p.facing > 0 ? -1.8 : Math.PI + 1.8,
           pal: [PAL.W, PAL.JADE_HI, PAL.GOLD_HI],
-          sw: 1.15,
-          life: 13,
-          maxLife: 13,
+          sw: 0.85,
+          life: 5,
+          maxLife: 5,
         });
         b.hp = Math.max(6, b.hp - 18);
         this.bossHpBar.set(b.hp);
         this._addBossPosture(28);
         if (this._ch('flashDim')) {
-          b.flashTimer = 5;
+          b.flashTimer = 2;
           b.flashCol = PAL.JADE_GLINT;
         }
         b.state = 'recovery';
@@ -1350,24 +1348,27 @@
           victimSpring: this.bossSpring,
           attackerSpring: this.playerSpring,
           sparkCol: PAL.JADE_HI,
+          sparkCount: 5,
+          starRadius: 6,
+          shards: 0,
           bgDim: true,
-          bgDimFrames: 10,
-          bgDimFactor: 0.55,
+          bgDimFrames: 6,
+          bgDimFactor: 0.84,
           dmg: 180,
           dmgCol: PAL.JADE_GLINT,
-          label: 'SEE-THROUGH!',
+          label: 'SEE-THROUGH',
           labelCol: PAL.JADE_HI,
           sound: 'parry',
           parryCombo: 4,
         });
-        this._log('✦ 看破（See-Through）成功！青玉 Bayer 残影穿身反撩（6f 顿帧）', '');
+        this._log('✦ 看破（See-Through）成功！2 道淡青玉 Bayer 残影穿身反撩（6f 顿帧）', '');
         return;
       }
 
-      // ③ 太极卸势：阴阳鱼阵化劲牵引 Boss 踉跄转身！
+      // ③ 太极卸势：低透明水墨青玉阴阳鱼阵化劲牵引 Boss 踉跄转身！
       if (p.taijiActiveF > 0) {
-        this.taijiVfx.timer = 40;
-        this.taijiVfx.max = 40;
+        this.taijiVfx.timer = 20;
+        this.taijiVfx.max = 20;
         this.taijiVfx.x = p.x;
         this.taijiVfx.y = this.groundY + (this.view === 'iso' ? p.z * 0.5 : 0);
         b.turnedBackF = 36;
@@ -1377,9 +1378,6 @@
         b.recF = 34;
         b.intent = 'none';
         this._addBossPosture(26);
-        if (this._ch('particles')) {
-          this.director.particles.spawnRing(p.x, this.groundY - 4, 34, PAL.CYAN_HI, 0.45, 14);
-        }
         this._fireHit({
           tier: 'medium',
           frames: 4,
@@ -1391,15 +1389,18 @@
           knockbackVx: p.facing * 4.0,
           victimSpring: this.bossSpring,
           sparkCol: PAL.CYAN_HI,
-          label: 'TAIJI DEFLECT!',
+          sparkCount: 4,
+          starRadius: 5,
+          shards: 0,
+          label: 'TAIJI DEFLECT',
           labelCol: PAL.CYAN_HI,
           sound: 'clash',
         });
-        this._log('✦ 太极卸势化劲！阴阳鱼阵牵引头目踉跄转身（4f 顿帧 / +26 架势）', 'cyan');
+        this._log('✦ 太极卸势化劲！水墨阴阳阵牵引头目踉跄转身（4f 顿帧 / +26 架势）', 'cyan');
         return;
       }
 
-      // ④ 1f 瞬发弹反 & 连续拼刀（+40 cents 阶梯叮音 + 首 2f 完美格挡绿冲！）
+      // ④ 1f 瞬发弹反 & 连续拼刀（+40 cents 阶梯叮音 + 5-6px 四向金/玉点芒！）
       if (p.parryActiveF > 0 && b.intent !== 'red') {
         if (p.parryPressFrames.length > 0) p.parryPressFrames.pop();
         p.parryStreak++;
@@ -1407,10 +1408,8 @@
         const cents = Math.min(p.parryStreak - 1, 8) * 40;
         this._addBossPosture(isPerfect ? 24 : 18);
         if (this._ch('flashDim')) {
-          b.flashTimer = 3;
+          b.flashTimer = 2;
           b.flashCol = PAL.GOLD_WHITE;
-          this.hurtEdgeTimer = 7;
-          this.hurtEdgeCol = isPerfect ? PAL.JADE_HI : PAL.GOLD_HI;
         }
         if (isPerfect && this.isOn) {
           p.parrySlowF = 8;
@@ -1431,8 +1430,10 @@
           victimSpring: this.bossSpring,
           attackerSpring: this.playerSpring,
           sparkCol: isPerfect ? PAL.JADE_HI : PAL.GOLD_HI,
-          starRadius: isPerfect ? 16 : 12,
-          label: isPerfect ? `PARRY x${p.parryStreak} +${cents}C` : `DEFLECT x${p.parryStreak}`,
+          sparkCount: isPerfect ? 5 : 4,
+          starRadius: isPerfect ? 6 : 5,
+          shards: 0,
+          label: isPerfect ? `PARRY X${p.parryStreak} +${cents}C` : `DEFLECT X${p.parryStreak}`,
           labelCol: isPerfect ? PAL.JADE_GLINT : PAL.GOLD_HI,
           sound: 'parry',
           parryCombo: p.parryStreak - 1,
@@ -1508,13 +1509,10 @@
 
       this._addBossPosture(44);
       if (this._ch('flashDim')) {
-        b.flashTimer = 6;
+        b.flashTimer = 2;
         b.flashCol = PAL.RED_HI;
-        this.speedlineTimer = 14;
-        this.hurtEdgeTimer = 12;
-        this.hurtEdgeCol = PAL.RED_HI;
       }
-      this.windGust = 1.9;
+      this.windGust = 1.7;
       this._fireHit({
         tier: 'heavy',
         frames: 8,
@@ -1530,19 +1528,19 @@
         victimSquash: -0.4,
         attackerSpring: this.playerSpring,
         sparkCol: PAL.GOLD_HI,
-        shardCol: PAL.RED_HI,
+        sparkCount: 6,
+        starRadius: 7,
+        shards: 0,
         groundY: this.groundY,
-        screenFlash: true,
-        screenFlashCol: PAL.GOLD_WHITE,
+        screenFlash: false,
         bgDim: true,
-        bgDimFrames: 14,
-        bgDimFactor: 0.48,
-        starRadius: 20,
-        label: 'DISARM!',
+        bgDimFrames: 8,
+        bgDimFactor: 0.82,
+        label: 'DISARM',
         labelCol: PAL.RED_HI,
         sound: 'disarm',
       });
-      this._log('✦ 红光振刀夺刃！敌方太刀脱手旋转抛飞并插进青石板（8f 顿帧）', 'red');
+      this._log('✦ 红光振刀夺刃！敌方太刀脱手带冷银细影旋转插进青石板（8f 顿帧）', 'red');
     }
 
     _updateFlyingKatana() {
@@ -1559,7 +1557,7 @@
       }
 
       fk.trail.push({ x: fk.x, y: fk.y, angle: fk.angle });
-      if (fk.trail.length > 4) fk.trail.shift();
+      if (fk.trail.length > 2) fk.trail.shift();
 
       fk.vy += 0.38;
       fk.x = clamp(fk.x + fk.vx, 22, this.w - 22);
@@ -1575,9 +1573,9 @@
         fk.wobble = 14;
         fk.trail.length = 0;
         if (this._ch('particles')) {
-          this.director.particles.spawnSparks(fk.x, this.groundY - 2, -Math.PI * 0.5, 16, PAL.GOLD_HI, 1.15, 3.4);
-          this.director.particles.spawnShards(fk.x, this.groundY - 2, 7, PAL.STONE_HI, this.groundY, 1);
-          this.director.particles.spawnDust(fk.x, this.groundY, 0, 7, PAL.STONE_HI);
+          this.director.particles.spawnSparks(fk.x, this.groundY - 2, -Math.PI * 0.5, 5, PAL.GOLD_HI, 1.0, 2.8);
+          this.director.particles.spawnShards(fk.x, this.groundY - 2, 3, PAL.STONE_HI, this.groundY, 1);
+          this.director.particles.spawnDust(fk.x, this.groundY, 0, 4, PAL.STONE_HI);
         }
       }
     }
@@ -1654,8 +1652,8 @@
       const handY = shY + Math.sin(localAng * 0.55) * 6;
       m.capsule(shX, shY, handX, handY, 2.0, WP.ROBE_HI, PAL.W, WP.ROBE_MID, 1);
 
-      // Draw currently equipped pixel weapon with unmistakable silhouette per weapon!
-      const glowLv = p.driveRushF > 0 ? 2 : p.state === 'finisher' ? 3 : p.parryActiveF > 0 ? 1 : 0;
+      // Draw currently equipped pixel weapon with unmistakable silhouette per weapon (crisp steel, no thick glow bloat)
+      const glowLv = p.state === 'finisher' || p.driveRushF > 0 ? 1 : 0;
       let tip;
       if (this.weaponId === 'spear') {
         // ② 红缨长枪：超长贯穿玄铁枪杆 + 寒光菱形枪尖 + 3 缕飘摆朱红枪缨！
@@ -1707,13 +1705,8 @@
         tip = m.drawPixelBlade(handX, handY, localAng, w.bladeLen, w.bladeW, w.bladePal, glowLv);
       }
 
-      // Crisp 1px black pixel outline + jade/gold rim on parry / Drive Rush
+      // Crisp 1px black pixel outline (clean silhouette without neon full-body rim clutter)
       m.outline(PAL.K);
-      if (this.isOn) {
-        if (p.driveRushF > 0 || p.seeThroughF > 0) m.rimOutline(PAL.JADE_HI, 'all', 1);
-        else if (p.parryActiveF > 0) m.rimOutline(PAL.GOLD_HI, 'front', 1);
-        else if (p.disarmActiveF > 0) m.rimOutline(PAL.RED_HI, 'front', 1);
-      }
       return tip;
     }
 
@@ -1761,7 +1754,7 @@
       m.capsule(shX, shY, handX, handY, 2.6, WP.BOSS_ARMOR_MID, WP.BOSS_ARMOR_HI, WP.BOSS_ARMOR_SH, 1);
 
       if (b.disarmedF <= 0) {
-        const glowLv = this.isOn && b.intent === 'red' ? 3 : this.isOn && b.intent === 'blue' ? 2 : 0;
+        const glowLv = this.isOn && b.intent === 'red' ? 2 : this.isOn && b.intent === 'blue' ? 1 : 0;
         m.drawPixelBlade(handX, handY, localAng, 34, 3.4, {
           type: 'tangdao',
           grip: PAL.RED_SH,
@@ -1775,12 +1768,10 @@
 
       m.outline(PAL.K);
 
-      // White / Blue / Red Telegraph Rim Outline (only in ON mode for stark OFF vs ON contrast!)
+      // Subtle telegraph rim (only front-edge 1px glint on blue/red windup, no full-body neon!)
       if (this.isOn) {
-        if (b.intent === 'red') m.rimOutline(PAL.RED_HI, 'all', 1);
+        if (b.intent === 'red') m.rimOutline(PAL.RED_HI, 'front', 1);
         else if (b.intent === 'blue') m.rimOutline(PAL.CYAN_HI, 'front', 1);
-        else if (b.intent === 'white') m.rimOutline(PAL.W, 'front', 1);
-        else if (b.state === 'stagger') m.rimOutline(PAL.GOLD_HI, 'top', 1);
       }
     }
 
@@ -1802,12 +1793,12 @@
       fb.ditherRect(0, band1 - 4, w, 8, WP.SKY_MID, 0.5);
       fb.ditherRect(0, band2 - 4, w, 8, WP.SKY_LOW, 0.5);
 
-      // 2. Full Moon & soft jade Bayer halo
+      // 2. Full Moon & quiet ink-jade Bayer halo (halved opacity for serene night courtyard)
       const moonX = Math.round(w * 0.24 - camX * 0.15);
       const moonY = Math.round(gy * 0.30 - camY * 0.12);
       const moonR = Math.round(Math.min(w, h) * 0.11);
-      fb.ditherDisc(moonX, moonY, moonR * 1.9, WP.MOON_HALO, 0.22);
-      fb.ditherDisc(moonX, moonY, moonR * 1.35, WP.MOON_HALO, 0.38);
+      fb.ditherDisc(moonX, moonY, moonR * 1.75, WP.MOON_HALO, 0.10);
+      fb.ditherDisc(moonX, moonY, moonR * 1.30, WP.MOON_HALO, 0.18);
       fb.disc(moonX, moonY, moonR, WP.MOON_CORE);
 
       // 3. Distant ink mountains
@@ -1867,7 +1858,7 @@
         fb.ellipse(cx, cy, rx, ry, WP.TILE_HI, false);
         fb.ellipse(cx, cy, Math.round(rx * 0.62), Math.round(ry * 0.62), WP.TILE_HI, false);
         // Subtle carved courtyard Taiji emblem on stone floor
-        drawPixelTaiji(fb, cx, cy, Math.round(rx * 0.28), 0.35, 0.42, 0.25);
+        drawPixelTaiji(fb, cx, cy, Math.round(rx * 0.26), 0.35, 0.42, 0.14);
         // Isometric stone radial lines
         for (let k = 0; k < 8; k++) {
           const a = (k / 8) * Math.PI * 2;
@@ -1894,15 +1885,15 @@
         fb.hline(0, gy + 12, w, WP.TILE_LINE);
       }
 
-      // 6. Warm stone lanterns (restrained warm halo so fighters own visual focus!)
+      // 6. Quiet warm stone lanterns (halved halo opacity — tranquil ink stone courtyard)
       const lxList = [Math.round(w * 0.09 - camX * 0.72), Math.round(w * 0.91 - camX * 0.72)];
-      const flicker = ((this.clock >> 2) & 1) ? 0.20 : 0.16;
+      const flicker = ((this.clock >> 2) & 1) ? 0.10 : 0.08;
       for (let i = 0; i < lxList.length; i++) {
         const lx = lxList[i];
         const ly = gy - 2;
-        fb.ditherDisc(lx, ly - 24, 13, PAL.ORANGE_HI, flicker);
-        fb.ditherDisc(lx, ly - 24, 7, PAL.GOLD_HI, 0.35);
-        fb.ditherEllipse(lx, ly + 3, 12, 4, PAL.GOLD_MID, 0.16);
+        fb.ditherDisc(lx, ly - 24, 11, PAL.ORANGE_HI, flicker);
+        fb.ditherDisc(lx, ly - 24, 6, PAL.GOLD_HI, 0.18);
+        fb.ditherEllipse(lx, ly + 3, 10, 3, PAL.GOLD_MID, 0.08);
         fb.rect(lx - 4, ly - 3, 9, 4, WP.LANTERN_STONE);
         fb.rect(lx - 2, ly - 21, 5, 18, WP.LANTERN_STONE);
         fb.vline(lx - 1, ly - 20, 16, WP.LANTERN_HI);
@@ -1928,20 +1919,16 @@
       // 1. Background courtyard
       this._drawCourtyard(fb, camX, camY);
 
-      // Background dimming during finishers / heavy clashes (Channel 2)
+      // Background dimming during finishers / heavy clashes (Channel 2: gentle 0.80 dim)
       if (this._ch('flashDim') && d.bgDimTimer > 0) {
         fb.dimBg(d.bgDimFactor);
       }
 
-      // 16-ray manga impact speedlines behind characters on big finishers / disarms
-      if (this._ch('flashDim') && this.speedlineTimer > 0) {
-        fb.speedlines(this.boss.x - camX, this.groundY - 24 - camY, 16, PAL.W, this.clock * 0.2, 34);
-      }
-
-      // 2. Ground Taiji Yin-Yang array (during 太极卸势)
-      if (this.taijiVfx.timer > 0 && (this.isOn || this.taijiVfx.timer > 30)) {
-        const alpha = this.isOn ? Math.min(0.95, (this.taijiVfx.timer / this.taijiVfx.max) * 1.4) : 0.35;
-        const rad = 26 + (1 - this.taijiVfx.timer / this.taijiVfx.max) * 10;
+      // 2. Subtle Ink-Jade Ground Taiji Yin-Yang array (during 太极卸势: alpha=0.28, r=18, life=20)
+      if (this.taijiVfx.timer > 0 && this.isOn) {
+        const frac = this.taijiVfx.timer / Math.max(1, this.taijiVfx.max);
+        const alpha = 0.28 * Math.min(1, frac * 1.4);
+        const rad = 16 + (1 - frac) * 4;
         drawPixelTaiji(
           fb,
           this.taijiVfx.x - camX,
@@ -2030,13 +2017,13 @@
       // 7. High-readability Flying / Stuck Disarmed Enemy Pixel Katana!
       if (this.flyingKatana.active) {
         const fk = this.flyingKatana;
-        // Spinning gold-crimson motion trail while airborne
+        // Restrained 1px cold-silver glint trail while airborne
         if (this.isOn && !fk.stuck && fk.trail.length > 0) {
           for (let ti = 0; ti < fk.trail.length; ti++) {
             const tr = fk.trail[ti];
             const tc = Math.cos(tr.angle), ts = Math.sin(tr.angle);
-            const col = ti % 2 === 0 ? PAL.RED_HI : PAL.GOLD_HI;
-            fb.line(tr.x - tc * 10 - camX, tr.y - ts * 10 - camY, tr.x + tc * 15 - camX, tr.y + ts * 15 - camY, col, 2);
+            const col = ti === fk.trail.length - 1 ? PAL.STEEL_GLINT : PAL.STEEL_MID;
+            fb.line(tr.x - tc * 8 - camX, tr.y - ts * 8 - camY, tr.x + tc * 14 - camX, tr.y + ts * 14 - camY, col, 1);
           }
         }
         // Damped high-frequency hilt wobble right after sticking into stone floor!
@@ -2064,7 +2051,7 @@
         fb.line(guardX - nx * 4, guardY - ny * 4, guardX + nx * 4, guardY + ny * 4, PAL.GOLD_HI, 2);
       }
 
-      // 8. Thickened Pixel Crescent / IsoCrescent Blade Smears & Spear Thrusts (Channel 3)
+      // 8. Razor-Thin Semi-Transparent Bayer Crescent / Spear Thrusts (4-6px, 4-5f, Channel 3)
       if (this._ch('crescent')) {
         const tiltY = this.view === 'iso' ? 0.56 : 1.0;
         for (let i = 0; i < this.slashes.length; i++) {
@@ -2073,11 +2060,9 @@
           if (sl.kind === 'thrust') {
             const x0 = sl.x - camX;
             const y0 = sl.y - camY;
-            const x1 = x0 + sl.dir * sl.len * (0.65 + (1 - frac) * 0.45);
-            fb.tri(x0, y0 - 5 * frac, x0, y0 + 5 * frac, x1, y0, sl.pal[2]);
-            fb.tri(x0, y0 - 3 * frac, x0, y0 + 3 * frac, x1, y0, sl.pal[1]);
-            fb.line(x0, y0, x1, y0, sl.pal[0], Math.max(1, Math.round(2 * frac)));
-            fb.ring(x0 + sl.dir * 14, y0, 8 + (1 - frac) * 9, 1, sl.pal[1], 0.48);
+            const x1 = x0 + sl.dir * sl.len * (0.7 + (1 - frac) * 0.35);
+            fb.tri(x0, y0 - 2.2 * frac, x0, y0 + 2.2 * frac, x1, y0, sl.pal[1]);
+            fb.line(x0, y0, x1, y0, sl.pal[0], 1);
           } else {
             fb.isoCrescent(
               sl.cx - camX,
@@ -2087,35 +2072,30 @@
               sl.a0,
               sl.a1,
               sl.pal,
-              sl.sw * (0.45 + frac * 0.65),
+              sl.sw * (0.55 + frac * 0.45),
               tiltY
             );
           }
         }
       }
 
-      // 9. Isshan Full-Screen Cold-White Slash & Delayed Crimson Seal 「斩」!
+      // 9. Restrained Isshan: 1px Cold-White Razor Thread (5f) & Crisp 13x13 Crimson Seal 「斩」 (sc=1)!
       if (this.isOn && this.isshan.timer > 0) {
-        const frac = this.isshan.timer / this.isshan.max;
-        if (frac > 0.35) {
-          const thick = Math.max(1, Math.round(5 * ((frac - 0.35) / 0.65)));
+        const elapsed = this.isshan.max - this.isshan.timer;
+        if (elapsed < 5) {
           const sy = this.isshan.slashY - camY;
-          fb.line(0, sy + 14, fb.w - 1, sy - 14, PAL.RED_HI, thick + 2);
-          fb.line(0, sy + 14, fb.w - 1, sy - 14, PAL.W, thick);
+          fb.line(0, sy + 10, fb.w - 1, sy - 10, PAL.W, 1);
         }
       }
       if (this.isOn && this.isshan.sealTimer > 0) {
-        // Stamp-in impact scale: 3px briefly for first 3f then crisp 2px crimson seal!
-        const age = 36 - this.isshan.sealTimer;
-        const sc = age < 3 ? 3 : 2;
         const sx = Math.round(this.isshan.cx - camX);
         const sy = Math.round(this.isshan.cy - camY);
-        const half = sc === 3 ? 23 : 16;
-        const boxW = half * 2;
+        const half = 8; // 17x17px refined ink seal frame around crisp 13x13 「斩」 (sc=1)
+        const boxW = half * 2 + 1;
         fb.rect(sx - half - 1, sy - half - 1, boxW + 2, boxW + 2, PAL.K);
         fb.rect(sx - half, sy - half, boxW, boxW, WP.SEAL_RED);
         fb.box(sx - half + 1, sy - half + 1, boxW - 2, boxW - 2, PAL.GOLD_WHITE, 1);
-        drawBitmapPattern(fb, ZHAN_SEAL_13, sx, sy, sc, PAL.W, PAL.RED_SH);
+        drawBitmapPattern(fb, ZHAN_SEAL_13, sx, sy, 1, PAL.W, 0);
       }
 
       // 10. Particles & Floating Pixel Combat Texts (Channel 5)
@@ -2123,20 +2103,17 @@
         d.particles.draw(fb);
       }
 
-      // 11. PostFX: Screen Flash, Hurt Edge Vignette & Cinematic Letterbox
+      // 11. PostFX: Subtle 5px Cinematic Letterbox (no full-screen white flash or harsh edge blink!)
       if (this._ch('flashDim')) {
         d.applyPostFX(fb);
-        if (this.hurtEdgeTimer > 0) {
-          fb.hurtEdge(this.hurtEdgeCol, 0.42 * (this.hurtEdgeTimer / 18), 9);
-        }
         if (this.letterboxTimer > 0) {
-          fb.letterbox(9, PAL.K);
+          fb.letterbox(5, PAL.K);
         }
       }
 
       // 12. Crisp Pixel In-Frame HUD (Pure ASCII for 100% crisp FONT coverage)
       const pad = 6;
-      const barY = this.letterboxTimer > 0 && this._ch('flashDim') ? 12 : 6;
+      const barY = this.letterboxTimer > 0 && this._ch('flashDim') ? 8 : 6;
       const pBarW = Math.round(fb.w * 0.30);
       const bBarW = Math.round(fb.w * 0.38);
 
@@ -2149,19 +2126,15 @@
       this.bossHpBar.draw(fb, bx, barY, bBarW, 5, { fill: PAL.HP_RED, hi: PAL.RED_HI, ghost: PAL.HP_GHOST });
       this.bossPostureBar.draw(fb, bx, barY + 8, bBarW, 4, { fill: PAL.POISE_AMBER, hi: PAL.GOLD_WHITE, ghost: PAL.W });
 
-      // Dedicated Non-Overlapping Top Center Callout Banner (ON mode only)
+      // Clean borderless single-line top callout (no heavy glowing box clutter)
       if (this.isOn && this.banner.life > 0 && this.banner.text) {
-        const bw = this.banner.text.length * 6 + 10;
-        const bxMid = Math.round(fb.w * 0.5 - bw * 0.5);
-        const byTop = barY + 18;
-        fb.ditherRect(bxMid, byTop - 2, bw, 11, PAL.K, 0.78);
-        fb.box(bxMid, byTop - 2, bw, 11, this.banner.col, 1);
-        fb.text(this.banner.text, Math.round(fb.w * 0.5), byTop + 1, this.banner.col, PAL.K, { align: 'center' });
+        const byTop = barY + 17;
+        fb.text(this.banner.text, Math.round(fb.w * 0.5), byTop, this.banner.col, PAL.K, { align: 'center' });
       }
 
       // Parry combo badge bottom-left (ON mode)
       if (this.isOn && this.player.parryStreak > 0) {
-        const pyHud = this.letterboxTimer > 0 && this._ch('flashDim') ? fb.h - 20 : fb.h - 12;
+        const pyHud = this.letterboxTimer > 0 && this._ch('flashDim') ? fb.h - 15 : fb.h - 12;
         fb.text(`PARRY X${this.player.parryStreak}`, pad, pyHud, PAL.GOLD_HI, PAL.K);
       }
     }

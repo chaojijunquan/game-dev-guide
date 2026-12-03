@@ -1,12 +1,12 @@
 /**
  * action_xianxia_pixel.js - 修仙御剑 36 飞剑大阵与法天象地 · 纯软件 2D 像素打击感实验室
- * 依赖：./pixel_action_core.js (window.PixelActionCore)
+ * 依赖：./pixel_action_core.js (window.PixelActionCore v2.1.0+)
  * 特性：
  *   - 100% 离线 file:// 双击即开，零外部 CDN / 字体 / WebGL
- *   - 默认双屏真对比：左屏反面教材（36剑逐剑顿帧变PPT + 高频全屏白闪）vs 右屏正确限流（首剑2f/余35剑0f + 压暗紫金侧光）
+ *   - 默认双屏真对比（全程零全屏白闪护眼）：左屏反面教材（36剑逐剑4f顿帧变PPT + 36路乱飘字糊脸）vs 右屏正确限流（首剑2f/余35剑0f + 每12剑合批清爽伤害）
  *   - 支持单屏大画面 (320x180 x3) 与横版 Side / 斜 45° Iso 视角切换
- *   - 九霄云海八卦白玉祭坛、白金道袍剑仙 + 顿帧不冻 Verlet 仙袂、36 独立像素飞剑三阵、四角上古饕餮妖王 Boss、
- *     缩地成寸 3 道金色 Bayer 残影、金篆翻天印破盾 + 6 剑追击、太极八卦阵、2.6x 法天象地一剑劈开紫金天劫雷柱！
+ *   - 清雅九霄云海八卦白玉祭坛、白金道袍剑仙 + 顿帧不冻 Verlet 仙袂、36 柄细锐银青剑针、四角上古饕餮妖王 Boss、
+ *     缩地成寸淡金残影、22x18 古铜金翻天印破盾 + 6 剑追击、太极八卦阵、本尊前景 + 身后 2.1x Bayer 半透鎏金法相一剑劈开细锐紫电天劫！
  */
 (function (root) {
   'use strict';
@@ -50,14 +50,18 @@
     TAOTIE_MID: hexToABGR('#381f59'),
     TAOTIE_HI: hexToABGR('#643794'),
     TAOTIE_BELLY: hexToABGR('#4e2b6b'),
-    SHIELD_EDGE: hexToABGR('#7ae8ff'),
-    SHIELD_FILL: hexToABGR('#257ab8'),
-    SEAL_BODY: hexToABGR('#c98518'),
-    SEAL_HI: hexToABGR('#ffe27a'),
-    SEAL_SH: hexToABGR('#6e3f09'),
-    BOLT_CORE: hexToABGR('#ffffff'),
-    BOLT_MID: hexToABGR('#d99eff'),
-    BOLT_OUT: hexToABGR('#7b32d9'),
+    SHIELD_EDGE: hexToABGR('#6ad3e8'),
+    SHIELD_FILL: hexToABGR('#236b9e'),
+    SEAL_BODY: hexToABGR('#9e6b1e'),
+    SEAL_HI: hexToABGR('#dbb258'),
+    SEAL_SH: hexToABGR('#52340c'),
+    AVATAR_SH: hexToABGR('#5c3d14'),
+    AVATAR_MID: hexToABGR('#9c6e26'),
+    AVATAR_HI: hexToABGR('#cfa148'),
+    AVATAR_RIM: hexToABGR('#e8cd82'),
+    BOLT_CORE: hexToABGR('#efe6ff'),
+    BOLT_MID: hexToABGR('#b78ce8'),
+    BOLT_OUT: hexToABGR('#693ca8'),
   };
 
   var SWORD_COUNT = 36;
@@ -196,17 +200,13 @@
       fb.rect(pk.cx + pk.rw - 5, baseY + 4 - (bob & 1), 3, 2, PAL.INK_DEEP);
     }
 
-    // 4. 天劫雷云漩涡（常驻淡云，法天象地或威压时紫电翻涌）
-    var cloudAlpha = 0.25 + thunderCloudAmt * 0.65;
+    // 4. 克制淡雅雷云（透明度严格 <= 0.22，拒绝霓虹云团光污染）
+    var cloudAlpha = Math.min(0.22, 0.10 + thunderCloudAmt * 0.12);
     var cloudCx = Math.round(w * 0.62);
     var cloudCy = 16;
-    fb.ditherEllipse(cloudCx, cloudCy, Math.round(52 + thunderCloudAmt * 34), Math.round(10 + thunderCloudAmt * 7), PAL.VIOLET_SH, cloudAlpha);
-    if (thunderCloudAmt > 0.2) {
-      fb.ditherEllipse(cloudCx, cloudCy + 1, Math.round(32 + thunderCloudAmt * 22), Math.round(6 + thunderCloudAmt * 4), PAL.VIOLET_MID, thunderCloudAmt * 0.75);
-      if ((tick & 3) === 0) {
-        var lx = cloudCx - 24 + ((tick * 17) % 48);
-        fb.line(lx, cloudCy - 2, lx + 8, cloudCy + 4, PAL.VIOLET_GLINT, 1);
-      }
+    fb.ditherEllipse(cloudCx, cloudCy, Math.round(46 + thunderCloudAmt * 20), Math.round(8 + thunderCloudAmt * 4), PAL.VIOLET_SH, cloudAlpha);
+    if (thunderCloudAmt > 0.35) {
+      fb.ditherEllipse(cloudCx, cloudCy + 1, Math.round(28 + thunderCloudAmt * 12), 5, PAL.VIOLET_MID, Math.min(0.18, thunderCloudAmt * 0.18));
     }
 
     // 5. Bayer 抖动九霄翻涌云海（双层视差飘移）
@@ -258,10 +258,10 @@
       fb.disc(y1x, y1y, 2, baguaActive ? PAL.GOLD_HI : PAL.CYAN_HI);
       fb.disc(y2x, y2y, 2, PAL.INK_DEEP);
       if (baguaActive) {
-        fb.ditherEllipse(altarCx, altarCy, Math.round(rx * 0.68), Math.round(ry * 0.68), PAL.CYAN_MID, 0.16 + baguaPulse * 0.12);
+        fb.ditherEllipse(altarCx, altarCy, Math.round(rx * 0.68), Math.round(ry * 0.68), PAL.CYAN_SH, 0.10 + baguaPulse * 0.05);
       }
 
-      // 8 根环台燃灵火玉柱（只画远端 6 根免遮角色，近端 2 根画低矮石墩）
+      // 8 根环台燃灵火玉柱（克制微火，绝不喧宾夺主）
       for (var pi = 0; pi < 8; pi++) {
         var pa = pi * (Math.PI / 4) + Math.PI / 8;
         var px = Math.round(altarCx + Math.cos(pa) * (rx + 2));
@@ -270,12 +270,12 @@
         var pH = isBack ? 26 : 10;
         fb.rect(px - 3, py - pH, 6, pH, XCOL.JADE_STONE_SH);
         fb.rect(px - 2, py - pH, 3, pH, XCOL.JADE_STONE_HI);
-        fb.rect(px - 4, py - pH - 2, 8, 2, PAL.GOLD_MID);
+        fb.rect(px - 4, py - pH - 2, 8, 2, PAL.GOLD_SH);
         fb.box(px - 3, py - pH, 6, pH, PAL.K);
         if (isBack) {
-          var flH = 3 + ((tick >> 2) + pi) % 2;
-          fb.disc(px, py - pH - 5, 2, (pi & 1) ? PAL.GOLD_HI : PAL.CYAN_HI);
-          fb.px(px, py - pH - 5 - flH, PAL.W);
+          var flH = 2 + ((tick >> 3) + pi) % 2;
+          fb.disc(px, py - pH - 4, 1, (pi & 1) ? PAL.GOLD_MID : PAL.CYAN_MID);
+          fb.px(px, py - pH - 4 - flH, (pi & 1) ? PAL.GOLD_HI : PAL.CYAN_HI);
         }
       }
     } else {
@@ -288,39 +288,33 @@
         fb.rect(ppx - 3, pTop, 6, pph, XCOL.JADE_STONE_SH);
         fb.rect(ppx - 2, pTop, 3, pph, XCOL.JADE_STONE_HI);
         fb.vline(ppx - 2, pTop, pph, XCOL.JADE_TRIM);
-        fb.rect(ppx - 4, pTop - 2, 8, 3, PAL.GOLD_MID);
-        fb.hline(ppx - 4, pTop - 2, 8, PAL.GOLD_WHITE);
+        fb.rect(ppx - 4, pTop - 2, 8, 3, PAL.GOLD_SH);
+        fb.hline(ppx - 4, pTop - 2, 8, PAL.GOLD_MID);
         fb.box(ppx - 3, pTop, 6, pph, PAL.K);
-        // 玉柱灵火
-        var fBob = ((tick >> 2) + j) & 1;
-        var fCol = (j & 1) ? PAL.GOLD_HI : PAL.CYAN_HI;
-        fb.disc(ppx, pTop - 6 - fBob, 2, fCol);
-        fb.px(ppx, pTop - 8 - fBob, PAL.W);
-        fb.ditherDisc(ppx, pTop - 6, 6, fCol, 0.22);
+        // 玉柱克制微灵火（光晕透明度 <= 0.14）
+        var fBob = ((tick >> 3) + j) & 1;
+        var fCol = (j & 1) ? PAL.GOLD_MID : PAL.CYAN_MID;
+        fb.disc(ppx, pTop - 5 - fBob, 1, fCol);
+        fb.px(ppx, pTop - 7 - fBob, (j & 1) ? PAL.GOLD_HI : PAL.CYAN_HI);
+        fb.ditherDisc(ppx, pTop - 5, 4, fCol, 0.12);
       }
 
       // 主白玉祭坛台面
       fb.rect(0, groundY, w, h - groundY, XCOL.JADE_STONE_MID);
-      fb.hline(0, groundY, w, PAL.GOLD_HI);
+      fb.hline(0, groundY, w, PAL.GOLD_MID);
       fb.hline(0, groundY + 1, w, XCOL.JADE_TRIM);
       fb.rect(0, groundY + 10, w, h - groundY - 10, XCOL.JADE_STONE_SH);
       fb.hline(0, groundY + 10, w, PAL.INK_DEEP);
 
-      // 石板接缝与发光青金八卦石台纹路
+      // 石板接缝与清雅青金八卦石台纹路（已移除竖向霓虹光柱！）
       for (var gx = 16; gx < w; gx += 28) {
         fb.line(gx, groundY + 2, gx - 6, groundY + 10, XCOL.JADE_STONE_SH, 1);
       }
-      var ringCol = baguaActive ? PAL.GOLD_HI : PAL.CYAN_MID;
+      var ringCol = baguaActive ? PAL.GOLD_MID : PAL.CYAN_SH;
       fb.ring(altarCx, groundY + 6, Math.round(w * 0.34), 1, ringCol, 0.18);
-      fb.ring(altarCx, groundY + 6, Math.round(w * 0.18), 1, baguaActive ? PAL.CYAN_HI : PAL.GOLD_SH, 0.18);
+      fb.ring(altarCx, groundY + 6, Math.round(w * 0.18), 1, baguaActive ? PAL.CYAN_MID : PAL.GOLD_SH, 0.18);
       if (baguaActive) {
-        fb.ditherEllipse(altarCx, groundY + 6, Math.round(w * 0.32), 7, PAL.CYAN_HI, 0.26 + baguaPulse * 0.14);
-        // 五行光柱从祭坛升起
-        for (var k = 0; k < 5; k++) {
-          var ex = altarCx + Math.round((k - 2) * (w * 0.13));
-          var ph = 12 + Math.round(Math.sin(tick * 0.15 + k) * 4);
-          fb.ditherRect(ex - 1, groundY - ph, 3, ph + 5, (k & 1) ? PAL.GOLD_HI : PAL.CYAN_HI, 0.45);
-        }
+        fb.ditherEllipse(altarCx, groundY + 6, Math.round(w * 0.30), 6, PAL.CYAN_SH, 0.14 + baguaPulse * 0.05);
       }
     }
 
@@ -331,11 +325,90 @@
   }
 
   /**
-   * 绘制白金道袍剑仙到 Mask（常态 42px 高，或 2.6x 法天象地鎏金像素法相！）
+   * 绘制 2.1x 沉稳古金法相虚影到 Mask（身后以 Bayer ditherAlpha=0.48 叠加，单 1px 细圆光轮、无紫光边、本尊常驻前景！）
+   */
+  function renderAvatarPhantomToMask(mask, p, tick) {
+    mask.clear();
+    var cx = Math.floor(mask.w * 0.5);
+    var dir = p.facing;
+    var bob = Math.round(Math.sin(tick * 0.10) * 1.0);
+    var leanX = p.pose === 'slash' ? 3 : 0;
+
+    // 2.1x 比例（约 88px 高，沉稳庄严古金法相）
+    var footG = mask.h - 6;
+    var hipY = footG - 26;
+    var waistY = footG - 39;
+    var torsoY = footG - 54 + bob;
+    var headY = footG - 76 + bob;
+    var gCx = cx - 8;
+
+    // 1. 脑后单根 1px 细圆古金光轮（无 12 粗射线，清雅肃穆）
+    var haloR = 22;
+    var haloCy = headY + 4;
+    for (var a = 0; a < 72; a++) {
+      var aa = (a / 72) * Math.PI * 2;
+      var hx = Math.round(gCx + Math.cos(aa) * haloR);
+      var hy = Math.round(haloCy + Math.sin(aa) * haloR);
+      mask.px(hx, hy, (a % 6 === 0) ? XCOL.AVATAR_RIM : XCOL.AVATAR_HI);
+    }
+
+    // 2. 法相宽袍下摆（沉稳古金梯度）
+    mask.poly([
+      [gCx - 11, waistY - 1],
+      [gCx + 12, waistY - 1],
+      [gCx + 18, footG - 4],
+      [gCx - 17, footG - 4],
+    ], XCOL.AVATAR_MID);
+    mask.poly([
+      [gCx - 5, waistY],
+      [gCx + 6, waistY],
+      [gCx + 9, footG - 5],
+      [gCx - 7, footG - 5],
+    ], XCOL.AVATAR_HI);
+    mask.rect(gCx - 15, footG - 6, 32, 2, XCOL.AVATAR_SH);
+
+    // 3. 腰腹玉带与古金胸甲 + 阔肩铠
+    mask.ellipse(gCx + leanX, waistY - 1, 10, 9, XCOL.AVATAR_SH, XCOL.AVATAR_MID, PAL.K, dir);
+    mask.rect(gCx - 10 + leanX, waistY - 3, 21, 3, XCOL.AVATAR_RIM);
+    mask.ellipse(gCx + leanX, torsoY, 13, 14, XCOL.AVATAR_MID, XCOL.AVATAR_HI, XCOL.AVATAR_SH, dir);
+    mask.ellipse(gCx - 12 + leanX, torsoY - 8, 7, 5, XCOL.AVATAR_HI, XCOL.AVATAR_RIM, XCOL.AVATAR_SH, dir);
+    mask.ellipse(gCx + 12 + leanX, torsoY - 8, 7, 5, XCOL.AVATAR_HI, XCOL.AVATAR_RIM, XCOL.AVATAR_SH, dir);
+
+    // 4. 颈部与法相神首 + 莲花冠
+    mask.capsule(gCx + leanX, torsoY - 11, gCx + leanX, headY + 5, 4.2, XCOL.AVATAR_MID, XCOL.AVATAR_HI, XCOL.AVATAR_SH, dir);
+    mask.ellipse(gCx + leanX, headY, 7.5, 8.5, XCOL.AVATAR_MID, XCOL.AVATAR_HI, XCOL.AVATAR_SH, dir);
+    mask.tri(gCx + leanX, headY - 16, gCx + leanX - 5, headY - 7, gCx + leanX + 5, headY - 7, XCOL.AVATAR_HI);
+    mask.rect(gCx + leanX - 9, headY - 8, 19, 1, XCOL.AVATAR_RIM);
+    mask.px(gCx + leanX + 2, headY - 1, XCOL.AVATAR_RIM);
+    mask.px(gCx + leanX - 2, headY - 1, XCOL.AVATAR_RIM);
+
+    // 5. 左臂结印 + 右臂持古金法相巨剑
+    mask.capsule(gCx + leanX - 10, torsoY - 5, gCx + leanX - 1, torsoY + 4, 3.5, XCOL.AVATAR_MID, XCOL.AVATAR_HI, XCOL.AVATAR_SH, dir);
+    var armAng = p.swordAngle;
+    var shX = gCx + leanX + 10;
+    var shY = torsoY - 5;
+    var handX = shX + Math.cos(armAng) * 12;
+    var handY = shY + Math.sin(armAng) * 12;
+    mask.capsule(shX, shY, handX, handY, 3.8, XCOL.AVATAR_MID, XCOL.AVATAR_HI, XCOL.AVATAR_SH, dir);
+
+    mask.drawPixelBlade(handX, handY, armAng, 40, 5.5, {
+      type: 'greatsword',
+      grip: XCOL.AVATAR_SH,
+      guard: XCOL.AVATAR_RIM,
+      bladeSh: XCOL.AVATAR_SH,
+      bladeMid: XCOL.AVATAR_MID,
+      bladeHi: XCOL.AVATAR_HI,
+      edge: XCOL.AVATAR_RIM,
+    }, 0);
+
+    mask.outline(PAL.K);
+  }
+
+  /**
+   * 绘制白金道袍剑仙本尊到 Mask（42px 精致仙修剪影，法天象地期间亦始终清晰留在前景！）
    */
   function renderImmortalToMask(mask, p, tick, capeMain, capeRibbon, screenX, screenY) {
     mask.clear();
-    var isGiant = p.giantScale > 1.35;
     var cx = Math.floor(mask.w * 0.5);
     var footY = mask.h - 4;
     var dir = p.facing;
@@ -344,108 +417,7 @@
     var bob = Math.round(Math.sin(tick * 0.12) * 1.1);
     var leanX = p.pose === 'dash' ? 4 : p.pose === 'cast' ? -1 : p.pose === 'slash' ? 3 : 0;
 
-    if (isGiant) {
-      // -------- 2.6x 巨型鎏金像素法相（Mask 160x144，完整入镜、肌肉/道袍/巨剑无缝连贯！）--------
-      var footG = mask.h - 6;
-      var hipY = footG - 32;
-      var waistY = footG - 48;
-      var torsoY = footG - 66 + bob;
-      var headY = footG - 94 + bob;
-      var gCx = cx - 10; // 略偏左为右侧百丈巨剑留足挥展空间
-
-      // 1. 脑后旋转 12 芒鎏金日轮光环（避开左上角 HUD 框，完整入镜）
-      var haloR = 29;
-      var haloCy = torsoY - 5;
-      for (var i = 0; i < 12; i++) {
-        var ha = tick * 0.045 + i * (Math.PI / 6);
-        var rx0 = gCx + Math.cos(ha) * (haloR - 2);
-        var ry0 = haloCy + Math.sin(ha) * (haloR - 2);
-        var rx1 = gCx + Math.cos(ha) * (haloR + 6);
-        var ry1 = haloCy + Math.sin(ha) * (haloR + 6);
-        mask.capsule(rx0, ry0, rx1, ry1, 1.7, PAL.GOLD_HI, PAL.GOLD_WHITE, PAL.GOLD_MID, dir);
-      }
-      for (var a = 0; a < 52; a++) {
-        var aa = (a / 52) * Math.PI * 2;
-        mask.ellipse(gCx + Math.cos(aa) * haloR, haloCy + Math.sin(aa) * haloR, 2.0, 2.0, PAL.GOLD_MID, PAL.GOLD_WHITE, PAL.GOLD_SH, dir);
-      }
-
-      // 2. 巨神双腿与鎏金仙靴（稳踏祭坛）
-      mask.capsule(gCx - 8, hipY + 4, gCx - 11, footG - 2, 5.2, PAL.GOLD_SH, PAL.GOLD_MID, PAL.LEATHER_SH, dir);
-      mask.capsule(gCx + 8, hipY + 4, gCx + 12, footG - 2, 5.2, PAL.GOLD_MID, PAL.GOLD_HI, PAL.GOLD_SH, dir);
-
-      // 3. 威严宽大鎏金法袍下摆 + 青紫流云前襟（与腰腹严丝合缝！）
-      mask.poly([
-        [gCx - 14, waistY - 2],
-        [gCx + 15, waistY - 2],
-        [gCx + 24, footG - 5],
-        [gCx - 22, footG - 5],
-      ], PAL.GOLD_MID);
-      mask.poly([
-        [gCx - 7, waistY],
-        [gCx + 9, waistY],
-        [gCx + 13, footG - 6],
-        [gCx - 9, footG - 6],
-      ], PAL.GOLD_HI);
-      mask.rect(gCx - 20, footG - 8, 42, 3, PAL.VIOLET_MID);
-      mask.rect(gCx - 20, footG - 6, 42, 1, PAL.GOLD_WHITE);
-
-      // 4. 无缝连接腰腹与魁梧胸甲 + 紫金玉带 + 阔肩金铠
-      mask.ellipse(gCx + leanX, waistY - 2, 13, 12, PAL.GOLD_SH, PAL.GOLD_MID, PAL.LEATHER_SH, dir);
-      mask.rect(gCx - 13 + leanX, waistY - 4, 27, 5, PAL.VIOLET_MID);
-      mask.rect(gCx - 13 + leanX, waistY - 3, 27, 2, PAL.GOLD_WHITE);
-      mask.ellipse(gCx + leanX, torsoY, 17, 18, PAL.GOLD_MID, PAL.GOLD_WHITE, PAL.GOLD_SH, dir);
-      // 胸甲紫金太极道纹
-      mask.ellipse(gCx + leanX + 2, torsoY - 1, 5.5, 5.5, PAL.VIOLET_HI, PAL.W, PAL.VIOLET_SH, dir);
-      // 威武阔肩金铠与护肩翼
-      mask.ellipse(gCx - 15 + leanX, torsoY - 10, 9, 6.5, PAL.GOLD_HI, PAL.GOLD_WHITE, PAL.GOLD_SH, dir);
-      mask.ellipse(gCx + 15 + leanX, torsoY - 10, 9, 6.5, PAL.GOLD_HI, PAL.GOLD_WHITE, PAL.GOLD_SH, dir);
-      mask.tri(gCx - 24 + leanX, torsoY - 16, gCx - 12 + leanX, torsoY - 14, gCx - 18 + leanX, torsoY - 6, PAL.GOLD_WHITE);
-      mask.tri(gCx + 24 + leanX, torsoY - 16, gCx + 12 + leanX, torsoY - 14, gCx + 18 + leanX, torsoY - 6, PAL.GOLD_WHITE);
-
-      // 5. 粗壮脖颈 + 威严巨神头颅 + 三叉鎏金莲花巨冠 + 青玉发簪 + 电光双目
-      mask.capsule(gCx + leanX, torsoY - 14, gCx + leanX, headY + 6, 5.5, PAL.GOLD_MID, PAL.GOLD_HI, PAL.GOLD_SH, dir);
-      mask.ellipse(gCx + leanX, headY, 9.5, 10.5, PAL.GOLD_HI, PAL.GOLD_WHITE, PAL.GOLD_MID, dir);
-      // 鎏金冠带与三叉莲花冠
-      mask.rect(gCx + leanX - 8, headY - 10, 17, 3, PAL.VIOLET_MID);
-      mask.tri(gCx + leanX, headY - 21, gCx + leanX - 5, headY - 9, gCx + leanX + 5, headY - 9, PAL.GOLD_WHITE);
-      mask.tri(gCx + leanX - 8, headY - 16, gCx + leanX - 9, headY - 9, gCx + leanX - 3, headY - 9, PAL.GOLD_HI);
-      mask.tri(gCx + leanX + 8, headY - 16, gCx + leanX + 9, headY - 9, gCx + leanX + 3, headY - 9, PAL.GOLD_HI);
-      mask.capsule(gCx + leanX - 13, headY - 10, gCx + leanX + 13, headY - 10, 1.4, PAL.CYAN_HI, PAL.W, PAL.CYAN_SH, dir);
-      // 眉心紫金道印 + 威严剑眉 + 炽白青电双目
-      mask.rect(gCx + leanX + 2, headY - 6, 2, 3, PAL.VIOLET_HI);
-      mask.rect(gCx + leanX - 4, headY - 3, 12, 1, PAL.GOLD_SH);
-      mask.rect(gCx + leanX - 2, headY - 1, 3, 2, PAL.CYAN_HI);
-      mask.px(gCx + leanX - 1, headY - 1, PAL.W);
-      mask.rect(gCx + leanX + 4, headY - 1, 3, 2, PAL.CYAN_HI);
-      mask.px(gCx + leanX + 5, headY - 1, PAL.W);
-      // 下颌金须道相轮廓
-      mask.rect(gCx + leanX, headY + 5, 5, 2, PAL.GOLD_SH);
-
-      // 6. 左臂护法结印 + 右臂高举百丈炽金诛仙巨剑（完整落在 Mask 160px 宽内！）
-      mask.capsule(gCx + leanX - 13, torsoY - 7, gCx + leanX - 1, torsoY + 5, 4.5, PAL.GOLD_MID, PAL.GOLD_HI, PAL.GOLD_SH, dir);
-      var armAng = p.swordAngle;
-      var shX = gCx + leanX + 12;
-      var shY = torsoY - 7;
-      var handX = shX + Math.cos(armAng) * 15;
-      var handY = shY + Math.sin(armAng) * 15;
-      mask.capsule(shX, shY, handX, handY, 4.8, PAL.GOLD_MID, PAL.GOLD_WHITE, PAL.GOLD_SH, dir);
-
-      mask.drawPixelBlade(handX, handY, armAng, 52, 7.5, {
-        type: 'greatsword',
-        grip: PAL.VIOLET_MID,
-        guard: PAL.GOLD_WHITE,
-        bladeSh: PAL.GOLD_SH,
-        bladeMid: PAL.GOLD_MID,
-        bladeHi: PAL.GOLD_HI,
-        edge: PAL.W,
-      }, 2);
-
-      mask.outline(PAL.K);
-      mask.rimOutline(PAL.VIOLET_HI, 'all', dir);
-      return;
-    }
-
-    // -------- 常态：白金道袍剑仙（约 42px 精致仙修剪影）--------
+    // -------- 本尊：白金道袍剑仙（约 42px 精致仙修剪影）--------
     var cHipY = footY - 13;
     var cTorsoY = footY - 22 + bob;
     var cHeadY = footY - 34 + bob;
@@ -609,127 +581,116 @@
   }
 
   /**
-   * 绘制单柄像素飞剑（独立朝向、金护手、剑光与尾迹）
+   * 绘制单柄像素飞剑（6px、1px 细锐银青/玉白灵针 + 2 点极淡 Bayer 尾迹，彻底告别粗黄火柴棍！）
    */
-  function drawFlyingSwordOnFB(fb, sw, isGiantMode) {
-    var colBody = sw.goldMode ? PAL.GOLD_HI : PAL.CYAN_HI;
-    var colTail = sw.goldMode ? PAL.GOLD_MID : PAL.CYAN_MID;
+  function drawFlyingSwordOnFB(fb, sw) {
+    var colBody = sw.goldMode ? PAL.CYAN_GLINT : PAL.CYAN_HI;
+    var colTail = PAL.CYAN_SH;
     var colTip = PAL.W;
 
-    // 尾迹流光
-    if (sw.trail.length >= 2) {
-      for (var t = 0; t < sw.trail.length - 1; t++) {
-        var pt0 = sw.trail[t];
-        var pt1 = sw.trail[t + 1];
-        if (t === 0) {
-          fb.line(pt0.x, pt0.y, pt1.x, pt1.y, colBody, 1);
-        } else {
-          fb.line(pt0.x, pt0.y, pt1.x, pt1.y, colTail, 1);
-        }
+    // 2 点极淡 Bayer 尾迹
+    for (var t = 0; t < Math.min(2, sw.trail.length); t++) {
+      var pt = sw.trail[t];
+      var tx = Math.round(pt.x);
+      var ty = Math.round(pt.y);
+      if (bayerPass(tx, ty, t === 0 ? 0.55 : 0.30)) {
+        fb.px(tx, ty, colTail);
       }
     }
 
     var c = Math.cos(sw.angle), s = Math.sin(sw.angle);
     var nx = -s, ny = c;
-    var len = isGiantMode ? 9 : 7;
-    var x0 = sw.x - c * 3;
-    var y0 = sw.y - s * 3;
-    var x1 = sw.x + c * len;
-    var y1 = sw.y + s * len;
+    var x0 = sw.x - c * 1.5;
+    var y0 = sw.y - s * 1.5;
+    var x1 = sw.x + c * 4.5;
+    var y1 = sw.y + s * 4.5;
 
-    // 1px 暗描边 + 剑身 + 剑尖 + 金护手
-    fb.line(x0, y0, x1, y1, PAL.K, 3);
+    // 1px 细锐银青剑针 + 玉白剑尖 + 1px 古金剑格
     fb.line(x0, y0, x1, y1, colBody, 1);
     fb.px(Math.round(x1), Math.round(y1), colTip);
-    fb.px(Math.round(x1 - c), Math.round(y1 - s), colTip);
-    fb.line(sw.x - c * 1 + nx * 2, sw.y - s * 1 + ny * 2, sw.x - c * 1 - nx * 2, sw.y - s * 1 - ny * 2, PAL.GOLD_HI, 1);
+    fb.px(Math.round(sw.x - c * 0.5 + nx), Math.round(sw.y - s * 0.5 + ny), XCOL.AVATAR_HI);
+    fb.px(Math.round(sw.x - c * 0.5 - nx), Math.round(sw.y - s * 0.5 - ny), XCOL.AVATAR_HI);
   }
 
   /**
-   * 绘制苍穹金篆像素方印（翻天印）
+   * 绘制苍穹古铜金像素方印（22x18px 沉稳翻天印，无刺眼通天光柱）
    */
   function drawPantianSeal(fb, seal, camX, camY) {
     if (!seal.active) return;
     var cx = Math.round(seal.x + camX);
     var cy = Math.round(seal.y + camY);
-    var halfW = Math.round(18 * seal.scale);
-    var halfH = Math.round(13 * seal.scale);
+    var halfW = Math.round(11 * seal.scale);
+    var halfH = Math.round(9 * seal.scale);
 
-    // 镇压金色光柱
-    fb.ditherRect(cx - halfW + 2, cy - 36, (halfW - 2) * 2, 36 + halfH + 14, PAL.GOLD_HI, 0.24 * seal.alpha);
+    // 盘龙小印钮
+    fb.ellipse(cx, cy - halfH - 2, Math.max(3, Math.round(halfW * 0.42)), 3, XCOL.SEAL_BODY, XCOL.SEAL_HI, XCOL.SEAL_SH);
+    fb.ring(cx, cy - halfH - 2, Math.max(2, Math.round(halfW * 0.32)), 1, PAL.K, 0.55);
 
-    // 盘龙印钮
-    fb.ellipse(cx, cy - halfH - 3, Math.round(halfW * 0.45), 5, XCOL.SEAL_BODY, XCOL.SEAL_HI, XCOL.SEAL_SH);
-    fb.ring(cx, cy - halfH - 3, Math.round(halfW * 0.35), 1, PAL.K, 0.55);
-
-    // 方印主体（立体双面）
+    // 沉稳古铜金方印主体（22x18px）
     fb.rect(cx - halfW, cy - halfH, halfW * 2, halfH * 2, XCOL.SEAL_BODY);
-    fb.rect(cx - halfW, cy - halfH, halfW * 2, 4, XCOL.SEAL_HI);
-    fb.rect(cx - halfW, cy + halfH - 4, halfW * 2, 4, XCOL.SEAL_SH);
+    fb.rect(cx - halfW, cy - halfH, halfW * 2, 3, XCOL.SEAL_HI);
+    fb.rect(cx - halfW, cy + halfH - 3, halfW * 2, 3, XCOL.SEAL_SH);
     fb.box(cx - halfW, cy - halfH, halfW * 2, halfH * 2, PAL.K);
-    fb.box(cx - halfW + 2, cy - halfH + 2, halfW * 2 - 4, halfH * 2 - 4, PAL.GOLD_WHITE);
+    fb.box(cx - halfW + 2, cy - halfH + 2, halfW * 2 - 4, halfH * 2 - 4, XCOL.SEAL_HI);
 
-    // 表面手绘金色像素古篆纹（「镇印」几何篆文）
-    if (halfW >= 12) {
-      fb.rect(cx - 7, cy - 5, 14, 2, PAL.GOLD_WHITE);
-      fb.vline(cx, cy - 5, 11, PAL.GOLD_WHITE);
-      fb.box(cx - 6, cy - 2, 12, 7, PAL.GOLD_WHITE);
-      fb.hline(cx - 4, cy + 1, 9, PAL.GOLD_HI);
+    // 表面古金像素篆纹（「印」）
+    if (halfW >= 8) {
+      fb.hline(cx - 4, cy - 3, 9, XCOL.AVATAR_RIM);
+      fb.vline(cx, cy - 3, 7, XCOL.AVATAR_RIM);
+      fb.box(cx - 4, cy - 1, 8, 5, XCOL.SEAL_HI);
     }
   }
 
   /**
-   * 绘制自天而降的粗壮紫金锯齿天劫雷柱（被百丈巨剑劈开时上下分裂爆裂！）
+   * 绘制自天而降的 2-3px 细锐锯齿淡紫天劫雷电（被法相剑芒劈开时上下清脆偏折！）
    */
   function drawThunderPillar(fb, bolt, camX, camY, tick) {
     if (!bolt.active) return;
     var bx = Math.round(bolt.x + camX);
-    var topY = 4;
+    var topY = 6;
     var botY = Math.round(bolt.groundY + camY);
 
     if (bolt.phase === 'warn') {
-      // 地面紫金雷纹预警圈
-      var pulse = (tick & 4) ? PAL.VIOLET_GLINT : PAL.VIOLET_HI;
-      fb.ring(bx, botY, 16, 2, pulse, 0.38);
-      fb.ditherEllipse(bx, botY, 14, 5, PAL.VIOLET_MID, 0.35);
+      // 地面克制淡紫雷纹预警细环
+      var pulse = (tick & 4) ? XCOL.BOLT_MID : XCOL.BOLT_OUT;
+      fb.ring(bx, botY, 12, 1, pulse, 0.35);
       return;
     }
 
     var splitY = bolt.cleaved ? Math.round((topY + botY) * 0.52) : -1;
-    // 外层紫电光晕柱 + 纯白核心锯齿雷柱
-    var segs = 10;
+    var segs = 9;
     var prevX = bx;
     var prevY = topY;
     for (var i = 1; i <= segs; i++) {
       var u = i / segs;
       var ny = Math.round(topY + (botY - topY) * u);
-      var jitter = (i === segs) ? 0 : Math.round(Math.sin(tick * 1.9 + i * 2.7 + bolt.seed) * 6);
+      var jitter = (i === segs) ? 0 : Math.round(Math.sin(tick * 1.9 + i * 2.7 + bolt.seed) * 4);
       var nx = bx + jitter;
 
       if (bolt.cleaved) {
-        // 一剑劈开：雷柱在剑痕处向两侧炸裂偏折！
-        var spread = Math.round(bolt.cleaveAge * 3.2);
+        // 一剑劈开：细锐雷电在剑痕处向两侧清爽偏折消散
+        var spread = Math.round(bolt.cleaveAge * 2.6);
         var shiftX = (ny < splitY) ? -spread : spread;
-        fb.line(prevX + shiftX, prevY, nx + shiftX, ny, XCOL.BOLT_OUT, Math.max(1, 9 - bolt.cleaveAge));
-        fb.line(prevX + shiftX, prevY, nx + shiftX, ny, XCOL.BOLT_MID, Math.max(1, 5 - (bolt.cleaveAge >> 1)));
-        fb.line(prevX + shiftX, prevY, nx + shiftX, ny, XCOL.BOLT_CORE, 2);
+        if (bolt.cleaveAge < 12) {
+          fb.line(prevX + shiftX, prevY, nx + shiftX, ny, XCOL.BOLT_OUT, 2);
+          fb.line(prevX + shiftX, prevY, nx + shiftX, ny, XCOL.BOLT_MID, 1);
+          if (bolt.cleaveAge < 6) fb.line(prevX + shiftX, prevY, nx + shiftX, ny, XCOL.BOLT_CORE, 1);
+        }
       } else {
-        fb.ditherRect(bx - 10, prevY, 20, ny - prevY + 1, XCOL.BOLT_OUT, 0.45);
-        fb.line(prevX, prevY, nx, ny, XCOL.BOLT_OUT, 9);
-        fb.line(prevX, prevY, nx, ny, XCOL.BOLT_MID, 5);
-        fb.line(prevX, prevY, nx, ny, XCOL.BOLT_CORE, 2);
+        fb.line(prevX, prevY, nx, ny, XCOL.BOLT_OUT, 3);
+        fb.line(prevX, prevY, nx, ny, XCOL.BOLT_MID, 2);
+        fb.line(prevX, prevY, nx, ny, XCOL.BOLT_CORE, 1);
       }
       prevX = nx;
       prevY = ny;
     }
 
-    if (bolt.cleaved) {
-      // 横贯雷柱的炽金劈裂剑痕
-      fb.line(bx - 36, splitY + 12, bx + 36, splitY - 14, PAL.GOLD_HI, 4);
-      fb.line(bx - 34, splitY + 12, bx + 34, splitY - 14, PAL.W, 2);
-    } else {
-      fb.ring(bx, botY, 12 + (tick % 8) * 2, 2, PAL.VIOLET_GLINT, 0.38);
-      fb.starburst(bx, botY - 2, 15, 8, PAL.W, PAL.VIOLET_HI, tick * 0.2);
+    if (bolt.cleaved && bolt.cleaveAge < 8) {
+      // 横贯雷电的细锐古金劈裂剑痕
+      fb.line(bx - 18, splitY + 6, bx + 18, splitY - 7, XCOL.AVATAR_HI, 2);
+      fb.line(bx - 16, splitY + 6, bx + 16, splitY - 7, PAL.W, 1);
+    } else if (!bolt.cleaved) {
+      fb.ring(bx, botY, 8 + (tick % 6), 1, XCOL.BOLT_MID, 0.36);
     }
   }
 
@@ -737,20 +698,21 @@
   // 4. 单屏独立仿真世界 XianxiaWorld(mode: 'good' | 'bad')
   // ---------------------------------------------------------------------------
   function XianxiaWorld(mode, sharedAudio, channelsRef) {
-    this.mode = mode; // 'good' = 正确限流七通道 | 'bad' = 错误示范逐剑顿帧变PPT + 高频白闪
+    this.mode = mode; // 'good' = 正确限流七通道 | 'bad' = 错误示范逐剑4f顿帧变PPT + 36路乱飘字糊脸（零白闪护眼）
     this.channels = channelsRef;
     this.rng = makeRng(20260736);
     this.fb = new FB(256, 152);
     this.maskHero = new Mask(64, 68);
-    this.maskGiant = new Mask(164, 148);
+    this.maskGiant = new Mask(136, 124);
     this.maskBoss = new Mask(96, 86);
 
     this.director = new FeedbackDirector({
       enabled: true,
+      allowScreenFlash: false,
       maxBudgetFrames: mode === 'bad' ? 60 : 18,
-      maxFlashPerSec: mode === 'bad' ? 60 : 3,
+      maxFlashPerSec: 3,
       maxParticles: 240,
-      maxTexts: 32,
+      maxTexts: mode === 'bad' ? 48 : 16,
       audio: sharedAudio,
     });
 
@@ -761,12 +723,14 @@
     this.bossHpBar = new GhostBar(3600, 14, 0.09);
     this.bossShieldBar = new GhostBar(1000, 10, 0.12);
 
-    // 五声音阶跟踪与左屏反例统计
+    // 五声音阶跟踪与多剑伤害合批统计
     this.pentaStep = 0;
     this.lastPentaIdx = 0;
     this.lastPentaTimer = 0;
     this.burstStopUsed = {};
     this.burstSerial = 0;
+    this.batchDmgAcc = 0;
+    this.batchHitCnt = 0;
 
     // 当前动作 5 阶段帧状态（供底部时间轴）
     this.moveState = {
@@ -832,6 +796,8 @@
     this.bossShieldBar.reset(1000);
     this.burstStopUsed = {};
     this.burstSerial = 0;
+    this.batchDmgAcc = 0;
+    this.batchHitCnt = 0;
     this.pentaStep = 0;
     this.lastPentaIdx = 0;
     this.lastPentaTimer = 0;
@@ -1002,38 +968,37 @@
     }
 
     var wantFrames = s.frames !== undefined ? s.frames : 2;
-    var doScreenFlash = !!s.screenFlash;
+    var doScreenFlash = false; // 全程强制零全屏白闪护眼！
 
     if (this.mode === 'bad') {
-      // ✗ 左屏反面教材：36 剑逐剑触发 4f 无上限顿帧变 PPT + 每次必触发全屏死白闪光！
+      // ✗ 左屏反面教材（零白闪护眼）：36 剑逐剑触发 4f 无上限顿帧变 PPT + 36 路未合批乱飘字糊脸！
       if (s.isMultiSword) {
-        wantFrames = 4; // 故意每剑都卡 4f，让 1 秒预算迅速突破 36f+！
-        doScreenFlash = true; // 故意高频死白全屏闪！
+        wantFrames = 4; // 故意每剑都卡 4f，让 1 秒预算迅速突破 20f~40f+！
       }
-      this.boss.hitFlash = 4;
+      this.boss.hitFlash = 1; // 仅 1f 微闪，彻底告别刺眼全屏白闪
       this.director.triggerHit({
         tier: s.tier || 'light',
         frames: wantFrames,
-        x: hitX,
-        y: hitY,
+        x: hitX + (s.isMultiSword ? (this.rng() - 0.5) * 34 : 0),
+        y: hitY + (s.isMultiSword ? (this.rng() - 0.5) * 28 : 0),
         dirX: 1,
         target: this.boss,
         knockbackVx: s.knockbackVx || 0.35,
         victimSpring: this.bossSpring,
-        trauma: s.trauma || 0.22,
-        screenFlash: doScreenFlash,
-        screenFlashFrames: 2,
-        screenFlashCol: PAL.W,
-        sparkCount: s.sparkCount || 5,
-        sparkCol: PAL.W,
-        dmg: s.silentDmg ? undefined : dmg,
-        label: shieldBroken ? 'SHIELD BREAK' : s.label,
+        trauma: s.trauma || 0.18,
+        screenFlash: false,
+        sparkCount: s.sparkCount !== undefined ? s.sparkCount : 3,
+        starRadius: s.starRadius !== undefined ? s.starRadius : 4,
+        sparkCol: PAL.GOLD_HI,
+        dmg: dmg, // 左屏故意逐剑未合批乱飘字！
+        dmgCol: PAL.ORANGE_HI,
+        showLabel: false,
         silent: true, // 左屏静音，由右屏主发声
       });
       return shieldBroken;
     }
 
-    // ✓ 右屏正确限流：万剑归宗/剑雨按 burstId 仅首剑停 2f，其余 35 剑强制 0f！
+    // ✓ 右屏正确限流：万剑归宗/剑雨按 burstId 仅首剑停 2f，其余 35 剑强制 0f + 每 12 剑合批 1 组清爽伤害！
     if (s.burstId) {
       if (this.burstStopUsed[s.burstId]) {
         wantFrames = 0;
@@ -1043,10 +1008,24 @@
     }
     if (!this._chOn('hitstop')) wantFrames = 0;
 
-    // 通道 2：右屏以饕餮紫金/鎏金侧光 + 背景压暗替代死白闪屏
+    // 通道 2：右屏以克制微闪 + 温和压暗替代死白闪屏
     if (this._chOn('flashDim')) {
-      this.boss.hitFlash = s.heavyFlash ? 4 : 2;
-      this.boss.rimCol = s.rimCol || (shieldBroken ? PAL.GOLD_HI : PAL.VIOLET_HI);
+      this.boss.hitFlash = s.heavyFlash ? 2 : 1;
+      this.boss.rimCol = s.rimCol || (shieldBroken ? PAL.CYAN_HI : 0);
+    }
+
+    // 右屏多段飞剑严格每 12 剑合批弹出 1 组 scale=1 清爽总伤害数字
+    var showDmg = s.silentDmg ? undefined : dmg;
+    if (s.isMultiSword) {
+      this.batchDmgAcc += dmg;
+      this.batchHitCnt++;
+      if (this.batchHitCnt >= 12) {
+        showDmg = this.batchDmgAcc;
+        this.batchDmgAcc = 0;
+        this.batchHitCnt = 0;
+      } else {
+        showDmg = undefined;
+      }
     }
 
     var hitRes = this.director.triggerHit({
@@ -1060,30 +1039,26 @@
       knockbackVx: s.knockbackVx || 0.45,
       victimSpring: this._chOn('squash') ? this.bossSpring : null,
       attackerSpring: this._chOn('squash') && s.attackerSquash ? this.heroSpring : null,
-      trauma: this._chOn('shake') ? (s.trauma !== undefined ? s.trauma : 0.16) : 0,
-      screenFlash: this._chOn('flashDim') && doScreenFlash,
-      screenFlashCol: s.flashCol || PAL.VIOLET_GLINT,
+      trauma: this._chOn('shake') ? (s.trauma !== undefined ? s.trauma : 0.14) : 0,
+      screenFlash: false,
       bgDim: this._chOn('flashDim') && !!s.bgDim,
       bgDimFrames: s.bgDimFrames || 10,
-      bgDimFactor: s.bgDimFactor || 0.45,
-      sparkCount: this._chOn('particles') ? (s.sparkCount !== undefined ? s.sparkCount : 6) : 0,
-      sparkCol: s.sparkCol || PAL.CYAN_HI,
-      shards: this._chOn('particles') ? (shieldBroken ? 16 : (s.shards || 0)) : 0,
-      shardCol: shieldBroken ? PAL.CYAN_HI : (s.shardCol || PAL.VIOLET_HI),
+      bgDimFactor: s.bgDimFactor || 0.80,
+      sparkCount: this._chOn('particles') ? (s.sparkCount !== undefined ? s.sparkCount : 4) : 0,
+      starRadius: s.starRadius !== undefined ? s.starRadius : 4,
+      sparkCol: s.sparkCol || PAL.CYAN_GLINT,
+      shards: this._chOn('particles') ? (shieldBroken ? 5 : (s.shards || 0)) : 0,
+      shardCol: shieldBroken ? PAL.CYAN_HI : (s.shardCol || XCOL.BOLT_MID),
       groundY: this.groundY,
-      dmg: s.silentDmg ? undefined : dmg,
+      dmg: showDmg,
       dmgCol: s.dmgCol || (s.crit ? PAL.GOLD_HI : PAL.CYAN_GLINT),
-      label: shieldBroken ? 'SHIELD BREAK!' : s.label,
-      labelCol: shieldBroken ? PAL.GOLD_HI : (s.labelCol || PAL.GOLD_HI),
+      showLabel: false,
       sound: s.sound,
       silent: !this._chOn('audio') || !!s.silent,
     });
 
     if (hitRes.appliedHitstop > 0) {
       this.moveState.hitstop = Math.max(this.moveState.hitstop, hitRes.appliedHitstop);
-    }
-    if (shieldBroken && this._chOn('particles')) {
-      this.director.particles.spawnRing(this.boss.x, this.boss.y - 28, 36, PAL.CYAN_HI, 0.55);
     }
     return shieldBroken;
   };
@@ -1158,19 +1133,16 @@
         sw.goldMode = true;
       }
     }
-    if (this._chOn('particles')) {
-      this.director.particles.spawnRing(this.hero.x, this.hero.y - 22, 26, formIdx === 0 ? PAL.CYAN_HI : PAL.GOLD_HI, 0.5);
-    }
   };
 
   XianxiaWorld.prototype.doShrinkEarth = function () {
     this.hero.pose = 'dash';
     this.hero.actionLock = 16;
-    this.hero.shearX = 0.32;
-    this.hero.rimCol = PAL.GOLD_HI;
+    this.hero.shearX = 0.28;
+    this.hero.rimCol = 0;
     this._setMoveTimeline('SHRINK_EARTH', 4, 10, 4, 8, 8);
 
-    // 沿轨迹留下 3 道金色 Bayer 4x4 半透剑仙残影，瞬间冲破威压绕背（且留足右侧边距）！
+    // 沿轨迹留下 2-3 道克制淡金 Bayer 4x4 残影，瞬间冲破威压绕背
     var startX = this.hero.x;
     var targetX = this.hero.x < this.boss.x ? Math.min(this.fb.w - 26, this.boss.x + 28) : this.heroHomeX;
     for (var g = 0; g < 3; g++) {
@@ -1179,8 +1151,8 @@
         x: gx,
         y: this.groundY,
         facing: this.hero.facing,
-        life: 26 - g * 3,
-        maxLife: 26,
+        life: 16 - g * 2,
+        maxLife: 16,
       });
     }
     this.hero.x = targetX;
@@ -1197,13 +1169,13 @@
       this.hero.smears.push({
         cx: this.boss.x,
         cy: this.boss.y - 26,
-        rOut: 28,
-        rIn: 16,
-        a0: -1.3,
-        a1: 1.4,
-        life: 10,
-        maxLife: 10,
-        pal: [PAL.GOLD_SH, PAL.GOLD_HI, PAL.W],
+        rOut: 26,
+        rIn: 20,
+        a0: -1.2,
+        a1: 1.2,
+        life: 5,
+        maxLife: 5,
+        pal: [XCOL.AVATAR_MID, XCOL.AVATAR_HI, PAL.W],
       });
     }
     this.hitBoss({
@@ -1212,12 +1184,11 @@
       tier: 'medium',
       frames: 4,
       crit: true,
-      knockbackVx: brokePressure ? 2.4 : 1.2,
-      trauma: 0.35,
-      sparkCount: 12,
+      knockbackVx: brokePressure ? 2.2 : 1.1,
+      trauma: 0.28,
+      sparkCount: 5,
+      starRadius: 5,
       sparkCol: PAL.GOLD_HI,
-      label: brokePressure ? 'BREAK PRESSURE!' : 'SHRINK EARTH',
-      labelCol: PAL.GOLD_HI,
       chime: true,
       chimeStep: 4,
     });
@@ -1226,7 +1197,7 @@
   XianxiaWorld.prototype.doPantianSeal = function () {
     this.hero.pose = 'cast';
     this.hero.actionLock = 20;
-    this.hero.rimCol = PAL.GOLD_HI;
+    this.hero.rimCol = 0;
     this._setMoveTimeline('PANTIAN_SEAL', 10, 8, 6, 12, 10);
 
     this.seal.active = true;
@@ -1234,7 +1205,7 @@
     this.seal.timer = 0;
     this.seal.x = this.boss.x;
     this.seal.y = 24;
-    this.seal.scale = 0.65;
+    this.seal.scale = 0.72;
     this.seal.alpha = 1.0;
 
     if (this.mode === 'good' && this._chOn('audio')) {
@@ -1245,59 +1216,53 @@
   XianxiaWorld.prototype.doBaguaArray = function () {
     this.hero.pose = 'cast';
     this.hero.actionLock = 10;
-    this.hero.rimCol = PAL.CYAN_HI;
+    this.hero.rimCol = 0;
     this.baguaTimer = 260;
     this._setMoveTimeline('BAGUA_ARRAY', 6, 12, 0, 8, 6);
 
     if (this.mode === 'good' && this._chOn('audio')) {
       playPentatonicChime(this.director.audio, 2, true);
     }
-    if (this._chOn('particles')) {
-      this.director.particles.spawnRing(Math.round(this.fb.w * 0.5), this.groundY + 2, 68, PAL.CYAN_HI, 0.28);
-      this.director.particles.spawnText('BAGUA ARRAY', Math.round(this.fb.w * 0.5), this.groundY - 22, PAL.CYAN_HI, { life: 34 });
-    }
   };
 
   XianxiaWorld.prototype.doGiantAvatar = function () {
-    // 剑仙回归左侧黄金对决位，开启 2.6x 法天象地 + 召唤九霄紫金天劫雷柱！
-    this.hero.x = Math.round(this.fb.w * 0.31);
+    // 剑仙本尊留在前景，身后升起 2.1x Bayer 半透古金法相 + 召唤细锐紫电天劫！
+    this.hero.x = Math.round(this.fb.w * 0.30);
     this.hero.facing = 1;
     this.hero.pose = 'cast';
     this.hero.giantTimer = 115;
     this.hero.actionLock = 30;
-    this.hero.swordAngle = -2.25;
-    this.hero.rimCol = PAL.GOLD_HI;
-    this.thunderCloudAmt = 1.0;
-    this.letterboxTimer = 95;
+    this.hero.swordAngle = -2.15;
+    this.hero.rimCol = 0;
+    this.thunderCloudAmt = 0.85;
+    this.letterboxTimer = 78;
     this._setMoveTimeline('GIANT_AVATAR', 18, 12, 11, 16, 14);
 
     if (this.mode === 'good' && this._chOn('audio')) {
       this.director.audio.playCharge(3);
     }
     if (this._chOn('flashDim')) {
-      this.director.requestBgDim(70, 0.45);
+      this.director.requestBgDim(24, 0.80);
     }
 
-    // 召唤自天而降的紫金天劫雷柱
+    // 召唤自天而降的 2-3px 细锐锯齿淡紫天劫雷电
     this.thunder.active = true;
     this.thunder.phase = 'warn';
     this.thunder.timer = 0;
-    this.thunder.x = Math.round((this.hero.x + this.boss.x) * 0.52);
+    this.thunder.x = Math.round((this.hero.x + this.boss.x) * 0.54);
     this.thunder.groundY = this.groundY;
     this.thunder.cleaved = false;
     this.thunder.cleaveAge = 0;
     this.thunder.seed = (this.tick % 97) + 1;
 
-    // 排程：第 18 帧雷柱劈落，第 28 帧百丈巨剑横劈一剑斩开天劫雷柱！
+    // 排程：第 18 帧雷电劈落，第 28 帧法相巨剑横劈一剑斩开天劫！
     this.moveQueue.push({ delay: 28, fn: 'cleaveThunder' });
   };
 
   XianxiaWorld.prototype.doCleaveThunder = function () {
     this.hero.pose = 'slash';
-    this.hero.swordAngle = 0.28;
-    this.speedlineTimer = 18;
-    this.speedlineCx = this.thunder.x;
-    this.speedlineCy = Math.round(this.groundY - 34);
+    this.hero.swordAngle = 0.25;
+    this.speedlineTimer = 0; // 彻底废除满屏集中线！
 
     if (this.thunder.active) {
       this.thunder.phase = 'strike';
@@ -1305,18 +1270,18 @@
       this.thunder.cleaveAge = 0;
     }
 
-    // 巨幅百丈鎏金新月刀光横贯画布
+    // 7px 细锐 Bayer 鎏金弧光（rOut: 45, rIn: 38, life: 6）精准穿过天劫雷电劈裂点！
     if (this._chOn('smear')) {
       this.hero.smears.push({
-        cx: this.hero.x + 28,
-        cy: this.groundY - 40,
-        rOut: 78,
-        rIn: 52,
-        a0: -1.45,
+        cx: this.thunder.x - 32,
+        cy: this.groundY - 38,
+        rOut: 45,
+        rIn: 38,
+        a0: -1.15,
         a1: 0.65,
-        life: 16,
-        maxLife: 16,
-        pal: [PAL.VIOLET_HI, PAL.GOLD_HI, PAL.W],
+        life: 6,
+        maxLife: 6,
+        pal: [XCOL.AVATAR_MID, XCOL.AVATAR_HI, PAL.W],
       });
     }
 
@@ -1327,33 +1292,31 @@
       frames: 11,
       meatDrag: true,
       crit: true,
-      knockbackVx: 4.4,
-      trauma: 0.85,
+      x: this.boss.x - 10,
+      y: this.boss.y - 42,
+      knockbackVx: 3.8,
+      trauma: 0.72,
       bgDim: true,
-      bgDimFrames: 26,
-      bgDimFactor: 0.42,
-      screenFlash: this.mode === 'bad', // 右屏用压暗+紫金侧光零白闪！左屏故意白闪！
-      sparkCount: 22,
-      sparkCol: PAL.GOLD_HI,
-      shards: 12,
-      shardCol: PAL.VIOLET_HI,
-      attackerSquash: 0.30,
+      bgDimFrames: 10,
+      bgDimFactor: 0.80,
+      screenFlash: false,
+      sparkCount: 8,
+      starRadius: 7,
+      sparkCol: XCOL.AVATAR_RIM,
+      shards: 5,
+      shardCol: XCOL.BOLT_MID,
+      attackerSquash: 0.24,
       heavyFlash: true,
-      rimCol: PAL.GOLD_HI,
-      label: 'CLEAVE HEAVEN!',
-      labelCol: PAL.GOLD_HI,
+      rimCol: 0,
       sound: 'thunder',
     });
   };
 
   XianxiaWorld.prototype.doPressureCounter = function () {
-    // 饕餮妖王爆发紫金境界威压波纹
+    // 饕餮妖王爆发克制紫金境界威压细环
     this.boss.roaring = 24;
-    this.boss.pressureWave = { active: true, r: 16, maxR: Math.round(this.fb.w * 0.68), broken: false };
+    this.boss.pressureWave = { active: true, r: 16, maxR: Math.round(this.fb.w * 0.62), broken: false };
     this._setMoveTimeline('PRESSURE_COUNTER', 12, 10, 4, 8, 8);
-    if (this._chOn('particles')) {
-      this.director.particles.spawnText('REALM PRESSURE!', this.boss.x, this.boss.y - 62, PAL.VIOLET_GLINT, { life: 28 });
-    }
     // 14 帧后自动触发缩地成寸冲破威压反击！
     this.moveQueue.push({ delay: 14, fn: 'shrinkEarth' });
   };
@@ -1371,12 +1334,12 @@
       this.hero.smears.push({
         cx: this.hero.x + this.hero.facing * 14,
         cy: this.hero.y - 22,
-        rOut: 26,
-        rIn: 15,
-        a0: -1.1,
-        a1: 0.9,
-        life: 9,
-        maxLife: 9,
+        rOut: 25,
+        rIn: 19,
+        a0: -1.0,
+        a1: 0.85,
+        life: 5,
+        maxLife: 5,
         pal: [PAL.CYAN_SH, PAL.CYAN_HI, PAL.W],
       });
     }
@@ -1386,9 +1349,10 @@
       tier: 'light',
       frames: 2,
       knockbackVx: 0.9,
-      trauma: 0.18,
-      sparkCount: 7,
-      sparkCol: PAL.CYAN_HI,
+      trauma: 0.16,
+      sparkCount: 4,
+      starRadius: 4,
+      sparkCol: PAL.CYAN_GLINT,
       chime: true,
     });
   };
@@ -1409,6 +1373,12 @@
     this.capeRibbon.step(capeAnchorX + this.hero.facing * 2, capeAnchorY - 2, windX * 1.15, -0.45, realDt, frozen);
 
     if (this.lastPentaTimer > 0) this.lastPentaTimer--;
+    // 真实帧衰减受击闪白（确保仅首 1-2 真实帧瞬闪，剩余顿帧期间 Boss 紫黑四角彩绘细节 100% 清晰可见！）
+    if (this.boss.hitFlash > 0) {
+      this.boss.hitFlash--;
+      if (this.boss.hitFlash === 0) this.boss.rimCol = 0;
+    }
+    if (this.boss.shieldFlash > 0) this.boss.shieldFlash--;
 
     // 更新 5 阶段时间轴实时帧计数
     if (frozen) {
@@ -1476,8 +1446,8 @@
     }
     if (h.giantTimer > 0) {
       h.giantTimer--;
-      h.giantScale += (2.6 - h.giantScale) * 0.18;
-      h.swordAngle += (h.pose === 'slash' ? (0.32 - h.swordAngle) : (-2.15 - h.swordAngle)) * 0.16;
+      h.giantScale += (2.1 - h.giantScale) * 0.18;
+      h.swordAngle += (h.pose === 'slash' ? (0.28 - h.swordAngle) : (-2.10 - h.swordAngle)) * 0.16;
     } else {
       h.giantScale += (1.0 - h.giantScale) * 0.18;
     }
@@ -1504,9 +1474,6 @@
     if (Math.abs(b.vx) < 0.25) {
       b.x += (this.bossHomeX - b.x) * 0.05;
     }
-    if (b.hitFlash > 0) b.hitFlash--;
-    if (b.hitFlash === 0) b.rimCol = 0;
-    if (b.shieldFlash > 0) b.shieldFlash--;
     if (b.roaring > 0) b.roaring--;
     if (b.attackSwing > 0) b.attackSwing--;
     if (b.shield <= 0 && b.shieldRegenTimer > 0) {
@@ -1561,7 +1528,7 @@
       } else if (this.seal.phase === 'slam') {
         var u2 = Math.min(1, this.seal.timer / 7);
         this.seal.y = 34 + EASE.inQuad(u2) * (this.groundY - 56);
-        this.seal.scale = 1.15;
+        this.seal.scale = 1.0; // 22x18px 沉稳古铜金方印
         if (u2 >= 1) {
           this.seal.phase = 'fade';
           this.seal.timer = 0;
@@ -1571,20 +1538,19 @@
             tier: 'heavy',
             frames: 6,
             crit: true,
-            knockbackVx: 2.8,
-            trauma: 0.65,
+            knockbackVx: 2.6,
+            trauma: 0.50,
             bgDim: true,
-            bgDimFrames: 12,
-            bgDimFactor: 0.52,
-            screenFlash: this.mode === 'bad',
-            sparkCount: 16,
-            sparkCol: PAL.GOLD_HI,
-            shards: 10,
+            bgDimFrames: 8,
+            bgDimFactor: 0.84,
+            screenFlash: false,
+            sparkCount: 6,
+            starRadius: 6,
+            sparkCol: XCOL.SEAL_HI,
+            shards: 5,
             shardCol: PAL.CYAN_HI,
             heavyFlash: true,
-            rimCol: PAL.GOLD_HI,
-            label: 'PANTIAN SEAL!',
-            labelCol: PAL.GOLD_HI,
+            rimCol: 0,
             sound: 'slash',
           });
           // 词条联动：自动触发 6 柄飞剑追击连穿！
@@ -1610,15 +1576,12 @@
       }
     }
 
-    // 九霄天劫雷柱推进
+    // 九霄天劫细锐雷电推进（全程零全屏白闪）
     if (this.thunder.active) {
       this.thunder.timer++;
       if (this.thunder.phase === 'warn' && this.thunder.timer >= 18) {
         this.thunder.phase = 'strike';
         this.thunder.timer = 0;
-        if (this.mode === 'bad') {
-          this.director.requestScreenFlash(2, PAL.W);
-        }
         if (this.mode === 'good' && this._chOn('audio')) {
           this.director.audio.playThunder();
         }
@@ -1674,7 +1637,7 @@
     for (var i = 0; i < SWORD_COUNT; i++) {
       var sw = this.swords[i];
       sw.trail.unshift({ x: sw.x, y: sw.y });
-      if (sw.trail.length > 4) sw.trail.length = 4;
+      if (sw.trail.length > 2) sw.trail.length = 2;
 
       if (sw.state === 'chase') {
         sw.timer++;
@@ -1696,9 +1659,9 @@
               isMultiSword: true,
               x: sw.x,
               y: sw.y,
-              sparkCount: 5,
-              sparkCol: PAL.GOLD_HI,
-              silentDmg: (i % 12) !== 0,
+              sparkCount: 2,
+              starRadius: 3,
+              sparkCol: PAL.CYAN_GLINT,
               chime: true,
             });
             sw.state = 'orbit';
@@ -1717,15 +1680,15 @@
         var idxR = isOuter ? (i - 16) : i;
         var spin = (isOuter ? 0.045 : -0.068) * spdBoost;
         var ang = (idxR / ringN) * Math.PI * 2 + this.tick * spin;
-        var radX = (isOuter ? 26 : 16) * (h.giantScale > 1.3 ? 1.55 : 1.0);
-        var radY = (isOuter ? 19 : 12) * (h.giantScale > 1.3 ? 1.55 : 1.0);
+        var radX = isOuter ? 25 : 15;
+        var radY = isOuter ? 18 : 11;
         var gx = h.x + Math.cos(ang) * radX;
-        var gy = (h.y - 24 * Math.min(1.6, h.giantScale)) + Math.sin(ang) * radY;
+        var gy = (h.y - 24) + Math.sin(ang) * radY;
         sw.x += (gx - sw.x) * 0.24;
         sw.y += (gy - sw.y) * 0.24;
         sw.angle = Math.atan2(bTy - sw.y, bTx - sw.x);
       } else if (this.formation === 1) {
-        // ② 剑雨齐射：剑仙上方展开宏伟剑扇，暴雨贯刺！
+        // ② 剑雨齐射：剑仙上方展开宏伟银青剑扇，细锐剑雨贯刺！
         sw.timer++;
         var fanU = i / (SWORD_COUNT - 1);
         var fanX = 24 + fanU * (this.fb.w * 0.44);
@@ -1757,9 +1720,9 @@
               isMultiSword: true,
               x: sw.x,
               y: sw.y,
-              sparkCount: (i % 3) === 0 ? 4 : 2,
-              sparkCol: PAL.GOLD_HI,
-              silentDmg: (i % 6) !== 0,
+              sparkCount: 2,
+              starRadius: 3,
+              sparkCol: PAL.CYAN_GLINT,
               chime: (i % 3) === 0,
               chimeStep: Math.floor(i / 3) % PENTATONIC.length,
             });
@@ -1773,7 +1736,7 @@
           }
         }
       } else {
-        // ③ 万剑归宗：36 剑苍穹悬停巨环后千剑合击！
+        // ③ 万剑归宗：36 剑苍穹悬停剑轮后细锐合击！
         sw.timer++;
         var mAng = (i / SWORD_COUNT) * Math.PI * 2 + this.tick * 0.05;
         var skyX = bTx + Math.cos(mAng) * 44;
@@ -1803,9 +1766,9 @@
               isMultiSword: true,
               x: sw.x,
               y: sw.y,
-              sparkCount: (i % 3) === 0 ? 5 : 2,
-              sparkCol: PAL.GOLD_HI,
-              silentDmg: (i % 6) !== 0,
+              sparkCount: 2,
+              starRadius: 3,
+              sparkCol: PAL.CYAN_GLINT,
               chime: (i % 4) === 0,
               chimeStep: Math.floor(i / 4) % PENTATONIC.length,
             });
@@ -1822,17 +1785,26 @@
     }
   };
 
+  XianxiaWorld.prototype.getActiveTextCount = function () {
+    var list = this.director.particles.texts;
+    var cnt = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].alive) cnt++;
+    }
+    return cnt;
+  };
+
   /**
-   * 渲染完整纯软件像素画面到 FB，并整数倍输出到 Canvas
+   * 渲染完整纯软件像素画面到 FB，并整数倍输出到 Canvas（克制美学 + 零光污染）
    */
   XianxiaWorld.prototype.render = function (ctx, scale, view) {
     var fb = this.fb;
     var camX = this._chOn('shake') ? this.director.camX : 0;
     var camY = this._chOn('shake') ? this.director.camY : 0;
     var dimFactor = (this.mode === 'good' && this._chOn('flashDim') && this.director.bgDimTimer > 0)
-      ? this.director.bgDimFactor : 1.0;
+      ? Math.max(0.76, this.director.bgDimFactor) : 1.0;
 
-    // 1. 背景九霄云海八卦祭坛
+    // 1. 清雅九霄云海八卦祭坛背景（零竖向霓虹光柱、零满屏集中线！）
     drawBackground(
       fb,
       view,
@@ -1843,32 +1815,27 @@
       dimFactor
     );
 
-    // 2. 16 射线紫金集中线（法天象地 / 劈雷瞬间，仅右屏 ON）
-    if (this.mode === 'good' && this._chOn('flashDim') && this.speedlineTimer > 0) {
-      fb.speedlines(this.speedlineCx + camX, this.speedlineCy + camY, 16, PAL.GOLD_HI, this.tick * 0.2, 34);
-    }
-
-    // 3. 脚底接触椭圆阴影
+    // 2. 脚底接触椭圆阴影
     var shadowRY = view === 'iso' ? 6 : 3;
-    fb.ditherEllipse(Math.round(this.hero.x + camX), Math.round(this.groundY + 2 + camY), Math.round(12 * Math.min(1.8, this.hero.giantScale)), shadowRY, PAL.K, 0.55);
+    fb.ditherEllipse(Math.round(this.hero.x + camX), Math.round(this.groundY + 2 + camY), 12, shadowRY, PAL.K, 0.55);
     fb.ditherEllipse(Math.round(this.boss.x + camX), Math.round(this.groundY + 3 + camY), 28, shadowRY + 2, PAL.K, 0.62);
 
-    // 4. 境界威压波纹环
+    // 3. 境界威压波纹细环
     var pw = this.boss.pressureWave;
     if (pw.active) {
-      fb.ring(Math.round(this.boss.x + camX), Math.round(this.groundY - 4 + camY), Math.round(pw.r), 2, PAL.VIOLET_HI, view === 'iso' ? 0.44 : 0.28);
-      fb.ring(Math.round(this.boss.x + camX), Math.round(this.groundY - 4 + camY), Math.max(4, Math.round(pw.r - 5)), 1, PAL.GOLD_HI, view === 'iso' ? 0.44 : 0.28);
+      fb.ring(Math.round(this.boss.x + camX), Math.round(this.groundY - 4 + camY), Math.round(pw.r), 1, XCOL.BOLT_MID, view === 'iso' ? 0.44 : 0.28);
+      fb.ring(Math.round(this.boss.x + camX), Math.round(this.groundY - 4 + camY), Math.max(4, Math.round(pw.r - 4)), 1, XCOL.AVATAR_HI, view === 'iso' ? 0.44 : 0.28);
     }
 
-    // 5. 缩地成寸 3 道金色 Bayer 4x4 半透残影
+    // 4. 缩地成寸克制淡金 Bayer 4x4 残影（alpha <= 0.34）
     if (this.hero.ghosts.length > 0) {
       renderImmortalToMask(this.maskHero, this.hero, this.tick, null, null, this.hero.x, this.hero.y);
       for (var gi = 0; gi < this.hero.ghosts.length; gi++) {
         var gh = this.hero.ghosts[gi];
-        var alpha = (gh.life / gh.maxLife) * 0.68;
+        var alpha = (gh.life / gh.maxLife) * 0.34;
         this.maskHero.blit(fb, gh.x + camX, gh.y + camY, {
           flipX: gh.facing < 0,
-          tintCol: PAL.GOLD_HI,
+          tintCol: XCOL.AVATAR_HI,
           ditherAlpha: alpha,
           anchorX: Math.floor(this.maskHero.w * 0.5),
           anchorY: this.maskHero.h - 4,
@@ -1876,52 +1843,63 @@
       }
     }
 
-    // 6. 后景半数飞剑（营造立体穿插）
+    // 5. 后景半数细锐银青飞剑
     for (var s0 = 0; s0 < SWORD_COUNT; s0 += 2) {
-      drawFlyingSwordOnFB(fb, this.swords[s0], this.hero.giantScale > 1.35);
+      drawFlyingSwordOnFB(fb, this.swords[s0]);
     }
 
-    // 7. 四角上古饕餮妖王 Boss（活体震颤 ±2px + SquashSpring + 侧光/闪白）
+    // 6. 四角上古饕餮妖王 Boss（活体震颤 ±2px + SquashSpring + 克制微闪）
     var bossTremor = this.director.getTremorOffset(true);
     var bScale = this._chOn('squash') ? this.bossSpring.getScale() : { scaleX: 1, scaleY: 1 };
     renderTaotieToMask(this.maskBoss, this.boss, this.tick);
     this.maskBoss.blit(fb, this.boss.x + camX + bossTremor.x, this.boss.y + camY + bossTremor.y, {
       scaleX: bScale.scaleX,
       scaleY: bScale.scaleY,
-      flashCol: this.boss.hitFlash > 0 ? (this.mode === 'bad' ? PAL.W : PAL.VIOLET_GLINT) : 0,
+      flashCol: this.boss.hitFlash > 0 ? XCOL.BOLT_MID : 0,
       anchorX: Math.floor(this.maskBoss.w * 0.52),
       anchorY: this.maskBoss.h - 4,
       pivotX: Math.floor(this.maskBoss.w * 0.52),
       pivotY: this.maskBoss.h - 4,
     });
 
-    // 青蓝护体灵盾（通透晶格光膜，让紫黑四角饕餮剪影清晰可见！）
+    // 通透轻薄青蓝护体灵盾（alpha 0.08，让紫黑四角饕餮剪影 100% 锐利清晰！）
     if (this.boss.shield > 0) {
       var sx = Math.round(this.boss.x - 4 + camX + bossTremor.x);
       var sy = Math.round(this.boss.y - 30 + camY + bossTremor.y);
-      var shCol = this.boss.shieldFlash > 0 ? PAL.W : XCOL.SHIELD_EDGE;
-      fb.ditherEllipse(sx, sy, 33, 29, XCOL.SHIELD_FILL, this.boss.shieldFlash > 0 ? 0.28 : 0.11);
-      fb.ring(sx, sy, 33, 1, shCol, 0.88);
-      fb.ring(sx, sy, 30, 1, PAL.CYAN_SH, 0.88);
+      var shCol = this.boss.shieldFlash > 0 ? PAL.CYAN_GLINT : XCOL.SHIELD_EDGE;
+      fb.ditherEllipse(sx, sy, 32, 28, XCOL.SHIELD_FILL, this.boss.shieldFlash > 0 ? 0.16 : 0.08);
+      fb.ring(sx, sy, 32, 1, shCol, 0.88);
     }
 
     // 妖王紫黑魔弹
     for (var pri = 0; pri < this.boss.projectiles.length; pri++) {
       var proj = this.boss.projectiles[pri];
-      fb.disc(Math.round(proj.x + camX), Math.round(proj.y + camY), 4, PAL.VIOLET_MID);
-      fb.disc(Math.round(proj.x + camX), Math.round(proj.y + camY), 2, PAL.VIOLET_GLINT);
-      fb.circle(Math.round(proj.x + camX), Math.round(proj.y + camY), 4, PAL.K);
+      fb.disc(Math.round(proj.x + camX), Math.round(proj.y + camY), 3, PAL.VIOLET_MID);
+      fb.px(Math.round(proj.x + camX), Math.round(proj.y + camY), XCOL.BOLT_MID);
+      fb.circle(Math.round(proj.x + camX), Math.round(proj.y + camY), 3, PAL.K);
     }
 
-    // 8. 白金道袍剑仙 / 2.6x 巨型鎏金像素法相
+    // 7. 法天象地：身后升起 2.1x Bayer 半透沉稳古金法相虚影（ditherAlpha=0.48，绝不遮盖前景本尊！）
     var heroTremor = this.director.getTremorOffset(false);
     var hScale = this._chOn('squash') ? this.heroSpring.getScale() : { scaleX: 1, scaleY: 1 };
-    var useGiant = this.hero.giantScale > 1.35;
-    var activeMask = useGiant ? this.maskGiant : this.maskHero;
-    renderImmortalToMask(activeMask, this.hero, this.tick, this.capeMain, this.capeRibbon, this.hero.x, this.hero.y);
-    var heroAnchorX = useGiant ? (Math.floor(activeMask.w * 0.5) - 10) : Math.floor(activeMask.w * 0.5);
-    var heroAnchorY = useGiant ? (activeMask.h - 6) : (activeMask.h - 4);
-    activeMask.blit(fb, this.hero.x + camX + heroTremor.x, this.hero.y + camY + heroTremor.y, {
+    if (this.hero.giantScale > 1.08) {
+      var phantomAlpha = 0.48 * Math.min(1, (this.hero.giantScale - 1.0) / 1.05);
+      renderAvatarPhantomToMask(this.maskGiant, this.hero, this.tick);
+      var gAnchorX = Math.floor(this.maskGiant.w * 0.5) - 8;
+      var gAnchorY = this.maskGiant.h - 6;
+      this.maskGiant.blit(fb, this.hero.x - 4 + camX + heroTremor.x, this.hero.y + camY + heroTremor.y, {
+        flipX: this.hero.facing < 0,
+        ditherAlpha: phantomAlpha,
+        anchorX: gAnchorX,
+        anchorY: gAnchorY,
+      });
+    }
+
+    // 8. 前景白金道袍剑仙本尊（全程 100% 清晰立于法相身前！）
+    renderImmortalToMask(this.maskHero, this.hero, this.tick, this.capeMain, this.capeRibbon, this.hero.x, this.hero.y);
+    var heroAnchorX = Math.floor(this.maskHero.w * 0.5);
+    var heroAnchorY = this.maskHero.h - 4;
+    this.maskHero.blit(fb, this.hero.x + camX + heroTremor.x, this.hero.y + camY + heroTremor.y, {
       flipX: this.hero.facing < 0,
       scaleX: hScale.scaleX,
       scaleY: hScale.scaleY,
@@ -1932,18 +1910,18 @@
       pivotY: heroAnchorY,
     });
 
-    // 9. 前景半数飞剑 + 新月刀光 + 翻天印 + 天劫雷柱
+    // 9. 前景半数飞剑 + 细锐半透新月刀光 + 22x18 古铜金翻天印 + 2-3px 细锐淡紫天劫雷电
     for (var s1 = 1; s1 < SWORD_COUNT; s1 += 2) {
-      drawFlyingSwordOnFB(fb, this.swords[s1], useGiant);
+      drawFlyingSwordOnFB(fb, this.swords[s1]);
     }
 
     if (this._chOn('smear')) {
       for (var sm = 0; sm < this.hero.smears.length; sm++) {
         var arc = this.hero.smears[sm];
         if (view === 'iso') {
-          fb.isoCrescent(arc.cx + camX, arc.cy + camY, arc.rOut, arc.rIn, arc.a0, arc.a1, arc.pal, 1, 0.56);
+          fb.isoCrescent(arc.cx + camX, arc.cy + camY, arc.rOut, arc.rIn, arc.a0, arc.a1, arc.pal, 0.85, 0.56);
         } else {
-          fb.crescent(arc.cx + camX, arc.cy + camY, arc.rOut, arc.rIn, arc.a0, arc.a1, arc.pal, 1);
+          fb.crescent(arc.cx + camX, arc.cy + camY, arc.rOut, arc.rIn, arc.a0, arc.a1, arc.pal, 0.85);
         }
       }
     }
@@ -1954,11 +1932,10 @@
     // 10. 粒子池与飘字
     this.director.particles.draw(fb);
 
-    // 11. 电影黑边（法天象地）与后处理闪光/边缘警示
+    // 11. 5px 精致电影细黑边（法天象地）——零全屏白闪后处理！
     if (this.mode === 'good' && this._chOn('flashDim') && this.letterboxTimer > 0) {
-      fb.letterbox(9, PAL.K);
+      fb.letterbox(5, PAL.K);
     }
-    this.director.applyPostFX(fb);
 
     // 12. 画面内嵌像素 HUD（Boss 血条 GhostBar + 青蓝灵盾条 + 对比红绿标牌）
     var barW = Math.min(132, Math.round(fb.w * 0.46));
@@ -1978,20 +1955,21 @@
       border: PAL.K,
     });
 
-    // 左上角教学状态徽章（左屏反面红警 vs 右屏限流绿标）
+    // 左上角教学状态徽章（左屏反面红警：PPT 卡顿 + 乱飘字糊脸 vs 右屏限流绿标：0白闪 + 清爽合批）
     var tel = this.director.getTelemetry();
+    var txtCnt = this.getActiveTextCount();
     if (this.mode === 'bad') {
       var isLagging = tel.budgetUsedFrames > 18;
-      var isFlashBad = tel.flashCount1s > 3;
+      var isSpam = txtCnt > 5;
       fb.rect(5, 5, 96, 20, PAL.INK_DEEP);
-      fb.box(5, 5, 96, 20, isLagging || isFlashBad ? PAL.RED_HI : PAL.SLATE);
+      fb.box(5, 5, 96, 20, isLagging || isSpam ? PAL.RED_HI : PAL.SLATE);
       fb.text(isLagging ? ('PPT LAG ' + tel.budgetUsedFrames + 'F') : ('STOP ' + tel.budgetUsedFrames + 'F/60'), 9, 8, isLagging ? PAL.RED_HI : PAL.ORANGE_HI, PAL.K);
-      fb.text(isFlashBad ? ('WCAG FAIL ' + tel.flashCount1s + '/S') : ('FLASH ' + tel.flashCount1s + '/S'), 9, 16, isFlashBad ? PAL.RED_HI : PAL.GRAY_LIGHT, PAL.K);
+      fb.text(isSpam ? ('TEXT SPAM ' + txtCnt) : ('TEXTS ' + txtCnt), 9, 16, isSpam ? PAL.RED_HI : PAL.GRAY_LIGHT, PAL.K);
     } else {
       fb.rect(5, 5, 94, 20, PAL.INK_DEEP);
       fb.box(5, 5, 94, 20, PAL.JADE_HI);
       fb.text('STOP ' + tel.budgetUsedFrames + 'F/18F', 9, 8, PAL.JADE_HI, PAL.K);
-      fb.text('WCAG ' + tel.flashCount1s + '/3 OK', 9, 16, PAL.CYAN_HI, PAL.K);
+      fb.text('BATCH ' + txtCnt + ' OK', 9, 16, PAL.CYAN_HI, PAL.K);
     }
 
     fb.present(ctx, scale, 0, 0);
@@ -2167,10 +2145,12 @@
     var tg = worldGood.director.getTelemetry();
     var tb = worldBad.director.getTelemetry();
     var ms = worldGood.moveState;
+    var goodTxts = worldGood.getActiveTextCount();
+    var badTxts = worldBad.getActiveTextCount();
 
     curArrayLabel.textContent = FORMATIONS[worldGood.formation].name + '（36 飞剑）';
-    badBarStat.textContent = '顿帧 ' + tb.budgetUsedFrames + 'f/60f · 闪光 ' + tb.flashCount1s + '/s';
-    goodBarStat.textContent = '顿帧 ' + tg.budgetUsedFrames + 'f/18f · ' + (tg.wcagPass ? 'WCAG PASS' : 'LIMIT');
+    badBarStat.textContent = '顿帧 ' + tb.budgetUsedFrames + 'f/60f · 乱飘字 ' + badTxts + ' 条';
+    goodBarStat.textContent = '顿帧 ' + tg.budgetUsedFrames + 'f/18f · 合批 ' + goodTxts + ' 条 · 0白闪';
 
     tlMoveName.textContent = ms.name;
     tlFrameCnt.textContent = ms.frame + '/' + ms.total + 'f';
@@ -2201,9 +2181,9 @@
     meterGood.style.width = Math.min(100, (tg.budgetUsedFrames / 18) * 100).toFixed(0) + '%';
     tmBadBudget.textContent = tb.budgetUsedFrames + ' / 60f';
     meterBad.style.width = Math.min(100, (tb.budgetUsedFrames / 60) * 100).toFixed(0) + '%';
-    tmGoodFlash.textContent = tg.flashCount1s + ' / 3 次/s';
-    tmBadFlash.textContent = tb.flashCount1s + ' 次/s';
-    wcagBadge.textContent = tg.wcagPass ? 'WCAG 护栏全绿' : 'WCAG 限流中';
+    tmGoodFlash.textContent = goodTxts + ' 条 · 0白闪';
+    tmBadFlash.textContent = badTxts + ' 条糊脸';
+    wcagBadge.textContent = '零白闪护眼 PASS';
 
     var pn = PENTATONIC[worldGood.lastPentaIdx] || PENTATONIC[0];
     tmPentaHz.textContent = pn.name + ' · ' + Math.round(pn.freq) + 'Hz';
@@ -2343,6 +2323,8 @@
         badBudgetFrames: tb.budgetUsedFrames,
         goodFlash1s: tg.flashCount1s,
         badFlash1s: tb.flashCount1s,
+        goodTexts: worldGood.getActiveTextCount(),
+        badTexts: worldBad.getActiveTextCount(),
         wcagPass: tg.wcagPass,
         moveState: Object.assign({}, worldGood.moveState),
       };

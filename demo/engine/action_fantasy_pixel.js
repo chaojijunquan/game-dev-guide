@@ -72,7 +72,7 @@
       ant: 15, act: 7, hit: 4, fol: 9, rec: 10,
       dmg: 260, poise: 24, tier: 'medium',
       kbVx: 2.2,
-      smear: { rOut: 40, rIn: 24, a0: -2.45, a1: 0.45, pal: [PAL.W, PAL.GOLD_HI, PAL.ORANGE_MID] },
+      smear: { rOut: 31, rIn: 25, a0: -2.45, a1: 0.45, pal: [PAL.W, PAL.GOLD_HI, PAL.ORANGE_MID] },
     },
     combo2: {
       id: 'combo2',
@@ -81,7 +81,7 @@
       ant: 13, act: 8, hit: 5, fol: 10, rec: 10,
       dmg: 340, poise: 30, tier: 'heavy',
       kbVx: 3.1,
-      smear: { rOut: 44, rIn: 25, a0: 0.72, a1: -1.85, pal: [PAL.W, PAL.ORANGE_HI, PAL.RED_HI] },
+      smear: { rOut: 33, rIn: 26, a0: 0.72, a1: -1.85, pal: [PAL.W, PAL.ORANGE_HI, PAL.RED_HI] },
     },
     combo3: {
       id: 'combo3',
@@ -90,7 +90,7 @@
       ant: 22, act: 8, hit: 7, fol: 13, rec: 12,
       dmg: 540, poise: 46, tier: 'heavy',
       kbVx: 4.5,
-      smear: { rOut: 46, rIn: 24, a0: -2.6, a1: 0.55, pal: [PAL.GOLD_WHITE, PAL.GOLD_HI, PAL.RED_HI] },
+      smear: { rOut: 35, rIn: 27, a0: -2.6, a1: 0.55, pal: [PAL.GOLD_WHITE, PAL.GOLD_HI, PAL.ORANGE_MID] },
     },
     tcs: {
       id: 'tcs',
@@ -100,7 +100,7 @@
       dmg: 1480, poise: 88, tier: 'tcs',
       kbVx: 8.6,
       meatDrag: true,
-      smear: { rOut: 52, rIn: 25, a0: -2.95, a1: 0.62, pal: [PAL.W, PAL.RED_HI, PAL.GOLD_HI] },
+      smear: { rOut: 38, rIn: 28, a0: -2.85, a1: 0.58, pal: [PAL.W, PAL.GOLD_HI, PAL.RED_HI] },
     },
     tackle: {
       id: 'tackle',
@@ -118,7 +118,7 @@
       ant: 14, act: 34, hit: 8, fol: 14, rec: 12,
       dmg: 680, poise: 65, tier: 'heavy',
       kbVx: 6.8,
-      smear: { rOut: 46, rIn: 24, a0: -2.4, a1: 0.55, pal: [PAL.W, PAL.GOLD_HI, PAL.ORANGE_MID] },
+      smear: { rOut: 35, rIn: 27, a0: -2.4, a1: 0.55, pal: [PAL.W, PAL.GOLD_HI, PAL.ORANGE_MID] },
     },
     offset: {
       id: 'offset',
@@ -127,7 +127,7 @@
       ant: 14, act: 12, hit: 8, fol: 14, rec: 12,
       dmg: 760, poise: 100, tier: 'heavy',
       kbVx: 5.4,
-      smear: { rOut: 48, rIn: 24, a0: 1.15, a1: -1.75, pal: [PAL.W, PAL.GOLD_WHITE, PAL.GOLD_MID] },
+      smear: { rOut: 35, rIn: 27, a0: 1.15, a1: -1.75, pal: [PAL.W, PAL.GOLD_WHITE, PAL.GOLD_MID] },
     },
     focus: {
       id: 'focus',
@@ -136,7 +136,7 @@
       ant: 12, act: 28, hit: 10, fol: 14, rec: 12,
       dmg: 1240, poise: 74, tier: 'finisher',
       kbVx: 6.4,
-      smear: { rOut: 46, rIn: 22, a0: -1.8, a1: 0.85, pal: [PAL.CYAN_GLINT, PAL.RED_HI, PAL.GOLD_HI] },
+      smear: { rOut: 34, rIn: 26, a0: -1.8, a1: 0.85, pal: [PAL.CYAN_GLINT, PAL.RED_HI, PAL.GOLD_HI] },
     },
     roll: {
       id: 'roll',
@@ -216,11 +216,11 @@
       }
     }
 
-    // 2. Glowing Volcanic Caldera Moon/Glow & Parallax Jagged Peaks
-    const glowX = Math.floor(w * 0.52);
-    const glowY = horY - 12;
-    fb.ditherDisc(glowX, glowY, 36, COL.LAVA_DARK, 0.34);
-    fb.ditherDisc(glowX, glowY, 20, COL.LAVA_MID, 0.26);
+    // 2. Restrained Volcanic Caldera Glow centered cleanly behind volcano peak (<= 0.12 alpha!)
+    const volcX = Math.round(w * 0.54);
+    const glowY = horY - 34;
+    fb.ditherDisc(volcX, glowY, 22, COL.LAVA_DARK, 0.11);
+    fb.ditherDisc(volcX, glowY, 11, COL.LAVA_MID, 0.09);
 
     // Far jagged mountain ridge
     const farPts = [[0, horY + 8]];
@@ -234,17 +234,12 @@
     farPts.push([w, horY + 8]);
     fb.poly(farPts, COL.MTN_FAR);
 
-    // Magma caldera vein running down the center volcano
-    const volcX = Math.round(w * 0.54);
+    // Subtle dark-lava caldera vein down the volcano peak
     const volcTopY = horY - 46;
-    fb.line(volcX - 1, volcTopY + 2, volcX - 5, horY - 6, COL.LAVA_MID, 1);
-    fb.line(volcX + 1, volcTopY + 3, volcX + 4, horY - 10, COL.LAVA_DARK, 1);
-    if ((realFrame % 16) < 9) {
-      fb.px(volcX, volcTopY + 1, COL.LAVA_HI);
-      fb.px(volcX - 2, volcTopY + 7, COL.LAVA_HI);
-    }
+    fb.line(volcX - 1, volcTopY + 3, volcX - 4, horY - 8, COL.LAVA_DARK, 1);
+    fb.line(volcX + 1, volcTopY + 4, volcX + 3, horY - 12, COL.LAVA_DARK, 1);
 
-    // Near basalt crags silhouette + Distant Ruined Altar Parapet Wall & Glowing Lava Moat
+    // Near basalt crags silhouette + Distant Ruined Altar Parapet Wall & Subdued Lava Moat
     const nearPts = [[0, horY + 14]];
     const nearPeaks = [
       [0.0, 10], [0.14, 22], [0.25, 11], [0.39, 19],
@@ -259,11 +254,11 @@
     // Mid-ground ruined stone colonnade / battlement ridge bridging mountains & altar floor
     if (view === 'side') {
       const wallY = floorTopY - 14;
-      // Glowing lava river strip shimmering behind the low parapet
-      fb.ditherRect(0, wallY - 5, w, 7, COL.LAVA_DARK, 0.55);
-      for (let lx = 24; lx < w - 24; lx += 38) {
-        const shift = ((realFrame >> 2) + lx) % 14;
-        fb.hline(lx + shift, wallY - 2, 10, COL.LAVA_MID);
+      // Subdued ember glow behind low parapet (never neon!)
+      fb.ditherRect(0, wallY - 4, w, 5, COL.LAVA_DARK, 0.24);
+      for (let lx = 28; lx < w - 28; lx += 44) {
+        const shift = ((realFrame >> 3) + lx) % 10;
+        fb.hline(lx + shift, wallY - 2, 7, COL.LAVA_DARK);
       }
       // Low carved stone parapet wall with battlements & ancient broken columns
       fb.rect(0, wallY, w, 14, PAL.STONE_SH);
@@ -281,7 +276,7 @@
       fb.hline(obX2, wallY - 26, 9, PAL.STONE_SH);
     }
 
-    // 3. Ruined Altar Monolith Pillars + Flickering Braziers (Wall Slam Anchors!)
+    // 3. Ruined Altar Monolith Pillars + Restrained Braziers (Wall Slam Anchors!)
     const leftPilX = 12;
     const rightPilX = w - 28;
     const pilTop = horY - 28;
@@ -299,18 +294,17 @@
         fb.hline(px + 1, sy, 14, PAL.K);
         fb.hline(px + 1, sy + 1, 14, PAL.STONE_HI);
       }
-      // Glowing rune sigil
+      // Subdued rune sigil
       const ry = pilTop + 18;
       fb.rect(px + 6, ry, 4, 6, COL.LAVA_DARK);
-      fb.rect(px + 7, ry + 1, 2, 4, (realFrame & 8) ? COL.LAVA_HI : COL.LAVA_MID);
-      // Brazier fire bowl on top
+      fb.rect(px + 7, ry + 1, 2, 4, COL.LAVA_MID);
+      // Restrained brazier flame (no blinding white core or huge halo)
       const bx = px + 8;
       const by = pilTop - 5;
-      const flick = Math.sin(realFrame * 0.25 + px) * 1.5;
-      fb.ditherDisc(bx, by - 4, 10 + flick * 0.5, COL.LAVA_MID, 0.22);
-      fb.tri(bx - 5, by + 1, bx + 5, by + 1, bx + flick * 0.6, by - 9 - flick * 0.5, COL.LAVA_MID);
-      fb.tri(bx - 3, by + 1, bx + 3, by + 1, bx - flick * 0.4, by - 6, COL.LAVA_HI);
-      fb.px(bx, by - 2, PAL.W);
+      const flick = Math.sin(realFrame * 0.22 + px) * 1.1;
+      fb.ditherDisc(bx, by - 3, 7, COL.LAVA_DARK, 0.12);
+      fb.tri(bx - 4, by + 1, bx + 4, by + 1, bx + flick * 0.5, by - 7 - flick * 0.4, COL.LAVA_DARK);
+      fb.tri(bx - 2, by + 1, bx + 2, by + 1, bx - flick * 0.3, by - 5, COL.LAVA_MID);
     }
     drawPillar(leftPilX, false);
     drawPillar(rightPilX, true);
@@ -321,9 +315,8 @@
       const cy = h - 42;
       const rx = Math.floor(w * 0.46);
       const ry = 32;
-      // Glowing magma chasm rim beneath altar
-      fb.ditherEllipse(cx, cy + 7, rx + 10, ry + 8, COL.LAVA_DARK, 0.55);
-      fb.ditherEllipse(cx, cy + 6, rx + 5, ry + 4, COL.LAVA_MID, 0.42);
+      // Subdued volcanic chasm rim beneath altar
+      fb.ditherEllipse(cx, cy + 6, rx + 7, ry + 6, COL.LAVA_DARK, 0.26);
       // 3D extruded altar slab cliff side
       fb.ellipse(cx, cy + 7, rx, ry, PAL.STONE_SH, true);
       fb.ellipse(cx, cy, rx, ry, COL.FLOOR_MID, true);
@@ -335,27 +328,21 @@
         fb.line(cx + off - 42, cy - 16, cx + off + 42, cy + 16, COL.FLOOR_DARK, 1);
         fb.line(cx + off - 42, cy + 16, cx + off + 42, cy - 16, COL.FLOOR_DARK, 1);
       }
-      // Re-trim outer ellipse edge cleanly
       fb.ellipse(cx, cy, rx - 2, ry - 2, COL.FLOOR_HI, false);
-      // Central altar ring
       fb.ring(cx, cy, 46, 1, COL.FLOOR_TRIM, 0.46);
       fb.ring(cx, cy, 24, 1, COL.LAVA_DARK, 0.46);
     } else {
       const floorY = h - 27;
-      // Top bevel highlight strip + lava crack glow underneath
       fb.rect(0, floorY, w, h - floorY, COL.FLOOR_MID);
       fb.hline(0, floorY - 1, w, PAL.K);
       fb.hline(0, floorY, w, COL.FLOOR_TRIM);
       fb.hline(0, floorY + 1, w, COL.FLOOR_HI);
-      // Stone slab blocks with perspective joints
       const slabW = 32;
       for (let sx = 0; sx < w; sx += slabW) {
         fb.vline(sx, floorY, 13, COL.FLOOR_DARK);
         fb.vline(sx + 1, floorY + 1, 11, COL.FLOOR_HI);
-        // Subtle glowing volcanic crack
         if ((sx / slabW) % 3 === 1) {
           fb.line(sx + 8, floorY + 6, sx + 20, floorY + 11, COL.LAVA_DARK, 1);
-          fb.px(sx + 14, floorY + 8, COL.LAVA_MID);
         }
       }
       fb.hline(0, floorY + 13, w, COL.FLOOR_DARK);
@@ -363,19 +350,16 @@
       for (let sx = 16; sx < w; sx += slabW) {
         fb.vline(sx, floorY + 14, h - (floorY + 14), COL.FLOOR_DARK);
       }
-      // Subtle floor dither depth at bottom
       fb.ditherRect(0, h - 8, w, 8, COL.SHADOW, 0.55);
     }
 
-    // 5. Drifting Volcanic Embers (Ambient Life)
+    // 5. Minimal Drifting Dark-Red Embers (max 4, zero bright white dots!)
     if (showParticles) {
-      for (let i = 0; i < 14; i++) {
-        const seed = i * 97.3;
-        const ex = ((seed * 3.1 + realFrame * (0.28 + (i % 3) * 0.12)) % w + w) % w;
-        const ey = ((h - 24 - ((realFrame * (0.35 + (i % 4) * 0.1) + seed * 2.1) % (h - 28))) + h) % h;
-        const col = (i % 3 === 0) ? COL.LAVA_HI : COL.LAVA_MID;
-        fb.px(ex, ey, col);
-        if ((i & 3) === 0 && ((realFrame + i) & 4)) fb.px(ex + 1, ey, PAL.W);
+      for (let i = 0; i < 4; i++) {
+        const seed = i * 113.7;
+        const ex = ((seed * 3.1 + realFrame * (0.24 + (i % 2) * 0.1)) % w + w) % w;
+        const ey = ((h - 26 - ((realFrame * (0.30 + (i % 3) * 0.08) + seed * 2.1) % (h - 32))) + h) % h;
+        fb.px(ex, ey, (i & 1) ? COL.LAVA_MID : COL.LAVA_DARK);
       }
     }
 
@@ -504,23 +488,30 @@
     // Crimson helm crest plume
     mask.capsule(head[0] - 2, head[1] - 5, head[0] - 8, head[1] - 3, 2.0, PAL.RED_MID, PAL.RED_HI, PAL.RED_SH, dir);
 
-    // 7. Massive 34px Jagged Jawbone Greatsword (drawn before front gauntlet so hand grips hilt cleanly!)
+    // 7. Massive 34px Jagged Jawbone Greatsword (restrained: zero noisy full-blade aura; crisp 1px metallic spine glint on LV2/LV3!)
     const bladeAng = p.bladeAngle + flipAngle;
-    const bladeTip = mask.drawPixelBlade(hand[0], hand[1], bladeAng, 34, 6.4, GREATSWORD_PAL, hState.chargeGlow);
+    const bladeTip = mask.drawPixelBlade(hand[0], hand[1], bladeAng, 34, 6.4, GREATSWORD_PAL, 0);
+    if (hState.chargeLevel >= 2 && hState.showRim) {
+      const glintCol = hState.chargeLevel >= 3 ? PAL.RED_HI : PAL.GOLD_HI;
+      const cosB = Math.cos(bladeAng), sinB = Math.sin(bladeAng);
+      const glintDist = 6 + ((realFrame * 2) % 24);
+      mask.px(Math.round(hand[0] + cosB * glintDist), Math.round(hand[1] + sinB * glintDist), glintCol);
+      mask.px(Math.round(hand[0] + cosB * (glintDist + 2)), Math.round(hand[1] + sinB * (glintDist + 2)), PAL.W);
+    }
 
     // 8. Front Heavy Layered Pauldron + Front Gauntleted Arm
     const elbowF = [(shoulderF[0] + hand[0]) * 0.5 + 1.5, (shoulderF[1] + hand[1]) * 0.5 + 2.5];
     mask.capsule(shoulderF[0], shoulderF[1], elbowF[0], elbowF[1], 2.9, PAL.STEEL_MID, PAL.STEEL_HI, PAL.STEEL_SH, dir);
     mask.capsule(elbowF[0], elbowF[1], hand[0], hand[1], 2.6, PAL.STEEL_MID, PAL.STEEL_HI, PAL.STEEL_SH, dir);
-    // Oversized MH Hunter shoulder pauldron (shines bright gold during Shoulder Tackle!)
+    // Oversized MH Hunter shoulder pauldron (subtle brass/gold glint during Shoulder Tackle!)
     const isTackle = hState.moveId === 'tackle' && (hState.phase === 'act' || hState.phase === 'ant');
     mask.ellipse(
       shoulderF[0] + (isTackle ? 2 : 0),
       shoulderF[1] - 1,
-      isTackle ? 6.2 : 5.0,
-      isTackle ? 5.2 : 4.2,
+      isTackle ? 5.8 : 5.0,
+      isTackle ? 4.8 : 4.2,
       isTackle ? PAL.GOLD_MID : PAL.STEEL_HI,
-      isTackle ? PAL.GOLD_WHITE : PAL.STEEL_GLINT,
+      isTackle ? PAL.GOLD_HI : PAL.STEEL_GLINT,
       isTackle ? PAL.GOLD_SH : PAL.STEEL_SH,
       dir
     );
@@ -530,17 +521,9 @@
     // 9. Crisp 1px Pure Black Pixel Outline
     mask.outline(PAL.K);
 
-    // 10. Optional Rim Outline (Super-Armor Gold / Charge Tier 2 Gold / Charge Tier 3 Crimson / Focus Cyan)
-    if (hState.showRim) {
-      if (isTackle) {
-        mask.rimOutline(PAL.GOLD_HI, 'front', dir);
-      } else if (hState.chargeLevel >= 3) {
-        mask.rimOutline((realFrame & 2) ? PAL.RED_HI : PAL.GOLD_HI, 'all', dir);
-      } else if (hState.chargeLevel === 2) {
-        mask.rimOutline(PAL.GOLD_HI, 'top', dir);
-      } else if (hState.moveId === 'focus' && hState.phase !== 'rec') {
-        mask.rimOutline(PAL.CYAN_HI, 'front', dir);
-      }
+    // 10. Minimalist Rim Cue ONLY on Shoulder Tackle front shoulder (NO full-body flashing aura on Charge/Focus!)
+    if (hState.showRim && isTackle) {
+      mask.rimOutline(PAL.GOLD_HI, 'front', dir);
     }
 
     return bladeTip;
@@ -780,8 +763,8 @@
         pose.handX = -4 + k * 14;
         pose.handY = -16 + k * 21;
         pose.bladeAngle = -2.85 + k * 3.25;
-        pose.smearActive = u > 0.12;
-        pose.smearStart = -2.6;
+        pose.smearActive = u >= 0.25 && u <= 0.85;
+        pose.smearStart = -2.45;
         pose.smearEnd = pose.bladeAngle;
       } else if (phase === 'fol') {
         // Heavy blade slams ground & drags dust back
@@ -819,8 +802,8 @@
         pose.handX = -5 + k * 16;
         pose.handY = 1 - k * 9;
         pose.bladeAngle = 0.85 - k * 2.55;
-        pose.smearActive = u > 0.1;
-        pose.smearStart = 0.85;
+        pose.smearActive = u >= 0.25 && u <= 0.82;
+        pose.smearStart = 0.72;
         pose.smearEnd = pose.bladeAngle;
       } else if (phase === 'fol') {
         pose.leanX = 6 - u * 3;
@@ -869,8 +852,8 @@
         pose.handX = -3 + k * 16;
         pose.handY = -18 + k * 25;
         pose.bladeAngle = -2.95 + k * 3.55;
-        pose.smearActive = u > 0.08;
-        pose.smearStart = -2.95;
+        pose.smearActive = u >= 0.24 && u <= 0.82;
+        pose.smearStart = -2.65;
         pose.smearEnd = pose.bladeAngle;
       } else if (phase === 'fol') {
         // Heavy blade embedded in volcanic floor, hunter braced low
@@ -949,8 +932,8 @@
           pose.handX = -2 + k * 14;
           pose.handY = -15 + k * 20;
           pose.bladeAngle = -2.45 + k * 3.0;
-          pose.smearActive = cu > 0.15;
-          pose.smearStart = -2.45;
+          pose.smearActive = cu >= 0.25 && cu <= 0.78;
+          pose.smearStart = -2.35;
           pose.smearEnd = pose.bladeAngle;
         }
       } else {
@@ -983,8 +966,8 @@
         pose.handX = -4 + k * 15;
         pose.handY = 6 - k * 21;
         pose.bladeAngle = 1.25 - k * 3.0;
-        pose.smearActive = u > 0.08;
-        pose.smearStart = 1.25;
+        pose.smearActive = u >= 0.28 && u <= 0.72;
+        pose.smearStart = 1.15;
         pose.smearEnd = pose.bladeAngle;
       } else if (phase === 'fol') {
         // Leaping follow-up cross cleave onto toppled Boss!
@@ -994,7 +977,7 @@
         pose.handX = 11;
         pose.handY = -14 + k * 17;
         pose.bladeAngle = -1.75 + k * 2.25;
-        pose.smearActive = u > 0.15 && u < 0.82;
+        pose.smearActive = u >= 0.28 && u <= 0.65;
         pose.smearStart = -1.75;
         pose.smearEnd = pose.bladeAngle;
       } else {
@@ -1040,8 +1023,8 @@
           pose.handX = 13 - k * 7;
           pose.handY = -7 - k * 10;
           pose.bladeAngle = -0.2 - k * 1.95;
-          pose.smearActive = true;
-          pose.smearStart = 0.35;
+          pose.smearActive = ru >= 0.20 && ru <= 0.75;
+          pose.smearStart = 0.25;
           pose.smearEnd = pose.bladeAngle;
         }
       } else {
@@ -1250,8 +1233,8 @@
       }
 
       if (chFlashDim) {
-        // 2f razor-crisp pure white flash + 2f warm rim flash (so Boss silhouette stays readable during 11f hitstop!)
-        this.boss.hitFlash = spec.tier === 'tcs' || spec.tier === 'finisher' ? 4 : 2;
+        // Strict <= 2f crisp momentary hit-flash inside Boss silhouette (zero lingering whitewash!)
+        this.boss.hitFlash = 2;
       }
 
       const effFrames = chHitstop ? spec.frames : 0;
@@ -1266,19 +1249,17 @@
         dirY: spec.dirY || 0,
         dmg: spec.dmg,
         dmgCol: spec.dmgCol,
-        label: spec.label,
-        labelCol: spec.labelCol,
+        showLabel: false,
         target: this.boss,
         knockbackVx: spec.kbVx || 0,
         victimSpring: chSquash ? this.bossSpring : null,
         attackerSpring: chSquash ? this.hunterSpring : null,
         trauma: effTrauma,
         zoom: chShake ? (spec.zoom || 0) : 0,
-        screenFlash: chFlashDim && !!spec.screenFlash,
-        screenFlashCol: spec.screenFlashCol || PAL.W,
+        screenFlash: false,
         bgDim: chFlashDim && !!spec.bgDim,
-        bgDimFrames: spec.bgDimFrames || 12,
-        bgDimFactor: 0.45,
+        bgDimFrames: spec.bgDimFrames || 10,
+        bgDimFactor: spec.bgDimFactor || 0.82,
         meatDrag: chHitstop && chParticles && !!spec.meatDrag,
         meatDragTicks: [2, 5, 8],
         sparkCount: chParticles ? spec.sparkCount : 0,
@@ -1286,16 +1267,13 @@
         shards: chParticles ? (spec.shards || 0) : 0,
         shardCol: spec.shardCol || COL.BONE_MID,
         groundY: spec.groundY,
-        starRadius: chParticles ? (spec.starRadius || 14) : 0,
+        starRadius: chParticles ? (spec.starRadius || 6) : 0,
         sound: spec.sound,
         silent: !chAudio,
       });
 
       if (chFlashDim && spec.cinematic) {
-        this.letterboxFrames = Math.max(this.letterboxFrames, spec.cinematicFrames || 20);
-        this.speedlineFrames = Math.max(this.speedlineFrames, spec.speedlineFrames || 12);
-        this.speedlineCx = spec.x;
-        this.speedlineCy = spec.y;
+        this.letterboxFrames = Math.max(this.letterboxFrames, spec.cinematicFrames || 14);
       }
     }
 
@@ -1391,27 +1369,27 @@
 
         const pBoss = projectPos(b.x, b.z, view, fbW, fbH);
         const pHunter = projectPos(h.x, h.z, view, fbW, fbH);
-        const impactX = pBoss.x - 16;
-        const impactY = pBoss.y - 26;
+        const impactX = pBoss.x - 14;
+        const impactY = pBoss.y - 31;
 
-        // --- Move-specific physics, charges & multi-stage hit hooks ---
+        // --- Move-specific physics, charges & multi-stage hit hooks (Restrained Anti-Light-Pollution!) ---
         if (h.moveId === 'tcs') {
           if (f === 12) {
             h.chargeLevel = 2;
             if (this._ch('audio')) this.director.audio.playCharge(2);
             if (this._ch('particles')) {
-              this.director.particles.spawnRing(pHunter.x, pHunter.y - 18, 22, PAL.GOLD_HI, 0.9, 10);
-              this.director.particles.spawnText('LV2 CHARGE', pHunter.x, pHunter.y - 44, PAL.GOLD_HI, { life: 16 });
+              // Authentic MH charge step: 1 crisp 5px glint at crossguard + subtle foot dust (zero huge rings/text!)
+              this.director.particles.spawnStarburst(pHunter.x - 4, pHunter.y - 28, 5, PAL.W, PAL.GOLD_HI, 4);
+              this.director.particles.spawnDust(pHunter.x, pHunter.y, -1, 3, PAL.STONE_HI);
             }
           } else if (f === 23) {
             h.chargeLevel = 3;
             if (this._ch('audio')) this.director.audio.playCharge(3);
             if (this._ch('particles')) {
-              this.director.particles.spawnRing(pHunter.x, pHunter.y - 18, 30, PAL.RED_HI, 0.9, 12);
-              this.director.particles.spawnStarburst(pHunter.x, pHunter.y - 20, 14, PAL.W, PAL.RED_HI, 8);
-              this.director.particles.spawnText('LV3 MAX!', pHunter.x, pHunter.y - 46, PAL.RED_HI, { life: 18 });
+              this.director.particles.spawnStarburst(pHunter.x - 5, pHunter.y - 29, 5, PAL.W, PAL.RED_HI, 4);
+              this.director.particles.spawnDust(pHunter.x, pHunter.y, -1, 4, PAL.STONE_HI);
             }
-            if (this._ch('squash')) this.hunterSpring.impulse(-0.28);
+            if (this._ch('squash')) this.hunterSpring.impulse(-0.24);
           } else if (f >= 26 && f <= 38) {
             // Somersault leap forward into sweet-spot range
             if (b.x - h.x > 46) h.vx = 2.6;
@@ -1429,32 +1407,31 @@
               kbVx: m.kbVx,
               meatDrag: true,
               bgDim: true,
-              bgDimFrames: 18,
-              screenFlash: true,
-              screenFlashCol: PAL.GOLD_WHITE,
+              bgDimFrames: 10,
+              bgDimFactor: 0.82,
               cinematic: true,
-              cinematicFrames: 26,
-              speedlineFrames: 16,
-              sparkCount: 24,
+              cinematicFrames: 14,
+              sparkCount: 9,
               sparkCol: PAL.GOLD_HI,
-              shards: 12,
+              shards: 5,
               shardCol: COL.BONE_HI,
               groundY: pBoss.y,
-              starRadius: 22,
+              starRadius: 8,
               dmgCol: PAL.GOLD_HI,
-              label: 'TRUE CHARGED!',
-              labelCol: PAL.RED_HI,
-              zoom: 0.9,
+              zoom: 0.55,
             });
           }
           if (h.phase === 'fol' && f === actEnd + 2 && this._ch('particles')) {
-            this.director.particles.spawnDust(pHunter.x + 22, pHunter.y, 1, 7, PAL.STONE_HI);
+            this.director.particles.spawnDust(pHunter.x + 22, pHunter.y, 1, 4, PAL.STONE_HI);
           }
         } else if (h.moveId === 'combo1' || h.moveId === 'combo2' || h.moveId === 'combo3') {
           if (h.moveId === 'combo3' && f === 12) {
             h.chargeLevel = 2;
             if (this._ch('audio')) this.director.audio.playCharge(2);
-            if (this._ch('particles')) this.director.particles.spawnRing(pHunter.x, pHunter.y - 18, 20, PAL.GOLD_HI, 0.9, 9);
+            if (this._ch('particles')) {
+              this.director.particles.spawnStarburst(pHunter.x - 3, pHunter.y - 27, 5, PAL.W, PAL.GOLD_HI, 4);
+              this.director.particles.spawnDust(pHunter.x, pHunter.y, -1, 3, PAL.STONE_HI);
+            }
           }
           if (h.phase === 'ant' && b.x - h.x > 52) h.vx = 1.6;
           if (!h.hitDealt && f >= antEnd + 3) {
@@ -1467,28 +1444,26 @@
               dmg: m.dmg,
               poise: m.poise,
               kbVx: m.kbVx,
-              bgDim: h.moveId === 'combo3',
-              bgDimFrames: 9,
-              sparkCount: h.moveId === 'combo3' ? 16 : 11,
+              bgDim: false,
+              sparkCount: h.moveId === 'combo3' ? 6 : h.moveId === 'combo2' ? 5 : 4,
               sparkCol: h.moveId === 'combo3' ? PAL.GOLD_HI : PAL.ORANGE_HI,
-              shards: h.moveId === 'combo3' ? 6 : 3,
+              shards: 0,
               groundY: pBoss.y,
-              starRadius: h.moveId === 'combo3' ? 16 : 11,
+              starRadius: h.moveId === 'combo3' ? 6 : 5,
             });
           }
           if (h.phase === 'fol' && f === actEnd + 2 && this._ch('particles')) {
-            this.director.particles.spawnDust(pHunter.x + 18, pHunter.y, 1, 5, PAL.STONE_HI);
+            this.director.particles.spawnDust(pHunter.x + 18, pHunter.y, 1, 3, PAL.STONE_HI);
           }
         } else if (h.moveId === 'tackle') {
           if (h.phase === 'act') {
             h.vx = 3.8;
-            h.shearX = this._ch('squash') ? 0.24 : 0;
+            h.shearX = this._ch('squash') ? 0.22 : 0;
             if (!h.hitDealt && f >= antEnd + 3) {
               h.hitDealt = true;
               h.chargeSkip = true; // Skips straight to LV2 charge on next TCS!
               b.state = 'idle';
               b.vx = 0;
-              if (this._ch('flashDim')) b.hurtEdgeAlpha = 0.25;
               this._fireHit({
                 tier: 'medium',
                 frames: 5,
@@ -1497,17 +1472,15 @@
                 dmg: m.dmg,
                 poise: m.poise,
                 kbVx: m.kbVx,
-                sparkCount: 14,
+                sparkCount: 5,
                 sparkCol: PAL.GOLD_HI,
-                shards: 4,
+                shards: 0,
                 groundY: pBoss.y,
-                starRadius: 13,
-                label: 'SUPER ARMOR!',
-                labelCol: PAL.GOLD_HI,
+                starRadius: 5,
                 sound: 'clash',
               });
               if (this._ch('particles')) {
-                this.director.particles.spawnDust(pHunter.x + 6, pHunter.y, -1, 8, PAL.STONE_HI);
+                this.director.particles.spawnDust(pHunter.x + 6, pHunter.y, -1, 4, PAL.STONE_HI);
               }
             }
           } else {
@@ -1516,22 +1489,21 @@
         } else if (h.moveId === 'clash') {
           if (h.phase === 'act') {
             if (h.phaseFrac < 0.62) {
-              // Boss slams down onto upright Greatsword -> heel-grinding backward slide + sparks!
+              // Boss slams down onto upright Greatsword -> heel-grinding backward slide + restrained sparks!
               b.state = 'clash';
               b.stateTimer = 8;
               h.vx = -1.15;
               if (f === antEnd + 2) {
                 if (this._ch('audio')) this.director.audio.playClash();
-                if (this._ch('shake')) this.director.addTrauma(0.55, -1, 0);
+                if (this._ch('shake')) this.director.addTrauma(0.45, -1, 0);
                 if (this._ch('particles')) {
-                  this.director.particles.spawnStarburst(pHunter.x + 12, pHunter.y - 22, 16, PAL.W, PAL.GOLD_HI, 8);
-                  this.director.particles.spawnText('POWER CLASH!', pHunter.x + 12, pHunter.y - 44, PAL.GOLD_HI, { life: 26 });
+                  this.director.particles.spawnStarburst(pHunter.x + 12, pHunter.y - 22, 6, PAL.W, PAL.GOLD_HI, 4);
                 }
               }
-              if ((f & 1) === 0 && this._ch('particles')) {
-                this.director.particles.spawnSparks(pHunter.x - 4, pHunter.y - 1, Math.PI, 4, PAL.ORANGE_HI, 0.45, 2.6);
-                this.director.particles.spawnDust(pHunter.x - 4, pHunter.y, -1, 2, PAL.STONE_HI);
-                this.director.particles.spawnSparks(pHunter.x + 12, pHunter.y - 22, -0.7, 3, PAL.GOLD_HI, 0.9, 2.8);
+              if ((f % 3) === 0 && this._ch('particles')) {
+                this.director.particles.spawnSparks(pHunter.x - 4, pHunter.y - 1, Math.PI, 2, PAL.ORANGE_HI, 0.4, 2.2);
+                this.director.particles.spawnDust(pHunter.x - 4, pHunter.y, -1, 1, PAL.STONE_HI);
+                this.director.particles.spawnSparks(pHunter.x + 12, pHunter.y - 22, -0.7, 2, PAL.GOLD_HI, 0.8, 2.2);
               }
             } else if (!h.clashPushed) {
               // Shove Wyvern back -> Follow-up charged cleave!
@@ -1546,25 +1518,19 @@
                 dmg: m.dmg,
                 poise: m.poise,
                 kbVx: m.kbVx,
-                bgDim: true,
-                bgDimFrames: 12,
-                cinematic: true,
-                cinematicFrames: 16,
-                speedlineFrames: 9,
-                sparkCount: 20,
+                bgDim: false,
+                sparkCount: 6,
                 sparkCol: PAL.GOLD_HI,
-                shards: 7,
+                shards: 0,
                 groundY: pBoss.y,
-                starRadius: 18,
-                label: 'CLASH BREAK!',
-                labelCol: PAL.GOLD_WHITE,
+                starRadius: 6,
                 sound: 'clash',
               });
             }
           }
         } else if (h.moveId === 'offset') {
           if (h.phase === 'ant' && b.x - h.x > 52) h.vx = 1.8;
-          // Clash right at mid-upswing (f = antEnd + 5) so the huge upward golden crescent smear freezes on impact!
+          // Clash right at mid-upswing (f = antEnd + 5) so the sharp upward golden crescent freezes on impact!
           if (!h.offsetClashed && h.phase === 'act' && f >= antEnd + 5) {
             // Precision Offset Clash shatters Boss red slam -> TOPPLE!
             h.offsetClashed = true;
@@ -1578,20 +1544,12 @@
               dmg: 420,
               poise: 100,
               kbVx: 4.8,
-              bgDim: true,
-              bgDimFrames: 14,
-              screenFlash: true,
-              screenFlashCol: PAL.GOLD_WHITE,
-              cinematic: true,
-              cinematicFrames: 20,
-              speedlineFrames: 12,
-              sparkCount: 22,
+              bgDim: false,
+              sparkCount: 7,
               sparkCol: PAL.GOLD_HI,
-              shards: 8,
+              shards: 0,
               groundY: pBoss.y,
-              starRadius: 22,
-              label: 'OFFSET TOPPLE!',
-              labelCol: PAL.GOLD_WHITE,
+              starRadius: 7,
               sound: 'parry',
             });
           }
@@ -1607,34 +1565,32 @@
               dmg: 340,
               poise: 0,
               kbVx: 1.8,
-              sparkCount: 14,
+              sparkCount: 5,
               sparkCol: PAL.ORANGE_HI,
-              shards: 5,
+              shards: 0,
               groundY: pBoss.y,
-              starRadius: 14,
-              label: 'CROSS SLASH!',
-              labelCol: PAL.ORANGE_HI,
+              starRadius: 5,
             });
           }
         } else if (h.moveId === 'focus') {
           if (h.phase === 'ant' && b.x - h.x > 48) h.vx = 3.2;
-          // 2f + 2f + 10f Three-Stage Wound Shred & Armor Explosion!
+          // 2f + 2f + 10f Three-Stage Wound Shred & Armor Break!
           if (h.phase === 'act') {
             if (h.focusStage === 0 && f >= antEnd + 3) {
               h.focusStage = 1;
               this._fireHit({
                 tier: 'light', frames: 2, x: impactX + 4, y: impactY,
                 dmg: 220, poise: 18, kbVx: 0.4,
-                sparkCount: 10, sparkCol: PAL.RED_HI, shards: 4, shardCol: PAL.RED_HI,
-                groundY: pBoss.y, starRadius: 11, dmgCol: PAL.RED_HI,
+                sparkCount: 4, sparkCol: PAL.RED_HI, shards: 0,
+                groundY: pBoss.y, starRadius: 4, dmgCol: PAL.RED_HI,
               });
             } else if (h.focusStage === 1 && f >= antEnd + 11) {
               h.focusStage = 2;
               this._fireHit({
                 tier: 'light', frames: 2, x: impactX + 6, y: impactY - 2,
                 dmg: 260, poise: 20, kbVx: 0.6,
-                sparkCount: 12, sparkCol: PAL.RED_HI, shards: 5, shardCol: COL.BONE_HI,
-                groundY: pBoss.y, starRadius: 13, dmgCol: PAL.RED_HI,
+                sparkCount: 4, sparkCol: PAL.RED_HI, shards: 0,
+                groundY: pBoss.y, starRadius: 4, dmgCol: PAL.RED_HI,
               });
             } else if (h.focusStage === 2 && f >= antEnd + 20) {
               h.focusStage = 3;
@@ -1643,12 +1599,10 @@
               this._fireHit({
                 tier: 'finisher', frames: 10, x: impactX + 4, y: impactY - 4,
                 dmg: 760, poise: 46, kbVx: m.kbVx,
-                bgDim: true, bgDimFrames: 16,
-                screenFlash: true, screenFlashCol: PAL.RED_HI,
-                cinematic: true, cinematicFrames: 22, speedlineFrames: 14,
-                sparkCount: 26, sparkCol: PAL.RED_HI, shards: 14, shardCol: COL.BONE_HI,
-                groundY: pBoss.y, starRadius: 22,
-                dmgCol: PAL.GOLD_HI, label: 'WOUND BREAK!', labelCol: PAL.RED_HI, zoom: 0.85,
+                bgDim: false,
+                sparkCount: 8, sparkCol: PAL.RED_HI, shards: 5, shardCol: COL.BONE_HI,
+                groundY: pBoss.y, starRadius: 7,
+                dmgCol: PAL.GOLD_HI, zoom: 0.5,
               });
             }
           }
@@ -1656,14 +1610,13 @@
           if (h.phase === 'act') {
             h.vx = -3.4;
             if (f === antEnd + 1 && this._ch('particles')) {
-              this.director.particles.spawnText('I-FRAME 13F', pHunter.x, pHunter.y - 34, PAL.CYAN_HI, { life: 20 });
-              this.director.particles.spawnDust(pHunter.x, pHunter.y, 1, 6, PAL.STONE_HI);
+              this.director.particles.spawnDust(pHunter.x, pHunter.y, 1, 3, PAL.STONE_HI);
             }
-            if ((f % 4) === 0 && this._ch('particles')) {
-              h.ghosts.push({ x: h.x, z: h.z, life: 12, maxLife: 12, col: PAL.CYAN_HI });
+            if ((f === antEnd + 4 || f === antEnd + 9) && this._ch('particles')) {
+              h.ghosts.push({ x: h.x, z: h.z, life: 10, maxLife: 10, col: PAL.CYAN_HI });
             }
           } else if (h.phase === 'fol' && f === actEnd + 1 && this._ch('particles')) {
-            this.director.particles.spawnDust(pHunter.x, pHunter.y, -1, 7, PAL.STONE_HI);
+            this.director.particles.spawnDust(pHunter.x, pHunter.y, -1, 4, PAL.STONE_HI);
           }
         }
 
@@ -1735,13 +1688,8 @@
       const camY = this._ch('shake') ? d.camY : 0;
       const bgDim = (this._ch('flashDim') && d.bgDimTimer > 0) ? d.bgDimFactor : 1.0;
 
-      // 1. Background Arena
+      // 1. Background Arena (gentle 0.82 dim ONLY on TCS impact, zero full-screen speedlines!)
       renderArenaBackground(fb, view, d.realFrame, bgDim, this._ch('particles'));
-
-      // 2. Speedlines behind characters during dramatic TCS / Offset / Focus Finishers
-      if (this._ch('flashDim') && this.speedlineFrames > 0) {
-        fb.speedlines(this.speedlineCx + camX, this.speedlineCy + camY, 16, PAL.GOLD_WHITE, d.realFrame * 0.25, 36);
-      }
 
       const pH = projectPos(this.hunter.x, this.hunter.z, view, w, h);
       const pB = projectPos(this.boss.x, this.boss.z, view, w, h);
@@ -1759,7 +1707,7 @@
         phase: this.hunter.phase,
         phaseFrac: this.hunter.phaseFrac,
         chargeLevel: this.hunter.chargeLevel,
-        chargeGlow: this._ch('flashDim') ? this.hunter.chargeLevel : 0,
+        chargeGlow: 0,
         showRim: this._ch('flashDim'),
         pose,
       };
@@ -1769,7 +1717,7 @@
         for (let i = 0; i < this.hunter.ghosts.length; i++) {
           const g = this.hunter.ghosts[i];
           const pg = projectPos(g.x, g.z, view, w, h);
-          const alpha = (g.life / g.maxLife) * 0.65;
+          const alpha = (g.life / g.maxLife) * 0.28;
           this.hunterMask.blit(fb, pg.x + camX, pg.y + camY, {
             anchorX: 52, anchorY: 74,
             tintCol: g.col, ditherAlpha: alpha,
@@ -1777,15 +1725,11 @@
         }
       }
 
-      // 5. Render Dual-Horned Wyvern Boss (2f crisp pure white flash -> golden impact rim so twin horns & anatomy shine during 11f hitstop!)
+      // 5. Render Dual-Horned Wyvern Boss (strict <= 2f crisp hit-flash, zero lingering whitewash or rim!)
       const bossInfo = drawBossToMask(this.bossMask, this.boss, d.realFrame, this._ch('flashDim'));
-      const bossInHitRim = this._ch('flashDim') && ((this.boss.hitFlash > 0 && this.boss.hitFlash <= 2) || (d.hitstop > 0 && d.hitstopElapsed > 2));
-      if (bossInHitRim) {
-        this.bossMask.rimOutline(PAL.GOLD_WHITE, 'all', -1);
-      }
       const bTrem = this._ch('hitstop') ? d.getTremorOffset(true) : { x: 0, y: 0 };
       const bScale = this._ch('squash') ? this.bossSpring.getScale() : { scaleX: 1, scaleY: 1 };
-      const useFullWhite = this._ch('flashDim') && this.boss.hitFlash >= 3;
+      const useFullWhite = this._ch('flashDim') && this.boss.hitFlash > 0;
       this.bossMask.blit(fb, pB.x + camX + bTrem.x, pB.y + camY + bTrem.y, {
         anchorX: 66, anchorY: 88,
         pivotX: 66, pivotY: 88,
@@ -1795,17 +1739,16 @@
         flashKeepOutline: true,
       });
 
-      // Focus Mode Cyan Lock-On Reticle over Boss Crimson WOUND!
+      // Focus Mode Cyan Lock-On Reticle over Boss Crimson WOUND (thin 1px surgical reticle)
       if (this.focusReticleFrames > 0 && this.boss.woundActive) {
         const wx = pB.x + bossInfo.woundX + camX;
         const wy = pB.y + bossInfo.woundY + camY;
-        const r = 8 + Math.round(Math.sin(d.realFrame * 0.35) * 1.5);
+        const r = 7 + Math.round(Math.sin(d.realFrame * 0.3) * 1);
         fb.ring(wx, wy, r, 1, PAL.CYAN_HI, 1.0);
-        fb.hline(wx - r - 3, wy, 4, PAL.CYAN_GLINT);
-        fb.hline(wx + r, wy, 4, PAL.CYAN_GLINT);
-        fb.vline(wx, wy - r - 3, 4, PAL.CYAN_GLINT);
-        fb.vline(wx, wy + r, 4, PAL.CYAN_GLINT);
-        fb.text('WOUND', wx, wy - r - 9, PAL.RED_HI, PAL.K, { align: 'center' });
+        fb.hline(wx - r - 2, wy, 3, PAL.CYAN_GLINT);
+        fb.hline(wx + r, wy, 3, PAL.CYAN_GLINT);
+        fb.vline(wx, wy - r - 2, 3, PAL.CYAN_GLINT);
+        fb.vline(wx, wy + r, 3, PAL.CYAN_GLINT);
       }
 
       // 6. Blit Crimson-Cape Greatsword Hunter
@@ -1819,37 +1762,35 @@
         shearX: this._ch('squash') ? this.hunter.shearX : 0,
       });
 
-      // 7. Channel 3: Thickened Crescent / 2.5D IsoCrescent Pixel Blade Smear!
-      if (this._ch('smear') && pose.smearActive && this.hunter.moveId && MOVES[this.hunter.moveId].smear) {
+      // 7. Channel 3: Razor-Thin Bayer Translucent Crescent Blade Smear (6-10px, flashes 4-5f max!)
+      const smearOkInHitstop = d.hitstop <= 0 || d.hitstopElapsed <= 4;
+      if (this._ch('smear') && pose.smearActive && smearOkInHitstop && this.hunter.moveId && MOVES[this.hunter.moveId].smear) {
         const sm = MOVES[this.hunter.moveId].smear;
         const scx = pH.x + pose.handX + camX;
         const scy = pH.y - 20 + pose.handY + camY;
         if (view === 'iso') {
-          fb.isoCrescent(scx, scy, sm.rOut, sm.rIn, pose.smearStart, pose.smearEnd, sm.pal, 1.12, 0.56);
+          fb.isoCrescent(scx, scy, sm.rOut, sm.rIn, pose.smearStart, pose.smearEnd, sm.pal, 0.85, 0.56);
         } else {
-          fb.crescent(scx, scy, sm.rOut, sm.rIn, pose.smearStart, pose.smearEnd, sm.pal, 1.12);
+          fb.crescent(scx, scy, sm.rOut, sm.rIn, pose.smearStart, pose.smearEnd, sm.pal, 0.85);
         }
       }
 
-      // 8. Channel 5: Sparks, Bouncing Scale Shards, Starbursts, Dust & Pixel Damage Text
+      // 8. Channel 5: Restrained Sparks, Shards, Cross-Glints & scale:1 Damage Numbers
       if (this._ch('particles') || !this.isOn) {
         d.particles.draw(fb);
       }
 
-      // 9. Post FX: WCAG-Guarded Screen Flash + Hurt Edge + Cinematic Letterbox Bars
+      // 9. Post FX: Thin 5px Letterbox ONLY on TCS finisher (zero screenFlash / hurtEdge!)
       if (this._ch('flashDim')) {
         d.applyPostFX(fb);
-        if (this.boss.hurtEdgeAlpha > 0.02) {
-          fb.hurtEdge(PAL.GOLD_HI, this.boss.hurtEdgeAlpha, 8);
-        }
         if (this.letterboxFrames > 0) {
-          const barH = Math.min(8, Math.ceil((this.letterboxFrames / 6) * 8));
+          const barH = Math.min(5, Math.ceil((this.letterboxFrames / 4) * 5));
           fb.letterbox(barH, PAL.K);
         }
       }
 
-      // 10. Crisp In-Canvas Pixel HUD (with subtle dark dithered backing so speedlines never obscure labels!)
-      const hudTop = this.letterboxFrames > 0 && this._ch('flashDim') ? 10 : 5;
+      // 10. Crisp In-Canvas Pixel HUD
+      const hudTop = this.letterboxFrames > 0 && this._ch('flashDim') ? 7 : 5;
       const barW = Math.min(132, Math.floor(w * 0.46));
       const barX = w - barW - 7;
       fb.ditherRect(barX - 4, hudTop - 2, barW + 8, 26, PAL.K, 0.65);

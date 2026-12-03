@@ -338,8 +338,8 @@
       <div class="screens-grid" id="screensGrid">
         <div class="screen-card bad-card">
           <div class="screen-bar">
-            <span>✗ 错误示范：36剑逐剑顿帧变PPT + 高频全屏白闪</span>
-            <small id="badBarStat">顿帧 0f/60f · 闪光 0/s</small>
+            <span>✗ 未限流：逐剑 4f 顿帧卡成 PPT + 36 路乱飘字糊脸</span>
+            <small id="badBarStat">顿帧 0f/60f · 乱飘字 0 条</small>
           </div>
           <div class="canvas-box">
             <canvas id="canvasBad" width="512" height="304"></canvas>
@@ -347,8 +347,8 @@
         </div>
         <div class="screen-card good-card">
           <div class="screen-bar">
-            <span>✓ 正确限流：首剑2f/余35剑0f + 压暗紫金侧光</span>
-            <small id="goodBarStat">顿帧 0f/18f · WCAG PASS</small>
+            <span>✓ 七通道限流：首剑 2f/余 35 剑 0f + 合批清爽伤害</span>
+            <small id="goodBarStat">顿帧 0f/18f · 合批 0 条 · 0白闪</small>
           </div>
           <div class="canvas-box">
             <canvas id="canvasGood" width="512" height="304"></canvas>
@@ -404,7 +404,7 @@
 
   <aside>
     <div class="card">
-      <h2>七通道独立开关（右屏 ON） <span class="badge-ok" id="wcagBadge">WCAG 护栏全绿</span></h2>
+      <h2>七通道独立开关（右屏 ON） <span class="badge-ok" id="wcagBadge">零白闪护眼 PASS</span></h2>
       <div class="ch-list" id="channelList">
         <label class="ch-toggle"><span>① 顿帧肉质</span><input type="checkbox" data-ch="hitstop" checked /></label>
         <label class="ch-toggle"><span>② 闪白压暗</span><input type="checkbox" data-ch="flashDim" checked /></label>
@@ -430,12 +430,12 @@
           <div class="meter"><i id="meterBad" style="background:var(--red);"></i></div>
         </div>
         <div class="tm">
-          <div class="k"><span>右屏 WCAG 闪光</span><span>&lt;=3/s</span></div>
-          <div class="v good" id="tmGoodFlash">0 / 3 次/s</div>
+          <div class="k"><span>右屏合批伤害</span><span>零白闪</span></div>
+          <div class="v good" id="tmGoodFlash">0 条 · 0白闪</div>
         </div>
         <div class="tm">
-          <div class="k"><span>左屏白闪超标</span><span>红警</span></div>
-          <div class="v bad" id="tmBadFlash">0 次/s</div>
+          <div class="k"><span>左屏乱飘字</span><span>TEXT SPAM</span></div>
+          <div class="v bad" id="tmBadFlash">0 条糊脸</div>
         </div>
         <div class="tm wide">
           <div class="k"><span>五声音阶递增剑鸣（替代噪杂爆炸）</span><span id="tmPentaHz">宫 C5 · 523Hz</span></div>
@@ -459,10 +459,10 @@
     </div>
 
     <div class="card">
-      <h2>修仙高频多段防崩教学要点</h2>
+      <h2>修仙高频多段防崩与克制美学要点</h2>
       <p class="note">
-        <span class="danger">✗ 左屏反面教材</span>：36 剑齐射时若逐剑触发 4f 顿帧与全屏白闪，1 秒内顿帧飙破 <b>20f~40f+/60f</b> 直接卡成幻灯片，且全屏白闪超 <b>WCAG 2.3.1 (&gt;3/s)</b> 光敏红线。<br/>
-        <span class="safe">✓ 右屏正确护栏</span>：按 <b>首剑 2f、余 35 剑 0f</b> 与 <b>18f/60f 预算</b> 限流，配合 <b>背景压暗 45% + 16 射线紫金集中线 + 饕餮紫金侧光描边 + 五声音阶剑鸣</b>，既丝滑如瀑又气势镇天！
+        <span class="danger">✗ 左屏反面教材（零白闪护眼）</span>：36 剑齐射时若逐剑触发 4f 顿帧且不合批跳字，1 秒顿帧飙破 <b>20f~40f+/60f</b> 卡成 PPT，36 路乱飘字糊满饕餮剪影。<br/>
+        <span class="safe">✓ 右屏克制七通道</span>：按 <b>首剑 2f、余 35 剑 0f</b> 与 <b>18f/60f 预算</b> 限流，细锐银青剑针每 12 剑合批 1 组清爽伤害；法天象地本尊立于前景 + 身后 <b>2.1× Bayer 半透古金法相</b> 一剑劈开细锐紫电天劫，亮效占比 <b>&lt; 10%</b>！
       </p>
     </div>
   </aside>

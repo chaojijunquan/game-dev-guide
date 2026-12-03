@@ -25,7 +25,7 @@
 一份面向独立游戏开发者与 AI 编程助手的**全系统与 2D 像素动作游戏开发实战手册 + 15 联 Agent Skills 工具集**（与 [`game-ui-guide`](https://github.com/chaojijunquan/game-ui-guide)、[`game-hit-feel-guide`](https://github.com/chaojijunquan/game-hit-feel-guide) 共同构成 **22-Skill 全链路游戏开发三仓协同体系**）：
 
 - **1,730 条真实长期研发血泪 100% 零丢失沉淀（第一部 · 12 大系统）**：覆盖从立项设计原则到终局攻防与发布流水线的全生命周期，每条经验带 `[要求]` / `[否决]` / `[坑]` / `[做法]` / `[流程]` / `[默认]` 标签与版本出处，抽象为跨品类（RPG / 战棋 SRPG / 策略模拟 / 生存建造 / 肉鸽）通用工程法则
-- **纯软件 2D 像素三联动作打击感实验室（第二部 · 双击 `file://` 即玩 · 默认 `OFF vs ON` 双屏对比）**：基于统一零依赖纯软件像素帧缓冲内核 [`demo/engine/pixel_action_core.js`](demo/engine/pixel_action_core.js)（`3×–4×` 整数缩放、3 阶明暗 + 1px 外轮廓、增厚新月刀光、顿帧不冻 5 节点 Verlet 披风/衣袂/仙袂、Bayer 4×4 残影、Web Audio 合成音效与 120ms BGM 闪避），实机落地对标**《怪物猎人：荒野》重武肉质拖刀**、**东方武侠拼刀振刀一闪**与**修仙 36 剑顿帧限流 / 法天象地斩雷**；三大动作 Skill 原生内聚七通道打击感与 `E1–E8` 自检，可独立一站式落地
+- **纯软件 2D 像素三联动作打击感实验室（第二部 · 双击 `file://` 即玩 · 防光污染 VFX `< 10%` · 默认 `OFF vs ON` 双屏对比）**：基于统一零依赖纯软件像素帧缓冲内核 [`demo/engine/pixel_action_core.js`](demo/engine/pixel_action_core.js)（`3×–4×` 整数缩放、3 阶明暗 + 1px 外轮廓、**`3–10px` 细锐 Bayer 半透弧光、`4–8px` 局部点芒、0 全屏白闪、0 满屏放射线**、顿帧不冻 5 节点 Verlet 披风/衣袂/仙袂、Web Audio 合成音效与 120ms BGM 闪避），将 90% 打击感归还角色关键帧剪影与兵器重量，实机落地**《怪物猎人：荒野》重武肉质拖刀**、**东方武侠拼刀振刀一闪**与**修仙 36 剑顿帧限流 / `2.1×` 半透法天象地劈淡紫劫雷**；三大动作 Skill 原生内聚七通道打击感与 `E1–E8` 自检，可独立一站式落地
 - **7 页签全像素可玩微缩战棋·领地总台**：基于离线程序化像素引擎 [`demo/engine/gamedev_sim.js`](demo/engine/gamedev_sim.js)（内建 `Z0–Z9` 分层像素精灵与 Web Audio 合成音效），首屏即玩 12×8 像素战棋·领地微缩关卡，其余 6 页签实机对比核心系统工程法则，顶部 4 页导航一键互跳全部实验室
 - **11 个零外部依赖 Python 3 审计 / 模拟 CLI + 24 份 Godot 4 / Phaser / Unity 多引擎代码镜像**：一键扫描硬禁止与隐藏缩放、验证双流 RNG、跑 AI 蒙特卡洛、校验升级向导、查防套利环、验地图无缝接边、审事件节奏、按方案 A（4.5 分）判平台闸门，并覆盖三大动作流派的帧表/肉质顿帧/弹反博弈/36 剑高频预算机检
 
@@ -36,38 +36,38 @@
 
 ## 动作游戏专题篇：纯软件 2D 像素三联实验室 × OFF vs ON 七通道打击感
 
-> 第二部（[纯软件 2D 像素动作工艺总纲](游戏开发实战指南.md#像素动作总纲--纯软件-2d-像素帧缓冲工艺与-off-vs-on-七通道打击感) + [第 13–15 章](游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱)）全面采用**零依赖纯软件 2D 像素帧缓冲**（无需构建工具、无需本地服务器，克隆后双击 `file://` 即可在浏览器直接畅玩），全部三个实验室默认开启 **左 `OFF` vs 右 `ON` 七通道打击感同屏实景对比**，一眼看清关闭与开启七通道的质变。点击下方任意动图直达 GitHub Pages 在线试玩！
+> 第二部（[纯软件 2D 像素动作工艺与防光污染总纲](游戏开发实战指南.md#像素动作总纲--纯软件-2d-像素帧缓冲工艺与-off-vs-on-七通道打击感) + [第 13–15 章](游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱)）全面贯彻 **「克制特效与防光污染原则（VFX 屏占比 `< 10%`）」**：**90% 打击感归还角色关键帧剪影、兵器重量曲线、`11f` 肉质拖刀卡肉震颤、延迟击退与顿帧不冻 Verlet 衣袂**；废除全屏白闪洗屏与满屏放射集中线，刀光收敛为 `3–10px` 细锐 Bayer 半透弧光（`3–5f` 不遮剪影），火星收敛为 `4–8px` 局部点芒，大招仅 `15–20%` 温和微压暗与 `5px` 细黑边。全部三个实验室双击 `file://` 即玩且默认开启 **左 `OFF` vs 右 `ON` 同屏实景对比**！
 
 <table>
   <tr>
     <td width="33.3%" valign="top">
       <b>🗡️ 奇幻重武 2D 像素台（MH Wilds 肉质拖刀 · OFF vs ON）</b><br>
-      <sub>三段真蓄力斩 11f 肉质拖刀火星 · 集中线黑边 · 铁山靠 · 角力拼刀 · 相杀上撩 · 伤口处决</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-lab.html"><img src="images/gif08-action-fantasy.gif" alt="2D 像素剑与魔法动作实验室 OFF vs ON 双屏对比：巨剑三段真蓄力斩 11f 肉质拖刀火星、集中线黑边与相杀伤口处决" width="100%"></a><br>
+      <sub>三段真蓄力斩 11f 肉质拖刀点芒 · 细锐弧光与 5px 细黑边 · 铁山靠 · 角力拼刀 · 相杀 · 伤口处决</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-lab.html"><img src="images/gif08-action-fantasy.gif" alt="2D 像素剑与魔法动作实验室 OFF vs ON 双屏对比：巨剑三段真蓄力斩 11f 肉质拖刀火星、防光污染细锐弧光与相杀伤口处决" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-fantasy-lab.html">▶ 在线试玩</a> · <a href="demo/action-fantasy-lab.html">源码（双击即玩）</a> · <a href="游戏开发实战指南.md#第-13-章--剑与魔法动作系统60fps-帧承诺韧性削韧盾反处决与魔武咏唱">第 13 章</a></sub>
     </td>
     <td width="33.3%" valign="top">
       <b>🎋 东方武侠 2D 像素台（拼刀振刀一闪 · OFF vs ON）</b><br>
-      <sub>3 连弹反 +40¢ 递增火星 · 绿冲 Bayer 残影 · 太极阴阳阵卸势 · 红振刀飞刃插地 · 一闪朱印「斩」</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-lab.html"><img src="images/gif09-action-wuxia.gif" alt="2D 像素东方武侠实验室 OFF vs ON 双屏对比：3 连弹反递增金石火星、红光振刀敌刃插地与一闪朱印斩处决" width="100%"></a><br>
+      <sub>3 连弹反 +40¢ 局部点芒 · 绿冲 Bayer 残影 · 太极卸势 · 红振刀插地 · 1px 刀丝 + 13×13 朱印「斩」</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-lab.html"><img src="images/gif09-action-wuxia.gif" alt="2D 像素东方武侠实验室 OFF vs ON 双屏对比：3 连弹反递增金石点芒、红光振刀敌刃插地与 1px 刀丝 13×13 朱印斩处决" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-wuxia-lab.html">▶ 在线试玩</a> · <a href="demo/action-wuxia-lab.html">源码（双击即玩）</a> · <a href="游戏开发实战指南.md#第-14-章--东方武侠动作系统1f-弹反衰减太极卸势蓝霸体振刀三角克制与破绽一闪">第 14 章</a></sub>
     </td>
     <td width="33.3%" valign="top">
       <b>☯️ 修仙御剑 2D 像素台（36 剑限流 vs PPT · OFF vs ON）</b><br>
-      <sub>左 36 剑逐剑顿帧变 PPT + WCAG FAIL vs 右首剑 2f/余 35 剑 0f 丝滑限流 · 2.6× 法天象地劈雷</sub><br><br>
-      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-lab.html"><img src="images/gif10-action-xianxia.gif" alt="2D 像素修仙御剑实验室 OFF vs ON 双屏对比：36 剑逐剑顿帧变 PPT 对比首剑 2f 丝滑限流与 2.6× 法天象地斩裂天劫" width="100%"></a><br>
+      <sub>左逐剑 4f 顿帧卡 PPT + 36 路乱飘字糊脸 vs 右首剑 2f 丝滑限流 · 本尊+2.1× 半透法相劈淡紫劫雷</sub><br><br>
+      <a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-lab.html"><img src="images/gif10-action-xianxia.gif" alt="2D 像素修仙御剑实验室 OFF vs ON 双屏对比：逐剑 4f 顿帧卡 PPT 与乱飘字对比首剑 2f 丝滑限流及 2.1× 半透法相劈淡紫劫雷" width="100%"></a><br>
       <sub><a href="https://chaojijunquan.github.io/game-dev-guide/demo/action-xianxia-lab.html">▶ 在线试玩</a> · <a href="demo/action-xianxia-lab.html">源码（双击即玩）</a> · <a href="游戏开发实战指南.md#第-15-章--修仙御剑神通动作系统36-剑阵列本命法宝破境界威压九重渡劫与法天象地高频打击感护栏">第 15 章</a></sub>
     </td>
   </tr>
 </table>
 
-### 三大 2D 像素动作流派 × 原生内聚七通道打击感对照表
+### 三大 2D 像素动作流派 × 克制防光污染七通道对照表（VFX 屏占比 `< 10%`）
 
-| 动作流派（独立闭环 Skill） | 核心像素工艺与战斗机制 | 顿帧节奏（`≤18f/60f`） | 视觉与镜头护栏（零锯齿） | 音频与输入通道 |
+| 动作流派（独立闭环 Skill） | 核心像素工艺与战斗机制 | 顿帧节奏（`≤18f/60f`） | 视觉与镜头护栏（零光污染 / 0 白闪） | 音频与输入通道 |
 |---|---|---|---|---|
-| **剑与魔法**（[`game-action-fantasy`](skills/game-action-fantasy/)） | 3 阶明暗 + 1px 轮廓 + 增厚新月刀光 + 不冻 Verlet 披风 · MH Wilds 真蓄力斩（11f 肉质拖刀多段火星）/ 铁山靠（`4f` 霸体）/ 角力拼刀 / 相杀上撩 / 伤口处决（`2f+2f+10f`） | 轻 `2f` · 中 `4f` · 重 `6f` · 真蓄 **`10–12f`** 肉质卡肉（**顿后首帧击退**） | 2D 像素整数对齐 `trauma²` 平移震屏（**禁 roll**）；巨兽改 `rimOutline` 侧光 + 压暗 35–50% + 16 射线集中线 | 斩肉/架挡/相杀/真蓄轰鸣 + `120ms` BGM 压至 35% + **`8f`（~133ms）真实时间缓冲** |
-| **东方武侠**（[`game-action-wuxia`](skills/game-action-wuxia/)） | 三兵器像素签章（唐横刀/红缨长枪/太极剑）+ 不冻 Verlet 衣袂 · `1f` 弹反 `0.4s` 衰减 `12f→6f→3f` · 完美格挡绿冲 Bayer 残影 · `26f` 浓墨霸体 · 太极旋转阴阳阵 · 红振刀敌刃插地 · 一闪朱印「斩」 | 高频拼刀严控 **`2–3f`** 保丝滑；卸势 `4f`；看破/振刀/一闪爆发 **`8–10f`** | 像素平移微震 + Bayer 4×4 青玉/青芒残影 + 一闪压暗 35% 黑边朱红篆印 | 连弹金铁泛音递增 **`+40 cents/次`**（顶 `+240`）+ `120ms` BGM 闪避 + `8f` 缓冲 |
-| **修仙御剑**（[`game-action-xianxia`](skills/game-action-xianxia/)） | 3 层 Bayer 抖动云海 + 斜视八卦祭坛 + 不冻 Verlet 仙袂 · 36 柄飞剑三阵（莲花护体/剑雨齐射/万剑归宗）· 缩地 3 道金色残影破威压 · 翻天印碎盾 + 6 剑追击 · `2.6×` 金甲像素法天象地劈雷 | 万剑齐射**仅首剑主目标 `2f`、余 35 剑 `0f`**；翻天印 `8f`；法相斩雷 `10f` | 背景压暗 45% + 紫金侧光，**WCAG 全屏闪光硬上限 `≤3 次/s`**；对象池防卡顿 | **五声音阶**递增剑鸣（`40ms` 节流）防爆音；法相配 `40–70Hz` 低频与 `120ms` BGM 闪避 |
+| **剑与魔法**（[`game-action-fantasy`](skills/game-action-fantasy/)） | 3 阶明暗 + 1px 轮廓 + `3–10px` 细锐 Bayer 弧光 + 不冻 Verlet 披风 · MH Wilds 真蓄力斩（11f 肉质拖刀局部点芒）/ 铁山靠（`4f` 霸体）/ 角力 / 相杀 / 伤口处决（`2f+2f+10f`） | 轻 `2f` · 中 `4f` · 重 `6f` · 真蓄 **`10–12f`** 肉质卡肉（**顿后首帧击退**） | 2D 整数对齐 `trauma²` 平移震屏（**禁 roll**）；仅受击体 `1–2f` 闪白/巨兽 `rimOutline` + `15–20%` 微压暗 + `5px` 细黑边（实测峰值 `1.69%`） | 斩肉/架挡/相杀/真蓄轰鸣 + `120ms` BGM 压至 35% + **`8f`（~133ms）真实时间缓冲** |
+| **东方武侠**（[`game-action-wuxia`](skills/game-action-wuxia/)） | 三兵器细锐像素签章（唐横刀/红缨长枪/太极剑）+ 不冻 Verlet 衣袂 · `1f` 弹反衰减 `12f→6f→3f` · 绿冲 Bayer 残影 · `26f` 浓墨霸体 · 太极阴阳阵 · 红振刀敌刃插地 · 一闪 | 高频拼刀严控 **`2–3f`** 保丝滑；卸势 `4f`；看破/振刀/一闪爆发 **`8–10f`** | 像素平移微震 + `4–8px` 金石点芒 + 一闪 `15–20%` 微压暗 `5px` 细黑边 + **`1px` 冷白刀丝 + `13×13px` 朱红篆印「斩」**（实测峰值 `2.96%`） | 连弹金铁泛音递增 **`+40 cents/次`**（顶 `+240`）+ `120ms` BGM 闪避 + `8f` 缓冲 |
+| **修仙御剑**（[`game-action-xianxia`](skills/game-action-xianxia/)） | 3 层 Bayer 云海 + 八卦祭坛 + 不冻 Verlet 仙袂 · 36 飞剑三阵（莲花/剑雨/万剑）· 缩地 3 道金色残影破威压 · 翻天印碎盾 + 6 剑追击 · **本尊前景 + `2.1×` 半透鎏金法相虚影劈 `2–3px` 淡紫劫雷** | 万剑齐射**仅首剑主目标 `2f`、余 35 剑 `0f`**；翻天印 `8f`；法相斩雷 `10f` | 左屏反例对比「逐剑 `4f` 顿帧卡 PPT + 36 路乱飘字糊脸」；温和微压暗 `15–20%` + 紫金侧光，**0 全屏白闪**（实测峰值 `3.53%`） | **五声音阶**递增剑鸣（`40ms` 节流）防爆音；法相配 `40–70Hz` 低频与 `120ms` BGM 闪避 |
 
 <table>
   <tr>
@@ -242,9 +242,9 @@
 | **10** | **`game-building-domain`** | RimWorld 实地施工、世界时钟同源后台产出、离屏逐回合真打、逐格墙块、人口职能抽样 | 84 条 | 墙块与同源推演规约 | [`skills/game-building-domain/`](skills/game-building-domain/) |
 | **11** | **`game-quests-narrative`** | 四阶段战役、随机事件日限 1 次/12h 冷却、选项后果 `EV_HINT`、奖励描述审计、失败改世界 | 88 条 | [`event_pacing_auditor.py`](skills/game-quests-narrative/scripts/event_pacing_auditor.py) | [`skills/game-quests-narrative/`](skills/game-quests-narrative/) |
 | **12** | **`game-dev-process`** | 7 步版本流水线、热修快照、回归非零退出、两部制现行 GDD、D1–D12 方案 A 4.5 分门禁 | 243 条 | [`gamedev_audit.py`](skills/game-dev-process/scripts/gamedev_audit.py) | [`skills/game-dev-process/`](skills/game-dev-process/) |
-| **13** | **`game-action-fantasy`** | 2D 像素重武一站式闭环：纯软件像素剪影/新月刀光/不冻披风、MH Wilds 真蓄肉质拖刀/铁山靠/角力/相杀/伤口处决与七通道 `OFF vs ON` 自检 | 像素动作闭环 | [`action_frame_poise_auditor.py`](skills/game-action-fantasy/scripts/action_frame_poise_auditor.py) | [`skills/game-action-fantasy/`](skills/game-action-fantasy/) |
-| **14** | **`game-action-wuxia`** | 2D 像素武侠一站式闭环：三兵器剪影/不冻衣袂、1f 弹反衰减、绿冲、太极阴阳阵卸势、红振刀飞刃插地、一闪朱印与七通道水墨打击感 | 像素动作闭环 | [`wuxia_parry_duel_sim.py`](skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py) | [`skills/game-action-wuxia/`](skills/game-action-wuxia/) |
-| **15** | **`game-action-xianxia`** | 2D 像素修仙一站式闭环：云海祭坛/不冻仙袂、36 剑三阵、首剑 2f 高频限流、3 道金色残影破威压、翻天印追击与 2.6× 法天象地斩雷 | 像素动作闭环 | [`xianxia_array_hitfeel_budget.py`](skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py) | [`skills/game-action-xianxia/`](skills/game-action-xianxia/) |
+| **13** | **`game-action-fantasy`** | 2D 像素重武一站式闭环：防光污染细锐弧光/不冻披风、MH Wilds 真蓄肉质拖刀/铁山靠/角力/相杀/伤口处决与七通道 `OFF vs ON` 自检 | 像素动作闭环 | [`action_frame_poise_auditor.py`](skills/game-action-fantasy/scripts/action_frame_poise_auditor.py) | [`skills/game-action-fantasy/`](skills/game-action-fantasy/) |
+| **14** | **`game-action-wuxia`** | 2D 像素武侠一站式闭环：三兵器细锐剪影/不冻衣袂、1f 弹反衰减、绿冲、太极卸势、红振刀飞刃插地、1px 刀丝 + 13×13 朱印一闪 | 像素动作闭环 | [`wuxia_parry_duel_sim.py`](skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py) | [`skills/game-action-wuxia/`](skills/game-action-wuxia/) |
+| **15** | **`game-action-xianxia`** | 2D 像素修仙一站式闭环：云海祭坛/不冻仙袂、36 剑首剑 2f 高频限流、3 道金色残影破威压、翻天印追击与本尊+2.1× 半透法相劈淡紫劫雷 | 像素动作闭环 | [`xianxia_array_hitfeel_budget.py`](skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py) | [`skills/game-action-xianxia/`](skills/game-action-xianxia/) |
 
 ### 三仓 22-Skill 全链路协同路由表
 

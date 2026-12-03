@@ -9,7 +9,9 @@ Statically audits a 60fps moveset JSON file to catch:
    knockback during hitstop, 2D pixel roll camera shake, or heavy TCS missing meaty drag spark hooks.
 5. WCAG_FLASH_AND_PIXEL_VIOLATION (P0): Flashes > 3/s (WCAG 2.3.1), large monster full-white flash,
    blurry image smoothing enabled, or missing 1px pixel silhouette outline.
-6. MH_WINDOW_AND_RECOVERY_VIOLATION (P0/P1): Broken Tackle / Offset Rising Slash / Power Clash Block /
+6. VFX_LIGHT_POLLUTION (P0): Highlight VFX screen coverage > 10%, fullscreen speedlines enabled,
+   fullscreen white flash enabled, overly thick slash arc (> 11px), or excessive bg dim (> 25%).
+7. MH_WINDOW_AND_RECOVERY_VIOLATION (P0/P1): Broken Tackle / Offset Rising Slash / Power Clash Block /
    Deflect / Focus Strike (2f+2f+10f) / Dodge windows, brute-force clip_speed > 1.8x, missing recovery
    settle buffer, or input buffer < 6f / frozen during hitstop.
 
@@ -32,6 +34,9 @@ MAX_SINGLE_HITSTOP_FRAMES = 12       # True Charged Slash cap (10-12f)
 MAX_HITSTOP_FRAMES_PER_SEC = 18.0    # <= 30% of 60f (<= 300ms/s)
 MAX_FLASHES_PER_SEC = 3.0            # WCAG 2.3.1 hard limit
 MAX_CLIP_SPEED = 1.8
+MAX_VFX_SCREEN_COVERAGE_PCT = 10.0   # Anti-light-pollution hard cap
+MAX_SLASH_ARC_WIDTH_PX = 11.0
+MAX_BG_DIM_PCT = 25.0
 
 
 @dataclass
@@ -140,6 +145,48 @@ def audit_moveset(data: Dict[str, Any]) -> Dict[str, Any]:
                 move_id=mid,
                 message=f"全屏/大面积闪光频率 {flashes_per_sec:.1f}/s 超过 WCAG 2.3.1 硬上限（<= 3/s）",
                 fix="接入滚动 1s <= 3 次闪光硬限流器，并在设置页提供减闪开关",
+            ))
+
+        # --- Anti-Light-Pollution checks (<= 10% VFX coverage, no fullscreen speedlines/white flash) ---
+        if "vfx_screen_coverage_pct" in m and float(m["vfx_screen_coverage_pct"]) > MAX_VFX_SCREEN_COVERAGE_PCT:
+            findings.append(AuditFinding(
+                code="VFX_LIGHT_POLLUTION",
+                severity="P0",
+                move_id=mid,
+                message=f"高亮 VFX 屏占比 {float(m['vfx_screen_coverage_pct']):.1f}% 超过防光污染上限（<= 10%）",
+                fix="将刀光收敛为 4–10px Bayer 半透细弧、星芒收敛为 4–8px、粒子削减至 3–9 颗，确保不遮挡人物剪影",
+            ))
+        if bool(m.get("fullscreen_speedlines", False)):
+            findings.append(AuditFinding(
+                code="VFX_LIGHT_POLLUTION",
+                severity="P0",
+                move_id=mid,
+                message="启用了满屏放射集中线（fullscreen_speedlines=True），造成光污染并干扰 HUD",
+                fix="废除满屏 16 射线集中线，改为接触点周围 4–6 条 8–14px、1px 细 Bayer 局部短切风线",
+            ))
+        if bool(m.get("fullscreen_white_flash", False)):
+            findings.append(AuditFinding(
+                code="VFX_LIGHT_POLLUTION",
+                severity="P0",
+                move_id=mid,
+                message="启用了全屏白闪洗屏（fullscreen_white_flash=True），严重光污染且违背克制美学",
+                fix="禁用全屏白闪洗屏，受击闪白严格限制在受击角色 Mask 轮廓内（1–2f）",
+            ))
+        if "slash_arc_width_px" in m and float(m["slash_arc_width_px"]) > MAX_SLASH_ARC_WIDTH_PX:
+            findings.append(AuditFinding(
+                code="VFX_LIGHT_POLLUTION",
+                severity="P0",
+                move_id=mid,
+                message=f"刀光径向宽度 {float(m['slash_arc_width_px']):.1f}px (> 11px)，纯色大圆弧盖死人物剪影",
+                fix="将刀光收敛至 4–10px 细锐弧，仅最外缘 1–2px 实色领航、中尾段走 4x4 Bayer 半透",
+            ))
+        if "bg_dim_percent" in m and float(m["bg_dim_percent"]) > MAX_BG_DIM_PCT:
+            findings.append(AuditFinding(
+                code="VFX_LIGHT_POLLUTION",
+                severity="P0",
+                move_id=mid,
+                message=f"背景压暗幅度 {float(m['bg_dim_percent']):.0f}% (> 25%)，画面过黑破坏空间读图",
+                fix="真蓄仅做 15–20% 柔和压暗（bgDimFactor ~0.80–0.85）配 5px 细电影黑边",
             ))
 
         # --- MH Wilds dedicated mechanic states ---
@@ -368,6 +415,8 @@ def build_compliant_sample() -> Dict[str, Any]:
                 "id": "gs_overhead_slash", "state_type": "attack",
                 "clip_speed": 1.15, "has_recovery_settle": True, "has_pixel_outline": True,
                 "image_smoothing_enabled": False, "camera_shake_uses_pixel_roll": False,
+                "vfx_screen_coverage_pct": 5.5, "fullscreen_speedlines": False, "fullscreen_white_flash": False,
+                "slash_arc_width_px": 7.0, "bg_dim_percent": 0.0,
                 "input_buffer_frames": 8, "input_buffer_frozen_in_hitstop": False,
                 "startup_frames": 16, "active_frames": 5, "recovery_frames": 20, "cancel_start_frames": 15,
                 "damage": 30, "poise_damage": 18, "hitstun_frames": 16, "next_startup_frames": 14,
@@ -377,6 +426,8 @@ def build_compliant_sample() -> Dict[str, Any]:
             {
                 "id": "gs_strong_charged", "state_type": "attack",
                 "clip_speed": 1.10, "has_recovery_settle": True, "has_pixel_outline": True,
+                "vfx_screen_coverage_pct": 6.8, "fullscreen_speedlines": False, "fullscreen_white_flash": False,
+                "slash_arc_width_px": 9.0, "bg_dim_percent": 12.0,
                 "input_buffer_frames": 8,
                 "startup_frames": 24, "active_frames": 6, "recovery_frames": 26, "cancel_start_frames": 20,
                 "damage": 46, "poise_damage": 30, "hitstun_frames": 20, "next_startup_frames": 18,
@@ -386,6 +437,8 @@ def build_compliant_sample() -> Dict[str, Any]:
             {
                 "id": "gs_true_charged_slash", "state_type": "attack", "is_finisher": True,
                 "clip_speed": 1.05, "has_recovery_settle": True, "has_pixel_outline": True,
+                "vfx_screen_coverage_pct": 8.5, "fullscreen_speedlines": False, "fullscreen_white_flash": False,
+                "slash_arc_width_px": 10.0, "bg_dim_percent": 18.0,
                 "input_buffer_frames": 8,
                 "startup_frames": 34, "active_frames": 7, "recovery_frames": 30, "cancel_start_frames": 24,
                 "damage": 92, "poise_damage": 48, "hitstun_frames": 28, "knockback_escapes_combo": True,
@@ -397,11 +450,13 @@ def build_compliant_sample() -> Dict[str, Any]:
                 "id": "shoulder_tackle", "state_type": "tackle",
                 "startup_frames": 4, "active_frames": 8, "has_hyper_armor": True, "skips_charge_tier": True,
                 "has_pixel_outline": True, "input_buffer_frames": 8,
+                "vfx_screen_coverage_pct": 3.0, "fullscreen_speedlines": False,
             },
             {
                 "id": "offset_rising_slash", "state_type": "offset_slash",
                 "startup_frames": 14, "active_frames": 5, "offset_window_frames": 4, "triggers_knockdown": True,
                 "hitstop_frames": 7, "has_pixel_outline": True,
+                "vfx_screen_coverage_pct": 7.5, "fullscreen_speedlines": False,
             },
             {
                 "id": "power_clash_block", "state_type": "power_clash",
@@ -416,6 +471,7 @@ def build_compliant_sample() -> Dict[str, Any]:
             {
                 "id": "focus_wound_strike", "state_type": "focus_strike",
                 "hitstop_sequence": [2, 2, 10], "has_pixel_outline": True, "max_flashes_per_sec": 2.0,
+                "vfx_screen_coverage_pct": 7.0, "fullscreen_speedlines": False,
             },
             {
                 "id": "tucked_roll_dodge", "state_type": "dodge", "dodge_pose": "tucked_roll",
@@ -432,6 +488,8 @@ def build_defective_sample() -> Dict[str, Any]:
                 "id": "bad_instant_slash", "state_type": "attack",
                 "clip_speed": 2.4, "has_recovery_settle": False, "has_pixel_outline": False,
                 "image_smoothing_enabled": True, "camera_shake_uses_pixel_roll": True,
+                "vfx_screen_coverage_pct": 28.0, "fullscreen_speedlines": True, "fullscreen_white_flash": True,
+                "slash_arc_width_px": 24.0, "bg_dim_percent": 55.0,
                 "input_buffer_frames": 2, "input_buffer_frozen_in_hitstop": True,
                 "startup_frames": 2, "active_frames": 3, "recovery_frames": 3, "cancel_start_frames": 2,
                 "damage": 35, "poise_damage": 20, "hitstun_frames": 14, "next_startup_frames": 8,
@@ -477,6 +535,7 @@ def run_self_test() -> Dict[str, Any]:
         "DPS_POISE_IMBALANCE",
         "HITSTOP_BUDGET_OVERFLOW",
         "WCAG_FLASH_AND_PIXEL_VIOLATION",
+        "VFX_LIGHT_POLLUTION",
         "MH_WINDOW_AND_RECOVERY_VIOLATION",
     }
     passed = (

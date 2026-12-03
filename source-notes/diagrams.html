@@ -944,6 +944,97 @@
       s += `</svg>`;
       return header('图 15 · 2D 像素修仙御剑：6px 细锐剑针、防 PPT 限流对照与 2.1× 半透法相', '首剑 2f/余 35 剑 0f 限流 + 半透法相虚影 + 零全屏白闪与 VFX ≤10% 红线（对应 game-action-xianxia）') + s;
     },
+
+    /* ==================== FIG 16 ==================== */
+    fig16() {
+      let s = `<svg viewBox="0 0 908 402">`;
+      // Top Left: Stamina x Focus x Poise 3-Resource Loop
+      s += `<rect x="10" y="10" width="440" height="176" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="34" fill="${C.gold}" font-size="14" font-weight="900">三资源闭环：体力 × 专注 × 韧性（60fps 精密博弈）</text>`;
+
+      const res = [
+        { x: 24, w: 128, col: C.green, bg: C.greenBg, t: '体力 Stamina', v: '100 上限', d1: '停手 36f 回 45/s', d2: '挥招/闪避暂停回复' },
+        { x: 166, w: 128, col: C.cyan, bg: C.cyanBg, t: '专注 Focus', v: '弹反 +35', d1: '轻/重击命中积攒', d2: '满槽释放强力符文技' },
+        { x: 308, w: 128, col: C.red, bg: C.redBg, t: '韧性 Poise', v: '60 上限', d1: '破韧 90f 易伤 ×1.3', d2: '停击 240f 缓回' },
+      ];
+      res.forEach((b, i) => {
+        s += `<rect x="${b.x}" y="48" width="${b.w}" height="104" rx="7" fill="${b.bg}" stroke="${b.col}" stroke-width="1.6"/>`;
+        s += `<text x="${b.x + b.w / 2}" y="68" text-anchor="middle" fill="${C.text}" font-size="11" font-weight="900">${b.t}</text>`;
+        s += `<text x="${b.x + b.w / 2}" y="91" text-anchor="middle" fill="${b.col}" font-size="13" font-weight="900">${b.v}</text>`;
+        s += `<text x="${b.x + b.w / 2}" y="114" text-anchor="middle" fill="${C.text}" font-size="9.6">${b.d1}</text>`;
+        s += `<text x="${b.x + b.w / 2}" y="135" text-anchor="middle" fill="${C.muted}" font-size="9.4">${b.d2}</text>`;
+        if (i < 2) s += arrow(b.x + b.w + 2, 100, res[i + 1].x - 3, 100, C.text, 1.8);
+      });
+      s += `<text x="26" y="172" fill="${C.muted}" font-size="10.2">• 攻防循环：省体力读招 → 弹反赚 +35 专注并削韧 → 破韧 90f 窗口倾泻符文技</text>`;
+
+      // Top Right: 3-Tier Encumbrance Dodge x White/Red Enemy Telegraph
+      s += `<rect x="466" y="10" width="432" height="176" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="482" y="34" fill="${C.cyan}" font-size="14" font-weight="900">三档负重闪避 × 白光可弹 / 红光 ≥24f 不可挡读招</text>`;
+
+      const enc = [
+        ['轻甲疾闪', '16f 极速疾闪残影 · 武器 5f 严苛弹反', C.cyan, C.cyanBg],
+        ['中甲翻滚', '26f 团身翻滚 · 圆盾 10f 宽弹反窗', C.gold, C.goldBg],
+        ['重甲肩撞', '36f 沉重翻滚 · f4–12 带 14 韧性肩撞', C.orange, C.orangeBg],
+        ['读招规则', '白光闪可格挡/弹反 · 红光 ≥24f 不可挡须闪避', C.red, C.redBg],
+      ];
+      enc.forEach(([k, v, col, bg], i) => {
+        const y = 46 + i * 33;
+        s += `<rect x="480" y="${y}" width="404" height="27" rx="5" fill="${bg}" stroke="${col}" stroke-width="1.3"/>`;
+        s += `<text x="492" y="${y + 18}" fill="${col}" font-size="10.8" font-weight="900">${k}</text>`;
+        s += `<text x="560" y="${y + 18}" fill="${C.text}" font-size="10.2">${v}</text>`;
+      });
+
+      // Bottom Band: Light / Medium / Heavy 60fps Frame Commitment (3:1:4) x 7-Channel Restrained Hit-Feel
+      s += `<rect x="10" y="200" width="888" height="192" rx="10" fill="${C.card}" stroke="${C.purple}" stroke-width="2"/>`;
+      s += `<text x="26" y="224" fill="${C.purple}" font-size="14.2" font-weight="900">轻 / 中 / 重三档武器 60fps 帧承诺（3:1:4 节奏）× 七通道克制像素打击感（2:1 斜俯视）</text>`;
+
+      const hy = 236;
+      s += `<rect x="24" y="${hy}" width="860" height="24" rx="5" fill="${C.card2}" stroke="${C.line}" stroke-width="1.2"/>`;
+      [
+        [34, '武器档位与定位'],
+        [188, '连招 / 蓄力 / 符文技组合'],
+        [456, '60fps 帧节奏与霸体特性'],
+        [676, '七通道克制像素打击感'],
+      ].forEach(([x, lbl]) => {
+        s += `<text x="${x}" y="${hy + 16}" fill="${C.gold}" font-size="10.8" font-weight="900">${lbl}</text>`;
+      });
+
+      const tiers = [
+        [
+          '轻 · 双匕首 (Light)',
+          '四连旋身斩 + 蓄力突刺 + 符文「影袭」',
+          '起手极快 · 疾闪取消窗宽 · 低耗体高频压制',
+          '子帧细锐轨迹 · 2–4f 轻顿 · 残影不遮剪影',
+          C.cyan, C.cyanBg,
+        ],
+        [
+          '中 · 剑盾 (Medium)',
+          '三连斜斩直刺 + 蓄力劈 + 符文「霸体盾冲」',
+          '3:1:4 标准节奏 · 圆盾 10f 宽弹反攻守均衡',
+          'PARRY 6f 脆顿 +35 专注 · 顿后击退防滑冰',
+          C.gold, C.goldBg,
+        ],
+        [
+          '重 · 双手巨锤 (Heavy)',
+          '霸体横抡上挑 + 蓄力砸裂地 + 符文「碎地跃砸」',
+          '长起手带霸体硬吃 · 极高削韧一锤破防',
+          '8–11f 重顿 · 裂地飞石 · 2D 平移震 ≤3px',
+          C.orange, C.orangeBg,
+        ],
+      ];
+      tiers.forEach(([c1, c2, c3, c4, col, bg], i) => {
+        const y = 266 + i * 33;
+        s += `<rect x="24" y="${y}" width="860" height="28" rx="5" fill="${bg}" stroke="${col}" stroke-width="1.2"/>`;
+        s += `<text x="34" y="${y + 18}" fill="${col}" font-size="10.6" font-weight="900">${c1}</text>`;
+        s += `<text x="188" y="${y + 18}" fill="${C.text}" font-size="10">${c2}</text>`;
+        s += `<text x="456" y="${y + 18}" fill="${C.text}" font-size="10">${c3}</text>`;
+        s += `<text x="676" y="${y + 18}" fill="${col}" font-size="10" font-weight="800">${c4}</text>`;
+      });
+
+      s += `<text x="26" y="381" fill="${C.green}" font-size="10.8" font-weight="800">工程红线：逻辑画布 256×144 整数缩放 · 子帧真实轨迹刀光 · 顿帧 ≤18f/60f · 顿后首帧击退 · 零全屏白闪 · VFX 屏占比 &lt;10%</text>`;
+      s += `</svg>`;
+      return header('图 16 · 《恶意不息》式 2:1 斜俯视像素 ARPG：三资源、三档负重与轻中重七通道架构', '以 3:1:4 帧承诺、体力/专注/韧性闭环、白红读招与克制子帧轨迹构建扎实的魂类斜俯视动作手感（对应 game-action-iso-arpg）') + s;
+    },
   };
 
   const renderFn = builders[figId] || builders.fig01;

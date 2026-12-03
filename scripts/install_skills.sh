@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 游戏开发实战指南（game-dev-guide）15 联 Agent Skills 一键安装脚本（macOS / Linux）
+# 游戏开发实战指南（game-dev-guide）16 联 Agent Skills 一键安装脚本（macOS / Linux）
 # 支持两种用法：
 #   1) 远程一行安装（无需 git clone、无需 Node）：
 #      curl -fsSL https://raw.githubusercontent.com/chaojijunquan/game-dev-guide/main/scripts/install_skills.sh | bash
@@ -27,6 +27,7 @@ SKILLS=(
   game-action-fantasy
   game-action-wuxia
   game-action-xianxia
+  game-action-iso-arpg
 )
 
 TARGETS=(
@@ -84,4 +85,4 @@ for target in "${TARGETS[@]}"; do
 done
 
 echo ""
-echo "Done! Restart your CLI / IDE session to load all 15 game-dev-guide skills."
+echo "Done! Restart your CLI / IDE session to load all 16 game-dev-guide skills."

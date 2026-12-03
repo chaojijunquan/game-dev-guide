@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>重武器 · 双手巨锤 · 《恶意不息》式斜俯视像素动作演示</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230e1110'/%3E%3Cpath d='M3 13L12 4M10 3l3 3' stroke='%23d3be4b' stroke-width='2'/%3E%3C/svg%3E" />
+<style>
+  :root { --bg:#0b0d0c; --panel:#141716; --edge:#2a2e2a; --text:#ddd8c8; --dim:#8b877a; --gold:#d3be4b; --red:#e0574a; --blue:#4da6d9; --green:#7fae5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  nav { display:flex; flex-wrap:wrap; gap:6px; padding:10px 16px; background:#0f1211; border-bottom:1px solid var(--edge); }
+  nav a { color:var(--dim); text-decoration:none; padding:4px 10px; border:1px solid var(--edge); border-radius:6px; font-size:13px; }
+  nav a:hover { color:var(--text); border-color:#4a4f48; }
+  nav a.cur { color:#111; background:var(--gold); border-color:var(--gold); font-weight:600; }
+  nav .sep { width:1px; background:var(--edge); margin:0 4px; }
+  header { max-width:1312px; margin:0 auto; padding:14px 16px 6px; }
+  h1 { margin:0; font-size:22px; letter-spacing:.5px; }
+  h1 small { color:var(--dim); font-weight:400; font-size:14px; margin-left:8px; }
+  .blurb { color:var(--dim); margin:4px 0 0; }
+  main { max-width:1312px; margin:0 auto; padding:8px 16px 32px; }
+  .stage-wrap { position:relative; background:#000; border:1px solid var(--edge); border-radius:8px; overflow:hidden; }
+  .stage-wrap.compare { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:8px; background:var(--bg); border:none; overflow:visible; }
+  @media (max-width: 900px) { .stage-wrap.compare { grid-template-columns:1fr; } }
+  .pane-off, .pane-on { position:relative; }
+  .pane-off { display:none; }
+  .stage-wrap.compare .pane-off, .stage-wrap.compare .pane-on { display:flex; flex-direction:column; background:#000; border:1px solid var(--edge); border-radius:8px; overflow:hidden; }
+  .pane-head { display:none; justify-content:space-between; align-items:center; padding:5px 10px; font-size:12px; font-weight:600; background:#121513; border-bottom:1px solid var(--edge); }
+  .stage-wrap.compare .pane-head { display:flex; }
+  .pane-off .pane-head { color:var(--red); }
+  .pane-on .pane-head { color:var(--green); }
+  canvas#stage, canvas#stageOff { display:block; width:100%; height:auto; image-rendering:pixelated; image-rendering:crisp-edges; }
+  #modeBadge { position:absolute; top:10px; right:12px; background:rgba(12,14,13,.82); border:1px solid var(--edge); color:var(--gold); padding:3px 10px; border-radius:20px; font-size:12px; z-index:2; }
+  .stage-wrap.compare #modeBadge { top:38px; }
+  #modeBadge.manual { color:var(--green); }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; align-items:center; }
+  button { font:inherit; font-size:13px; color:var(--text); background:var(--panel); border:1px solid var(--edge); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:#575d55; }
+  button.on { border-color:var(--gold); color:var(--gold); }
+  button.act { min-width:96px; }
+  button.act kbd { color:var(--dim); font-size:11px; margin-left:6px; }
+  button.held { background:#2a2a1c; border-color:var(--gold); }
+  .grid { display:grid; grid-template-columns: 1.25fr 1fr; gap:12px; margin-top:12px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--panel); border:1px solid var(--edge); border-radius:8px; padding:12px 14px; }
+  .card h2 { margin:0 0 8px; font-size:15px; }
+  #tlName { font-weight:600; }
+  #tlBar { position:relative; height:14px; background:#0c0e0d; border:1px solid var(--edge); border-radius:3px; margin:8px 0 4px; overflow:hidden; }
+  #tlBar .seg { position:absolute; top:0; bottom:0; }
+  #tlBar .su { background:#5d5a3c; } #tlBar .ac { background:#c4443a; } #tlBar .rc { background:#3b4a5a; } #tlBar .iv { background:#4da6d9; }
+  #tlBar .mark { position:absolute; top:-2px; bottom:-2px; width:2px; }
+  #tlBar .chain { background:var(--gold); } #tlBar .cancel { background:var(--green); }
+  .tl-wrap { position:relative; }
+  #tlCursor { position:absolute; top:6px; width:2px; height:18px; background:#fff; transition:none; }
+  .legend { display:flex; gap:12px; flex-wrap:wrap; color:var(--dim); font-size:12px; }
+  .legend i { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; }
+  #stats { display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:13px; color:var(--dim); }
+  #stats b { color:var(--text); }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:4px 6px; border-bottom:1px solid #222622; }
+  th { color:var(--dim); font-weight:500; }
+  #log { margin:0; padding-left:18px; font-size:13px; color:var(--dim); min-height:120px; }
+  #log li:first-child { color:var(--text); }
+  .notes { margin:0; padding-left:18px; color:var(--dim); font-size:13px; }
+  .notes b { color:var(--text); }
+  kbd { font-family:Consolas,monospace; background:#0c0e0d; border:1px solid var(--edge); border-radius:3px; padding:0 4px; font-size:12px; color:var(--text); }
+  footer { max-width:1312px; margin:0 auto; padding:0 16px 24px; color:var(--dim); font-size:12px; }
+  footer a { color:var(--dim); }
+</style>
+</head>
+<body>
+<nav>
+  <a href="./gamedev-lab.html">战棋·领地 2D 台</a>
+  <a href="./action-fantasy-lab.html">怪猎巨剑像素台</a>
+  <a href="./action-wuxia-lab.html">武侠拼刀像素台</a>
+  <a href="./action-xianxia-lab.html">修仙御剑像素台</a>
+  <span class="sep"></span>
+  <a href="./action-wicked-light.html">恶意不息式 · 轻武器</a>
+  <a href="./action-wicked-medium.html">恶意不息式 · 中武器</a>
+  <a href="./action-wicked-heavy.html" class="cur">恶意不息式 · 重武器</a>
+  <span class="sep"></span>
+  <a href="https://github.com/chaojijunquan/game-dev-guide/tree/main/skills/game-action-iso-arpg" target="_blank" rel="noopener">动作指南 Skill</a>
+</nav>
+<header>
+  <h1>重武器 · 双手巨锤<small>重档负重 · 斜俯视像素 ARPG 动作演示</small></h1>
+  <p class="blurb">慢、沉、一下是一下：起手 20 帧以上但自带霸体，挨打也不中断；两三下就能砸破韧性；沉重翻滚 36 帧但前半段能肩撞；符文“碎地”跃起砸出范围冲击。</p>
+</header>
+<main>
+  <div class="stage-wrap" id="stageWrap">
+    <div class="pane-off">
+      <div class="pane-head"><span>✗ 打击感 OFF（无顿帧 · 无轨迹刀光 · 即时滑退）</span></div>
+      <canvas id="stageOff" width="768" height="432"></canvas>
+    </div>
+    <div class="pane-on">
+      <div class="pane-head"><span>✓ 打击感 ON（七通道全开 · 顿帧 · 真实轨迹刀光 · 顿后击退）</span></div>
+      <canvas id="stage" width="1280" height="720"></canvas>
+    </div>
+    <div id="modeBadge">自动演示中 · 按任意操作键接管</div>
+  </div>
+
+  <div class="row">
+    <button id="btnAuto" class="on">自动演示：开</button>
+    <button id="btnHitfeel" class="on">打击感：开</button>
+    <button id="btnCompare">双屏对比 OFF/ON：关</button>
+    <button id="btnSlow">慢放 0.25×：关</button>
+    <button id="btnBoxes">判定范围：隐藏</button>
+    <button id="btnMute">音效：关</button>
+    <button id="btnReset">重置</button>
+  </div>
+  <div class="row">
+    <button class="act" data-act="light">轻攻击<kbd>J</kbd></button>
+    <button class="act" data-act="heavy">按住蓄力重击<kbd>K</kbd></button>
+    <button class="act" data-act="dodge">沉重翻滚<kbd>Space</kbd></button>
+    <button class="act" data-act="guard">按住防御 / 点按弹反<kbd>L</kbd></button>
+    <button class="act" data-act="rune">符文技<kbd>R</kbd></button>
+    <span class="legend">移动 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键，自动锁定敌人</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>当前动作时间轴</h2>
+      <div id="tlName">待机</div>
+      <div class="tl-wrap"><div id="tlBar"></div><div id="tlCursor"></div></div>
+      <div class="legend">
+        <span><i style="background:#5d5a3c"></i>起手</span><span><i style="background:#c4443a"></i>判定</span>
+        <span><i style="background:#3b4a5a"></i>收招</span><span><i style="background:#4da6d9"></i>无敌帧</span>
+        <span><i style="background:#d3be4b"></i>可接下一段</span><span><i style="background:#7fae5a"></i>可翻滚取消</span>
+        <span id="tlInfo"></span>
+      </div>
+      <div id="stats"></div>
+      <h2 style="margin-top:14px">帧数据（60fps）</h2>
+      <table id="frameTable"></table>
+    </div>
+    <div class="card">
+      <h2>战斗记录</h2>
+      <ul id="log"></ul>
+      <h2 style="margin-top:14px">这把武器要看什么</h2>
+      <ul class="notes">
+        <li>横抡从第 12 帧起带霸体：被守卫打中会闪红、掉血，但动作不停——这是重武器“换血”的底气。</li>
+        <li>每一锤顿 6 帧、蓄满 10 帧，地面会裂开、弹起碎石，但没有全屏闪光。</li>
+        <li>沉重翻滚只有 10 帧无敌、36 帧才结束，同一段两连击只能闪一次，读招要更早。</li>
+        <li>锤柄格挡减伤 70%、体力扣 1.3 倍；弹反窗口 5 帧，落空要硬直 30 帧。</li>
+      </ul>
+      <h2 style="margin-top:14px">通用规则（来自动作指南）</h2>
+      <ul class="notes">
+        <li><b>出招承诺</b>：起手不可取消，收招后段（绿线）才能翻滚取消；按键会进 12f 缓冲，顿帧里按的也不丢。</li>
+        <li><b>体力</b>：攻击、翻滚、格挡共用；停手 36 帧后才开始回，攻击中不回。</li>
+        <li><b>读招</b>：守卫武器尖亮白点 = 可以弹反；全身闪红 + 头顶红标 = 不可挡，只能闪。</li>
+        <li><b>打击感</b>：顿帧只冻结双方、1 秒累计 ≤ 18f；闪白只落在受击者身上；击退在顿帧结束后才开始；关掉"打击感"按钮可以对比。</li>
+      </ul>
+    </div>
+  </div>
+</main>
+<footer>
+  设计口径：<a href="https://github.com/chaojijunquan/game-dev-guide/blob/main/skills/game-action-iso-arpg/references/wicked-combat-design.md" target="_blank" rel="noopener">wicked-combat-design.md</a>
+  · 打击感七通道：<a href="https://github.com/chaojijunquan/game-hit-feel-guide" target="_blank" rel="noopener">game-hit-feel-guide</a>
+  · 参照作品：Moon Studios《恶意不息》（No Rest for the Wicked），本演示为独立的原创像素重制，数值为设计起步值。
+</footer>
+<script>window.WICKED_WEAPON_ID = 'heavy';</script>
+<script src="./engine/pixel_action_core.js"></script>
+<script src="./engine/wicked_iso_engine.js"></script>
+<script src="./engine/wicked_weapon_heavy.js"></script>
+<script src="./engine/wicked_lab.js"></script>
+</body>
+</html>

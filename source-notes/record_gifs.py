@@ -12,6 +12,7 @@ Usage:
 """
 from __future__ import annotations
 
+import base64
 import glob
 import os
 import shutil
@@ -65,12 +66,54 @@ TARGETS_ACTION = {
         "html": ROOT / "demo" / "action-xianxia-lab.html",
         "out": "gif10-action-xianxia.gif",
         "selector": "#screensGrid",
-        "warmup_steps": 0,     # Full 360f (6.0s) loop: Bagua -> 36-Sword PPT vs Throttled -> Seal -> Suodi -> 2.6x Avatar
+        "warmup_steps": 0,     # Full 360f (6.0s) loop: Bagua -> 36-Sword PPT vs Throttled -> Seal -> Suodi -> 2.1x Avatar
         "gif_frames": 180,     # 180 * 2 = 360 logic frames (6.0s @ 30fps)
         "step_per_frame": 2,
         "fps": 30,
         "scale_w": 640,
         "max_colors": 92,
+    },
+    "wicked_light": {
+        "html": ROOT / "demo" / "action-wicked-light.html",
+        "out": "gif11-action-wicked-light.gif",
+        "selector": "#stageWrap",
+        "native_fb": True,
+        "compare": False,
+        "view": "iso",
+        "warmup_steps": 286,   # Dual-dagger 4-hit combo + BREAK -> Shadow Strike -> Parry -> Red lunge + Quick Dash
+        "gif_frames": 102,     # 102 * 3 = 306 logic frames (5.1s @ 20fps, exact 512x288, < 2 MB)
+        "step_per_frame": 3,
+        "fps": 20,
+        "scale_w": 512,        # Exact 2x integer multiple of 256x144 (512x288)
+        "max_colors": 48,
+    },
+    "wicked_medium": {
+        "html": ROOT / "demo" / "action-wicked-medium.html",
+        "out": "gif12-action-wicked-medium.gif",
+        "selector": "#stageWrap",
+        "native_fb": True,
+        "compare": False,
+        "view": "iso",
+        "warmup_steps": 212,   # Buckler Parry + BREAK -> Shield Bash -> 3-hit sword combo -> Parry -> Roll vs red
+        "gif_frames": 100,     # 100 * 3 = 300 logic frames (5.0s @ 20fps, exact 512x288, < 2 MB)
+        "step_per_frame": 3,
+        "fps": 20,
+        "scale_w": 512,        # Exact 2x integer multiple of 256x144 (512x288)
+        "max_colors": 48,
+    },
+    "wicked_heavy": {
+        "html": ROOT / "demo" / "action-wicked-heavy.html",
+        "out": "gif13-action-wicked-heavy.gif",
+        "selector": "#stageWrap",
+        "native_fb": True,
+        "compare": False,
+        "view": "iso",
+        "warmup_steps": 584,   # Greathammer hyper-armor cleave -> Heavy roll shoulder tackle -> Parry -> Groundbreaker kill
+        "gif_frames": 134,     # 134 * 3 = 402 logic frames (6.7s @ 20fps, exact 512x288, < 2 MB)
+        "step_per_frame": 3,
+        "fps": 20,
+        "scale_w": 512,        # Exact 2x integer multiple of 256x144 (512x288)
+        "max_colors": 48,
     },
 }
 
@@ -194,7 +237,9 @@ def record_action_pixel_scene(browser, ffmpeg: str, key: str) -> None:
 
     page.goto(html_path.as_uri(), wait_until="domcontentloaded")
     page.wait_for_function("window.ACTION_DEMO && window.ACTION_DEMO.ready === true", timeout=20000)
-    page.evaluate("window.ACTION_DEMO.setCompare(true); window.ACTION_DEMO.setView('side'); window.ACTION_DEMO.setSlowMo(false);")
+    want_compare = "true" if cfg.get("compare", True) else "false"
+    want_view = cfg.get("view", "side")
+    page.evaluate(f"window.ACTION_DEMO.setCompare({want_compare}); window.ACTION_DEMO.setView({want_view!r}); window.ACTION_DEMO.setSlowMo(false);")
 
     target_loc = page.locator(cfg["selector"]).first
     box = target_loc.bounding_box()
@@ -211,12 +256,29 @@ def record_action_pixel_scene(browser, ffmpeg: str, key: str) -> None:
     scale_w = cfg.get("scale_w")
     max_colors = int(cfg.get("max_colors", 128))
     out = OUT / cfg["out"]
+    use_native_fb = bool(cfg.get("native_fb", False))
 
     with tempfile.TemporaryDirectory() as tmp:
         tmpd = Path(tmp)
-        for i in range(gif_frames):
-            page.evaluate(f"window.ACTION_DEMO.step({step_per})")
-            target_loc.screenshot(path=str(tmpd / f"f{i:04d}.png"))
+        if use_native_fb:
+            page.evaluate("""() => {
+              const fb = window.ACTION_DEMO.world.fb;
+              window.__REC_C = document.createElement('canvas');
+              window.__REC_C.width = fb.w;
+              window.__REC_C.height = fb.h;
+              window.__REC_CTX = window.__REC_C.getContext('2d');
+            }""")
+            for i in range(gif_frames):
+                page.evaluate(f"window.ACTION_DEMO.step({step_per})")
+                b64 = page.evaluate("""() => {
+                  window.__REC_CTX.putImageData(window.ACTION_DEMO.world.fb.img, 0, 0);
+                  return window.__REC_C.toDataURL('image/png').split(',')[1];
+                }""")
+                (tmpd / f"f{i:04d}.png").write_bytes(base64.b64decode(b64))
+        else:
+            for i in range(gif_frames):
+                page.evaluate(f"window.ACTION_DEMO.step({step_per})")
+                target_loc.screenshot(path=str(tmpd / f"f{i:04d}.png"))
         encode_gif(
             ffmpeg,
             tmpd,

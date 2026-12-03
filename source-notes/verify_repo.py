@@ -2,15 +2,15 @@
 """
 verify_repo.py —— game-dev-guide 全仓自动化门禁自检脚本（纯软件 2D 像素架构版）：
   1. UTF-8 无 BOM 检查（全仓文本文件）+ .ps1/.sh 纯 LF 换行检查
-  2. 15 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
+  2. 16 个标准 Skill 检查：SKILL.md <= 60 行、frontmatter 仅含 name & description、
      name 与目录名一致、零 ../../ 跨目录引用、无多余 README.md / CHANGELOG.md
   3. 12 份 field-cases-*.md 实战经验零丢失检查（总计 >= 1730 条，支持 --source-zip 逐类核验）
-  4. 24 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
-  5. 11 个可执行 CLI 脚本存在性与语法检查
-  6. 4 个零依赖纯软件 2D 像素 HTML 实验室与 5 份引擎脚本存在性检查
+  4. 27 个多引擎参考代码镜像（code/ <-> skills/*/examples/）字节级一致检查
+  5. 12 个可执行 CLI 脚本存在性与语法检查
+  6. 7 个零依赖纯软件 2D 像素 HTML 实验室与 10 份引擎脚本存在性检查
   7. 防 3D 回归硬门禁：全仓禁 .glb/.gltf/three*.js/action-*-3d.html，核心文档与动作 Skill 禁残留 3D/Three.js/.glb 引用
   8. 全仓 Markdown 相对路径链接与章节锚点零断链检查（自动忽略代码块）
-  9. 11 张多帧 GIF + 1 张实验室截图 + 30 张浅/深双套高清图解 PNG 存在性与尺寸检查
+  9. 14 张多帧 GIF + 1 张实验室截图 + 32 张浅/深双套高清图解 PNG 存在性与尺寸检查
 """
 from __future__ import annotations
 
@@ -45,11 +45,12 @@ FIELD_CASE_SKILL_SPECS: list[tuple[str, str, str, int]] = [
     ("game-dev-process",       "field-cases-12-dev-process-quality.md",   "12-dev-process-quality",   243),
 ]
 
-# 13-15 specialized 2D pixel action-combat skills
+# 13-16 specialized 2D pixel action-combat skills
 ACTION_SKILLS: list[str] = [
     "game-action-fantasy",
     "game-action-wuxia",
     "game-action-xianxia",
+    "game-action-iso-arpg",
 ]
 
 ALL_SKILLS: list[str] = [s[0] for s in FIELD_CASE_SKILL_SPECS] + ACTION_SKILLS
@@ -79,6 +80,9 @@ CODE_MIRRORS: list[tuple[str, str]] = [
     ("godot/xianxia_sword_array.gd",   "game-action-xianxia"),
     ("phaser/xianxia-sword-array.js",  "game-action-xianxia"),
     ("unity/XianxiaSwordArray.cs",     "game-action-xianxia"),
+    ("godot/iso_arpg_combat.gd",       "game-action-iso-arpg"),
+    ("phaser/iso-arpg-combat.js",      "game-action-iso-arpg"),
+    ("unity/IsoArpgCombat.cs",         "game-action-iso-arpg"),
 ]
 
 CLI_SCRIPTS: list[str] = [
@@ -93,6 +97,7 @@ CLI_SCRIPTS: list[str] = [
     "skills/game-action-fantasy/scripts/action_frame_poise_auditor.py",
     "skills/game-action-wuxia/scripts/wuxia_parry_duel_sim.py",
     "skills/game-action-xianxia/scripts/xianxia_array_hitfeel_budget.py",
+    "skills/game-action-iso-arpg/scripts/iso_arpg_moveset_auditor.py",
 ]
 
 DIAGRAM_FILES: list[str] = [
@@ -111,6 +116,7 @@ DIAGRAM_FILES: list[str] = [
     "fig13-fantasy-frame-poise-spellblade.png",
     "fig14-wuxia-deflect-taiji-counter.png",
     "fig15-xianxia-sword-array-tribulation.png",
+    "fig16-wicked-iso-arpg-combat.png",
 ]
 
 GIF_FILES: list[str] = [
@@ -125,6 +131,9 @@ GIF_FILES: list[str] = [
     "gif08-action-fantasy.gif",
     "gif09-action-wuxia.gif",
     "gif10-action-xianxia.gif",
+    "gif11-action-wicked-light.gif",
+    "gif12-action-wicked-medium.gif",
+    "gif13-action-wicked-heavy.gif",
 ]
 
 REQUIRED_LAB_FILES: list[str] = [
@@ -137,11 +146,19 @@ REQUIRED_LAB_FILES: list[str] = [
     "demo/action-fantasy-lab.html",
     "demo/action-wuxia-lab.html",
     "demo/action-xianxia-lab.html",
+    "demo/action-wicked-light.html",
+    "demo/action-wicked-medium.html",
+    "demo/action-wicked-heavy.html",
     "demo/engine/gamedev_sim.js",
     "demo/engine/pixel_action_core.js",
     "demo/engine/action_fantasy_pixel.js",
     "demo/engine/action_wuxia_pixel.js",
     "demo/engine/action_xianxia_pixel.js",
+    "demo/engine/wicked_iso_engine.js",
+    "demo/engine/wicked_weapon_light.js",
+    "demo/engine/wicked_weapon_medium.js",
+    "demo/engine/wicked_weapon_heavy.js",
+    "demo/engine/wicked_lab.js",
 ]
 
 FORBIDDEN_3D_FILE_PATTERNS: tuple[str, ...] = (
@@ -164,6 +181,7 @@ ANTI_3D_TEXT_TARGETS: list[str] = [
     "skills/game-action-fantasy/SKILL.md",
     "skills/game-action-wuxia/SKILL.md",
     "skills/game-action-xianxia/SKILL.md",
+    "skills/game-action-iso-arpg/SKILL.md",
 ]
 
 FORBIDDEN_3D_TOKENS: list[tuple[str, re.Pattern[str]]] = [
@@ -569,11 +587,11 @@ def main() -> None:
     zip_note = " (source-zip 100% matched)" if args.source_zip else ""
     print(
         "[PASS] All repository gates passed: 0 BOM, pure LF scripts, 0 3D/GLB/Three.js regressions, "
-        f"15 self-contained skills (<=60 lines, strict frontmatter), "
+        f"16 self-contained skills (<=60 lines, strict frontmatter), "
         f"{total_entries} field-case entries{zip_note}, "
-        "24 byte-synced engine examples, 11 valid CLI scripts, "
-        "4 pure-2D pixel HTML labs + 5 software-canvas engine modules, "
-        "0 broken Markdown links/anchors, 42 valid visual assets (30 PNG diagrams + 11 multi-frame GIFs + 1 lab screenshot)."
+        "27 byte-synced engine examples, 12 valid CLI scripts, "
+        "7 pure-2D pixel HTML labs + 10 software-canvas engine modules, "
+        "0 broken Markdown links/anchors, 47 valid visual assets (32 PNG diagrams + 14 multi-frame GIFs + 1 lab screenshot)."
     )
 
 

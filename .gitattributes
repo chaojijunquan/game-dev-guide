@@ -1,0 +1,12 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.gd text eol=lf
+*.cs text eol=lf
+*.json text eol=lf
+*.png binary
+*.gif binary

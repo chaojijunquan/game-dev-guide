@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Game Dev Guide v2.0 · 8 组全像素实机演示 GIF 录制舞台</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0d111e; color: #f3f6ff; font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif; }
+  #stage { display: inline-block; background: #0d111e; padding: 10px; }
+  .box { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .tag {
+    font-size: 12px; font-weight: 900; padding: 3px 10px; border-radius: 5px;
+    background: #151b2f; border: 1.5px solid #f4c867; color: #f4c867;
+  }
+  .tag.cyan { border-color: #5ce1e6; color: #5ce1e6; }
+  .tag.green { border-color: #79f09c; color: #79f09c; }
+  .tag.red { border-color: #ff6b7a; color: #ff6b7a; }
+  canvas {
+    display: block; border-radius: 7px; box-shadow: 0 0 0 2px #33416b;
+    image-rendering: pixelated;
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="../demo/engine/gamedev_sim.js"></script>
+<script>
+(() => {
+  const Sim = window.GameDevSim;
+  const params = new URLSearchParams(location.search);
+  const name = params.get('scene') || 'hero';
+  const stage = document.getElementById('stage');
+
+  const box = document.createElement('div');
+  box.className = 'box';
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  const cv = document.createElement('canvas');
+  cv.width = 860;
+  cv.height = 460;
+  const ctx = cv.getContext('2d');
+  box.appendChild(tag);
+  box.appendChild(cv);
+  stage.appendChild(box);
+
+  let frame = 0;
+  let totalFrames = 96;
+  const fps = 24;
+  const substeps = 2;
+  let tickFn = () => {};
+
+  if (name === 'hero') {
+    // Showcase Reel: Playable 12x8 Pixel Tactics (wall + hammer smash + crossbow anti-air + campfire)
+    // -> Pixel Z0-Z9 Paperdoll Duel -> Pixel Forest Caravan -> Utility AI Flank vs Gargoyle -> 2x2 Pixel World & Castle
+    totalFrames = 150;
+    const mPlay = Sim.createPlayableModule();
+    const mArmor = Sim.createArmorModule();
+    const mRisk = Sim.createRiskModule();
+    const mAI = Sim.createAIModule();
+    const mWorld = Sim.createWorldEcoModule();
+    mArmor.syncPreset('mace', 'plate');
+    mRisk.state.stamina = 22;
+    mRisk.state.cargoWeight = 118;
+
+    tickFn = () => {
+      if (frame < 46) {
+        tag.className = 'tag';
+        tag.textContent = '① 可玩 12×8 像素战棋·领地：砌石墙 → 战锤破甲重甲兽人 → 重弩打飞行石像鬼 → 篝火扎营';
+        if (frame === 6) mPlay.placeWall(5, 2);
+        if (frame === 14) { mPlay.state.hero.x = 5; mPlay.state.hero.y = 3; mPlay.attackEnemy(mPlay.state.enemies[0]); }
+        if (frame === 24) { mPlay.setWeapon('crossbow'); mPlay.attackEnemy(mPlay.state.enemies[1]); }
+        if (frame === 34) { mPlay.forceCamp(); }
+        for (let k = 0; k < substeps; k++) mPlay.step(1 / 60);
+        mPlay.render(ctx, cv.width, cv.height, 'dark');
+      } else if (frame < 74) {
+        tag.className = 'tag cyan';
+        tag.textContent = '② 像素决斗舞台 × Z0–Z9 分层纸娃娃换装 × 三层护甲破甲拆项';
+        if (frame === 50) { mArmor.syncPreset('sword', 'plate'); mArmor.strike(); }
+        if (frame === 60) { mArmor.syncPreset('mace', 'plate'); mArmor.strike(); }
+        if (frame === 68) { mArmor.strike(); }
+        for (let k = 0; k < substeps; k++) mArmor.step(1 / 60);
+        mArmor.render(ctx, cv.width, cv.height, 'dark');
+      } else if (frame < 100) {
+        tag.className = 'tag';
+        tag.textContent = '③ 像素篷车森林行军：can_do()+risk_of() 替代硬禁止红叉卡关';
+        if (frame === 80 || frame === 90) mRisk.trigger();
+        for (let k = 0; k < substeps; k++) mRisk.step(1 / 60);
+        mRisk.render(ctx, cv.width, cv.height, 'dark');
+      } else if (frame < 126) {
+        tag.className = 'tag green';
+        tag.textContent = '④ 双像素战术网格：效用 AI 侧移清线打空军 × BG3 分组并发 0 误差';
+        if (frame === 106 || frame === 116) mAI.stepTurn();
+        for (let k = 0; k < substeps; k++) mAI.step(1 / 60);
+        mAI.render(ctx, cv.width, cv.height, 'dark');
+      } else {
+        tag.className = 'tag cyan';
+        tag.textContent = '⑤ 2×2 像素大世界共享种子无缝接边 × 逐格石墙城堡同源攻防';
+        if (frame === 134) { mWorld.state.walls['4,1'] = 60; mWorld.compute(); }
+        for (let k = 0; k < substeps; k++) mWorld.step(1 / 48);
+        mWorld.renderWorldCastleOnly(ctx, cv.width, cv.height, 'dark');
+      }
+    };
+  } else if (name === 'risk') {
+    totalFrames = 84;
+    const m = Sim.createRiskModule();
+    m.state.stamina = 22;
+    m.state.cargoWeight = 118;
+    m.state.enemyThreat = 3;
+    tag.textContent = '像素篷车森林行军：硬禁止红叉锁死（左） vs 风险卡放行篝火/伏兵（右）';
+    tickFn = () => {
+      if (frame === 12 || frame === 38 || frame === 62) m.trigger();
+      for (let k = 0; k < substeps; k++) m.step(1 / 60);
+      m.render(ctx, cv.width, cv.height, 'dark');
+    };
+  } else if (name === 'armor') {
+    totalFrames = 96;
+    const m = Sim.createArmorModule();
+    m.syncPreset('sword', 'plate');
+    tag.className = 'tag cyan';
+    tag.textContent = '像素决斗 + Z0-Z9 换装：长剑轻斩板甲刮痧 → 切战锤碎甲裂纹 + 脚下血泊 + 拆项卡';
+    tickFn = () => {
+      if (frame === 10 || frame === 26) m.strike();
+      if (frame === 42) {
+        m.syncPreset('mace', 'plate');
+        m.state.heroArmor = 'plate';
+        m.state.heroShield = true;
+        tag.textContent = '切换战锤（破甲 85% / 穿甲 45%）→ 重甲兽人铠甲碎裂 + 血泊扩散 + 逐项公式相等';
+      }
+      if (frame === 50 || frame === 66 || frame === 80) m.strike();
+      for (let k = 0; k < substeps; k++) m.step(1 / 60);
+      m.render(ctx, cv.width, cv.height, 'dark');
+    };
+  } else if (name === 'ai') {
+    totalFrames = 84;
+    const m = Sim.createAIModule();
+    tag.className = 'tag green';
+    tag.textContent = '双像素战术网格：莽夫吃掩体对空发呆（左） vs 效用 AI 绕掩体打石像鬼 + 分组并发（右）';
+    tickFn = () => {
+      if (frame === 10 || frame === 30 || frame === 50 || frame === 68) m.stepTurn();
+      for (let k = 0; k < substeps; k++) m.step(1 / 60);
+      m.render(ctx, cv.width, cv.height, 'dark');
+    };
+  } else if (name === 'rng') {
+    totalFrames = 84;
+    const m = Sim.createRNGModule();
+    m.state.extraSparks = 0;
+    m.state.cameraShake = 0;
+    m.replay();
+    tag.className = 'tag cyan';
+    tag.textContent = '上下双像素竞技场回放：调高粒子血迹倍率 → 上单一 RNG 走位生死分叉 vs 下双流 100% 锁死';
+    tickFn = () => {
+      if (frame === 20) { m.state.extraSparks = 22; m.state.cameraShake = 45; m.replay(); }
+      if (frame === 50) { m.state.extraSparks = 54; m.state.cameraShake = 90; m.replay(); }
+      for (let k = 0; k < substeps; k++) m.step(1 / 60);
+      m.render(ctx, cv.width, cv.height, 'dark');
+    };
+  } else if (name === 'economy') {
+    totalFrames = 96;
+    const m = Sim.createWorldEcoModule();
+    m.state.sellRatio = 114;
+    m.state.buyTax = 5;
+    m.state.upkeepTier = 'flat';
+    m.simulate();
+    tag.className = 'tag red';
+    tag.textContent = '城镇商队反例：卖价高于买价触发套利通胀崩盘 → 切防套利不等式 + 阶梯水槽 60 天稳态';
+    tickFn = () => {
+      if (frame === 46) {
+        m.state.sellRatio = 72;
+        m.state.buyTax = 10;
+        m.state.upkeepTier = 'tiered';
+        m.simulate();
+        tag.className = 'tag green';
+        tag.textContent = '城镇商队正例：P_sell(72) < P_buy(110) 防套利通过 + 阶梯维护费回归健康走廊';
+      }
+      for (let k = 0; k < substeps; k++) m.step(1 / 60);
+      m.renderEconomyOnly(ctx, cv.width, cv.height, 'dark');
+    };
+  } else if (name === 'world') {
+    totalFrames = 90;
+    const m = Sim.createWorldEcoModule();
+    m.state.walls = { '3,0': 60, '3,3': 60 };
+    m.compute();
+    tag.className = 'tag cyan';
+    tag.textContent = '2×2 像素大世界共享 edge_seed 河/路 0px 无缝接边 × 逐格修筑石墙城堡与同源离屏攻防';
+    tickFn = () => {
+      if (frame === 18) { m.state.walls['3,1'] = 60; m.compute(); }
+      if (frame === 36) { m.state.walls['3,2'] = 60; m.compute(); }
+      if (frame === 54) { m.state.walls['4,0'] = 60; m.state.walls['4,3'] = 60; m.compute(); }
+      for (let k = 0; k < substeps; k++) m.step(1 / 48);
+      m.renderWorldCastleOnly(ctx, cv.width, cv.height, 'dark');
+    };
+  } else if (name === 'rubric') {
+    totalFrames = 90;
+    const m = Sim.createRubricModule();
+    m.applyPreset('baseline');
+    tag.className = 'tag red';
+    tag.textContent = '阶段 1：基线 3.10 全平台拦截 → 阶段 2：重玩法轻美术 D11A=3.4 拦截 → 阶段 3：4.54 五平台全绿';
+    tickFn = () => {
+      if (frame === 28) {
+        m.applyPreset('gameplay_only');
+        tag.className = 'tag';
+        tag.textContent = '阶段 2：玩法/技术 4.7+ 但 D11A=3.4 < 4.2 → 美术闸门强制拦截发布！';
+      }
+      if (frame === 58) {
+        m.applyPreset('release_ready');
+        tag.className = 'tag green';
+        tag.textContent = '阶段 3：D11A=4.5 且方案 A 加权 4.54 ≥ 4.50 → 五平台过线表全部 PASS（须真人校准）✓';
+      }
+      if (frame > 58 && frame < 72) {
+        m.state.scores[0] = Math.min(4.6, 4.45 + (frame - 58) * 0.012);
+      }
+      for (let k = 0; k < substeps; k++) m.step(1 / 60);
+      m.render(ctx, cv.width, cv.height, 'dark');
+    };
+  }
+
+  window.SCENE = {
+    ready: true,
+    frames: totalFrames,
+    fps,
+    step() {
+      tickFn();
+      frame++;
+    },
+  };
+})();
+</script>
+</body>
+</html>

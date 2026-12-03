@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>游戏开发全像素可玩实验室 · Game Dev Guide Lab</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d111e'/%3E%3Cpath d='M3 11L8 3l5 8H3z' fill='none' stroke='%23f4c867' stroke-width='1.8'/%3E%3Ccircle cx='8' cy='9' r='1.6' fill='%235ce1e6'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --bg: #0d111e; --panel: #151b2f; --panel2: #1e2640; --line: #33416b;
+    --text: #f3f6ff; --muted: #96aad0; --gold: #f4c867; --cyan: #5ce1e6;
+    --red: #ff6b7a; --green: #79f09c; --purple: #b894ff;
+    --header-bg: linear-gradient(180deg, #141a2e 0%, #0e1221 100%);
+    --nav-bg: #101528;
+  }
+  body.light {
+    --bg: #f4f7fc; --panel: #ffffff; --panel2: #ebf0f9; --line: #c4d0e6;
+    --text: #151b2e; --muted: #506180; --gold: #b37200; --cyan: #097791;
+    --red: #c62b42; --green: #1a7a3e; --purple: #643eb8;
+    --header-bg: linear-gradient(180deg, #ffffff 0%, #eef3fb 100%);
+    --nav-bg: #edf2fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    transition: background 0.15s, color 0.15s;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    flex-wrap: wrap; padding: 13px 22px; border-bottom: 2px solid var(--line);
+    background: var(--header-bg);
+  }
+  .brand { display: flex; flex-direction: column; gap: 7px; }
+  h1 { margin: 0; font-size: 19.5px; font-weight: 900; letter-spacing: 0.3px; }
+  h1 small { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-left: 8px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .repo {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 700; color: var(--text); text-decoration: none;
+    background: var(--panel); border: 1.5px solid var(--line); border-radius: 6px; padding: 4px 10px;
+  }
+  .repo:hover { border-color: var(--gold); }
+  .repo svg { width: 14px; height: 14px; fill: currentColor; }
+  .repo b { color: var(--gold); }
+  .repo.sister b { color: var(--cyan); }
+  .repo span { color: var(--muted); font-weight: 500; }
+
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill-btn {
+    font: inherit; font-size: 12px; font-weight: 800; color: var(--text);
+    background: var(--panel); border: 2px solid var(--line); border-radius: 6px;
+    padding: 6px 11px; cursor: pointer;
+  }
+  .pill-btn:hover { border-color: var(--gold); color: var(--gold); }
+  .pill-btn.on { border-color: var(--green); color: var(--green); }
+  .kbd-hint { font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+  .kbd {
+    padding: 2px 6px; border-radius: 4px; background: var(--panel);
+    border: 1.5px solid var(--line); color: var(--text); font-weight: 800; font-size: 11px;
+  }
+
+  nav.tabs-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 9px 22px; background: var(--nav-bg); border-bottom: 1.5px solid var(--line);
+  }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs button {
+    font: inherit; font-size: 12.2px; font-weight: 800; color: var(--muted);
+    background: var(--panel); border: 2px solid var(--line); border-radius: 7px;
+    padding: 6px 11px; cursor: pointer; transition: all 0.1s;
+  }
+  .tabs button:hover { border-color: var(--cyan); color: var(--text); }
+  .tabs button.active {
+    border-color: var(--gold); color: var(--gold); background: var(--panel2);
+    box-shadow: 0 0 0 1px rgba(244, 200, 103, 0.25);
+  }
+  .tabs button em { font-style: normal; opacity: 0.72; margin-right: 4px; font-size: 11px; }
+
+  main {
+    display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px;
+    padding: 15px 22px 28px; max-width: 1360px; margin: 0 auto;
+  }
+  @media (max-width: 1060px) { main { grid-template-columns: 1fr; } }
+
+  .stage-col { display: flex; flex-direction: column; gap: 11px; }
+  .canvas-frame {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .canvas-frame canvas {
+    display: block; width: 100%; height: auto; border-radius: 6px;
+    border: 1.5px solid var(--line); image-rendering: pixelated; cursor: pointer;
+  }
+  .stage-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .stage-title { font-size: 13.5px; font-weight: 900; color: var(--gold); }
+  .stage-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn {
+    font: inherit; font-size: 12px; font-weight: 800; color: var(--text);
+    background: var(--panel2); border: 1.8px solid var(--line); border-radius: 6px;
+    padding: 6px 10px; cursor: pointer;
+  }
+  .btn:hover { border-color: var(--cyan); }
+  .btn.primary { border-color: var(--gold); color: var(--gold); }
+  .btn.active { background: var(--gold); color: #101420; border-color: var(--gold); }
+
+  aside { display: flex; flex-direction: column; gap: 11px; }
+  .card {
+    background: var(--panel); border: 2px solid var(--line); border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .card h2 {
+    margin: 0 0 9px; font-size: 12px; letter-spacing: 0.7px;
+    color: var(--cyan); text-transform: uppercase;
+  }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .metric {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  }
+  .metric .k { font-size: 11px; color: var(--muted); }
+  .metric .v { font-size: 13.5px; font-weight: 900; color: var(--gold); margin-top: 2px; }
+  .slider-row { padding: 4px 0; font-size: 12px; }
+  .slider-row .top { display: flex; justify-content: space-between; margin-bottom: 2px; color: var(--muted); }
+  .slider-row .top b { color: var(--gold); font-family: Consolas, monospace; }
+  .slider-row input[type=range] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+  .seg-group { display: flex; gap: 5px; flex-wrap: wrap; margin: 5px 0 8px; }
+  .seg-group button {
+    font: inherit; font-size: 11.8px; font-weight: 700; padding: 5px 8px; border-radius: 5px;
+    background: var(--panel2); color: var(--text); border: 1.5px solid var(--line); cursor: pointer;
+  }
+  .seg-group button.active { border-color: var(--gold); color: var(--gold); }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.55; margin: 0; }
+  .rubric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 9px; }
+</style>
+</head>
+<body class="dark">
+<header>
+  <div class="brand">
+    <h1>游戏开发全像素可玩实验室 <small>7 页签可玩微缩战棋·领地 Demo × 60Hz 确定性引擎 × 12 联 Skills</small></h1>
+    <div class="links">
+      <a class="repo" href="https://github.com/chaojijunquan/game-dev-guide" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        <b>chaojijunquan/game-dev-guide</b>
+        <span>本仓源码与 12 Skills</span>
+      </a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-ui-guide" target="_blank" rel="noopener">
+        <b>姊妹仓 · game-ui-guide</b>
+        <span>UI 布局/美学</span>
+      </a>
+      <a class="repo sister" href="https://github.com/chaojijunquan/game-hit-feel-guide" target="_blank" rel="noopener">
+        <b>姊妹仓 · game-hit-feel-guide</b>
+        <span>七通道打击感</span>
+      </a>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="kbd-hint"><span class="kbd">1</span>–<span class="kbd">7</span> 切页签 <span class="kbd">Space</span> 推演</div>
+    <button id="sfxToggle" class="pill-btn" type="button">🔇 音效: 关</button>
+    <button id="themeToggle" class="pill-btn" type="button">☀ 浅色主题</button>
+  </div>
+</header>
+
+<nav class="tabs-bar" aria-label="七大游戏开发像素交互实验台">
+  <div class="tabs" id="tabList">
+    <button type="button" data-tab="playable" class="active"><em>1</em>🎮 可玩微缩战棋·领地</button>
+    <button type="button" data-tab="risk"><em>2</em>风险代价 vs 硬禁止</button>
+    <button type="button" data-tab="armor"><em>3</em>三层护甲与 Z0-Z9 纸娃娃</button>
+    <button type="button" data-tab="ai"><em>4</em>效用 AI × 分组并发</button>
+    <button type="button" data-tab="rng"><em>5</em>双流 RNG 确定性</button>
+    <button type="button" data-tab="worldEco"><em>6</em>接边·筑城与60天经济</button>
+    <button type="button" data-tab="rubric"><em>7</em>D1–D12 方案 A 评测</button>
+  </div>
+</nav>
+
+<main>
+  <section class="stage-col">
+    <div class="canvas-frame">
+      <div class="stage-bar">
+        <div class="stage-title" id="stageTitle"></div>
+        <div class="stage-actions" id="stageActions"></div>
+      </div>
+      <canvas id="labCanvas" width="900" height="476"></canvas>
+    </div>
+    <div class="card">
+      <h2>工程护栏与对应 Skill 指南</h2>
+      <p class="hint" id="guardrailNote"></p>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>实时量化指标</h2>
+      <div class="metrics" id="metricsBox"></div>
+    </div>
+    <div class="card">
+      <h2>参数与交互控制台</h2>
+      <div id="controlsBox"></div>
+    </div>
+  </aside>
+</main>
+
+<script src="engine/gamedev_sim.js"></script>
+<script>
+(() => {
+  const Sim = window.GameDevSim;
+  const cv = document.getElementById('labCanvas');
+  const ctx = cv.getContext('2d');
+  const stageTitle = document.getElementById('stageTitle');
+  const stageActions = document.getElementById('stageActions');
+  const guardrailNote = document.getElementById('guardrailNote');
+  const metricsBox = document.getElementById('metricsBox');
+  const controlsBox = document.getElementById('controlsBox');
+  const themeToggle = document.getElementById('themeToggle');
+  const sfxToggle = document.getElementById('sfxToggle');
+  const tabButtons = Array.from(document.querySelectorAll('#tabList button'));
+
+  const modules = {
+    playable: Sim.createPlayableModule(),
+    risk: Sim.createRiskModule(),
+    armor: Sim.createArmorModule(),
+    ai: Sim.createAIModule(),
+    rng: Sim.createRNGModule(),
+    worldEco: Sim.createWorldEcoModule(),
+    rubric: Sim.createRubricModule(),
+  };
+
+  const TAB_META = {
+    playable: {
+      title: '页签 1 · 🎮 可玩 12×8 像素微缩战棋·领地筑城 Demo（点击格子直接试玩！）',
+      note: '综合实战沙盒（融合 12 大 Skill）：点击绿色可达格移动、点兽人/飞行石像鬼攻击破甲、右侧一键换装即时更新场上 Z0–Z9 像素纸娃娃、点「强行扎营」体验 can_do+risk_of 篝火/伏兵、点「砌石墙」实地筑墙阻敌、点「结束回合」观察效用 AI 与分组并发 Hash。',
+    },
+    risk: {
+      title: '页签 2 · 像素篷车森林行军：风险代价 can_do()+risk_of() vs 硬禁止',
+      note: '对应 game-dev-principles × game-world-exploration：缺草料/低体力绝不硬禁弹窗卡死，改以减速 30% + 风险预览卡片放行，由玩家知情抉择点亮篝火休整或迎击夜袭伏兵。',
+    },
+    armor: {
+      title: '页签 3 · 像素决斗舞台 × Z0–Z9 分层纸娃娃 × 三层护甲破甲拆项',
+      note: '对应 game-combat-rules × game-gear-paperdoll × game-turnbased-vfx：长剑轻斩满板甲火星刮痧，切战锤破甲碎裂外甲贴图并在脚下渲染软边血泊，右栏逐来源公式拆项 100% 等价于实际扣血。',
+    },
+    ai: {
+      title: '页签 4 · 双像素战术网格：效用 AI 消劣势打空军 × BG3 分组并发',
+      note: '对应 game-combat-ai：莽夫 AI 吃石柱掩体且对飞行石像鬼发呆；效用 AI 优先侧移至 U=92 高效用格清线并切换对空远程，同时通过「并发播动画 + 确定性顺序提交」确保 Serial Hash === Batch Hash。',
+    },
+    rng: {
+      title: '页签 5 · 上下双像素竞技场：单一 RNG 漂移 vs 双流 rng_rule ⊥ rng_fx',
+      note: '对应 game-combat-rules × game-turnbased-vfx：拉高特效粒子与血迹倍率，上竞技场（单一 RNG）走位与生死立即分叉；下竞技场（双流隔离）特效拉满而每一刀站位与血量 100% 锁死一致。',
+    },
+    worldEco: {
+      title: '页签 6 · 2×2 像素大世界接边 × 逐格石墙城堡攻防 × 60 天防套利经济',
+      note: '对应 game-world-exploration × game-building-domain × game-economy-survival：共享 edge_seed 实现河/路 0px 跨缝连续；点击左下城堡格可增拆石墙实时核对在场/离屏同源战损；右栏实时检测 P_sell < P_buy·(1+tax) 防套利与阶梯维护水槽。',
+    },
+    rubric: {
+      title: '页签 7 · D1–D12 方案 A（美术 38% / 玩法 30% / 体验技术 32%）与五平台门禁',
+      note: '对应 game-dev-process：严格按方案 A 十三维（含 D11A/D11B）计分；美术闸门要求概念 A1–A6 四项均 ≥4.0 开工、实机 D11A ≥4.2（S2 发售）；主观四维（占 49%）AI 硬封顶 4.0（理论上限 4.51），正式发售须真人校准。',
+    },
+  };
+
+  let activeTab = 'playable';
+  let theme = 'dark';
+
+  function canvasCoords(e) {
+    const rect = cv.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (cv.width / rect.width),
+      y: (e.clientY - rect.top) * (cv.height / rect.height),
+    };
+  }
+
+  cv.addEventListener('click', (e) => {
+    const pt = canvasCoords(e);
+    if (activeTab === 'playable' && modules.playable.handleClick(pt.x, pt.y)) {
+      updateMetrics(); renderNow();
+    } else if (activeTab === 'worldEco' && modules.worldEco.handleClick(pt.x, pt.y)) {
+      updateMetrics(); renderNow();
+    }
+  });
+  cv.addEventListener('mousemove', (e) => {
+    if (activeTab === 'playable') {
+      const pt = canvasCoords(e);
+      modules.playable.handleHover(pt.x, pt.y);
+    }
+  });
+
+  function updateMetrics() {
+    let items = [];
+    if (activeTab === 'playable') {
+      const s = modules.playable.state;
+      const alive = s.enemies.filter((e) => e.hp > 0).length;
+      items = [
+        ['剩余行动点 AP', `${s.ap} / ${s.maxAp}`],
+        ['英雄 HP / 护甲', `${s.hero.hp} / ${s.hero.outer}`],
+        ['rng_rule 签名', `0x${s.ruleHash}`],
+        ['场上存活敌军', `${alive} 名 (石墙 ${s.walls.filter((w) => w.hp > 0).length} 块)`],
+      ];
+    } else if (activeTab === 'risk') {
+      const ev = modules.risk.evaluate();
+      items = [
+        ['硬禁止结果', ev.hardBlocked ? '⛔ 红叉卡死' : '放行'],
+        ['can_do() 放行', '✓ 永远放行'],
+        ['夜袭风险预览', `${ev.ambushRisk}%`],
+        ['缺草移速惩罚', `-${ev.slowPenalty}%`],
+      ];
+    } else if (activeTab === 'armor') {
+      const f = modules.armor.state.lastBreakdown || modules.armor.computeFormula();
+      items = [
+        ['命中率', `${f.hitChance}%`],
+        ['最终生命伤害', `-${f.finalHpDmg} HP`],
+        ['外甲耐久碎甲', `-${f.outerShred}`],
+        ['兽人剩余 HP/甲', `${modules.armor.state.hp} / ${modules.armor.state.outerDur}`],
+      ];
+    } else if (activeTab === 'ai') {
+      const s = modules.ai.state;
+      items = [
+        ['莽夫 vs 效用总伤', `${s.dumbScore} vs ${s.smartScore}`],
+        ['并发 Hash 校验', s.serialHash === s.batchHash ? '✓ 0 误差' : '✗ 漂移'],
+        ['串行 / 并发耗时', `${s.serialMs}ms / ${s.batchMs}ms`],
+        ['Batch 逻辑签名', `0x${s.batchHash}`],
+      ];
+    } else if (activeTab === 'rng') {
+      const s = modules.rng.state;
+      const drifted = s.singleHash !== s.baseHash;
+      items = [
+        ['单一 RNG 竞技场', drifted ? `✗ T${s.firstDriftTurn} 漂移` : '暂一致'],
+        ['双流隔离竞技场', '✓ 100% 锁死'],
+        ['基准逻辑签名', `0x${s.baseHash}`],
+        ['双流逻辑签名', `0x${s.dualHash}`],
+      ];
+    } else if (activeTab === 'worldEco') {
+      const s = modules.worldEco.state;
+      items = [
+        ['套利漏洞检测', s.hasArbitrage ? '⚠ 存在套利' : '✓ 安全通过'],
+        ['60 天期末结余', `${s.series[59].gold} G`],
+        ['在场 / 离屏同源', `${s.onScreenHp} === ${s.offScreenHp}`],
+        ['城堡实体石墙', `${Object.keys(s.walls).length} 块 (点格改)`],
+      ];
+    } else if (activeTab === 'rubric') {
+      const ev = modules.rubric.evaluate();
+      items = [
+        ['方案 A 加权总分', `${ev.rawTotal.toFixed(2)} / 5.0`],
+        ['D11A 美术底线', ev.artGatePass ? `✓ ${ev.d11a.toFixed(1)} (≥4.2)` : `⛔ ${ev.d11a.toFixed(1)} (<4.2)`],
+        ['AI封顶(主观≤4)', `${ev.aiCapped.toFixed(2)} (≤4.51)`],
+        ['S2 发售门禁', ev.releasePass ? '✓ 真人校准放行' : '⛔ 拦截整改'],
+      ];
+    }
+    metricsBox.innerHTML = items.map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  }
+
+  function addSlider(parent, label, min, max, step, val, unit, onChange) {
+    const wrap = document.createElement('div');
+    wrap.className = 'slider-row';
+    const top = document.createElement('div');
+    top.className = 'top';
+    const b = document.createElement('b');
+    b.textContent = `${val}${unit}`;
+    top.innerHTML = `<span>${label}</span>`;
+    top.appendChild(b);
+    const inp = document.createElement('input');
+    inp.type = 'range';
+    inp.min = String(min); inp.max = String(max); inp.step = String(step); inp.value = String(val);
+    inp.addEventListener('input', () => {
+      const nv = step < 1 ? parseFloat(inp.value) : parseInt(inp.value, 10);
+      b.textContent = `${step < 1 ? nv.toFixed(1) : nv}${unit}`;
+      onChange(nv); updateMetrics(); renderNow();
+    });
+    wrap.appendChild(top); wrap.appendChild(inp); parent.appendChild(wrap);
+  }
+
+  function addSeg(parent, title, opts, current, onPick) {
+    const lbl = document.createElement('div');
+    lbl.style.cssText = 'font-size:11.8px;color:var(--muted);margin-top:5px;';
+    lbl.textContent = title;
+    parent.appendChild(lbl);
+    const g = document.createElement('div');
+    g.className = 'seg-group';
+    opts.forEach(([k, txt]) => {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.textContent = txt;
+      if (k === current) btn.classList.add('active');
+      btn.addEventListener('click', () => { onPick(k); buildControls(); updateMetrics(); renderNow(); });
+      g.appendChild(btn);
+    });
+    parent.appendChild(g);
+  }
+
+  function buildStageActions() {
+    stageActions.innerHTML = '';
+    const addBtn = (txt, cls, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn' + (cls ? ' ' + cls : '');
+      b.textContent = txt;
+      b.addEventListener('click', () => { fn(); buildStageActions(); updateMetrics(); renderNow(); });
+      stageActions.appendChild(b);
+    };
+    if (activeTab === 'playable') {
+      const ps = modules.playable.state;
+      addBtn('⚔ 攻击最近敌军', 'primary', () => {
+        const tgt = ps.enemies.find((e) => e.hp > 0);
+        if (tgt) modules.playable.attackEnemy(tgt);
+      });
+      addBtn(ps.buildMode ? '🧱 砌墙模式: 开' : '🧱 实地砌石墙', ps.buildMode ? 'active' : '', () => {
+        ps.buildMode = !ps.buildMode;
+        ps.riskMessage = ps.buildMode ? '请点击地图任意空草地/石砖实地砌筑石墙实体！' : '已退出砌墙模式，点击绿格移动或点敌人攻击';
+      });
+      addBtn('⛺ 强行扎营 (risk_of)', '', () => modules.playable.forceCamp());
+      addBtn('⏭ 结束回合 (敌AI)', '', () => modules.playable.endTurn());
+      addBtn('↺ 重置关卡', '', () => { modules.playable.reset(2026); buildControls(); });
+    } else if (activeTab === 'risk') {
+      addBtn('▶ 强行出发/扎营 (Space)', 'primary', () => modules.risk.trigger());
+      addBtn('重置低体力场景', '', () => {
+        modules.risk.state.stamina = 22; modules.risk.state.cargoWeight = 118; modules.risk.state.enemyThreat = 3;
+        buildControls();
+      });
+    } else if (activeTab === 'armor') {
+      addBtn('⚔ 发起像素决斗 (Space)', 'primary', () => modules.armor.strike());
+      addBtn('兽人满血满甲复位', '', () => modules.armor.resetTarget());
+    } else if (activeTab === 'ai') {
+      addBtn('▶ 推演下一回合 (Space)', 'primary', () => modules.ai.stepTurn());
+      addBtn('重置战局', '', () => modules.ai.reset());
+    } else if (activeTab === 'rng') {
+      addBtn('▶ 4回合同步回放 (Space)', 'primary', () => modules.rng.replay());
+      addBtn('切新种子 +101', '', () => {
+        modules.rng.state.seed = ((modules.rng.state.seed + 101) % 9999) || 1;
+        modules.rng.replay(); buildControls();
+      });
+    } else if (activeTab === 'worldEco') {
+      addBtn('▶ 重放 60 天经济 (Space)', 'primary', () => modules.worldEco.simulate());
+      addBtn('注入套利漏洞', '', () => {
+        modules.worldEco.state.sellRatio = 115; modules.worldEco.state.buyTax = 5; modules.worldEco.state.upkeepTier = 'flat';
+        modules.worldEco.simulate(); buildControls();
+      });
+      addBtn('恢复阶梯均衡', '', () => {
+        modules.worldEco.state.sellRatio = 72; modules.worldEco.state.buyTax = 10; modules.worldEco.state.upkeepTier = 'tiered';
+        modules.worldEco.simulate(); buildControls();
+      });
+    } else if (activeTab === 'rubric') {
+      addBtn('预设：S2 达标 4.54', 'primary', () => { modules.rubric.applyPreset('release_ready'); buildControls(); });
+      addBtn('预设：美术闸门拦截', '', () => { modules.rubric.applyPreset('gameplay_only'); buildControls(); });
+      addBtn('预设：基线 3.10', '', () => { modules.rubric.applyPreset('baseline'); buildControls(); });
+    }
+  }
+
+  function buildControls() {
+    controlsBox.innerHTML = '';
+    if (activeTab === 'playable') {
+      const h = modules.playable.state.hero;
+      addSeg(controlsBox, '主手武器（即时改场上 Z6 像素精灵与破甲公式）', [
+        ['sword', '⚔ 长剑·轻斩'], ['mace', '🔨 战锤·破甲'], ['crossbow', '🏹 重弩·穿甲对空'],
+      ], h.weapon, (v) => modules.playable.setWeapon(v));
+      addSeg(controlsBox, '胸甲与头盔（即时改 Z5/Z8 像素纸娃娃）', [
+        ['plate', '🛡 重型板甲'], ['leather', '🌿 苍林轻皮甲'],
+      ], h.armor, (v) => modules.playable.setArmor(v));
+      addSeg(controlsBox, '副手盾牌（即时改 Z7 像素纸娃娃与格挡减伤）', [
+        ['on', '🛡 举盾 (减伤)'], ['off', '✊ 空手'],
+      ], h.shield ? 'on' : 'off', (v) => {
+        if ((v === 'on') !== h.shield) modules.playable.toggleShield();
+      });
+      const tip = document.createElement('p');
+      tip.className = 'hint';
+      tip.innerHTML = '<b>试玩指引：</b>① 点击绿色格子移动英雄；② 选<b>战锤</b>点重甲兽人看碎甲裂纹，选<b>重弩</b>点双翼石像鬼清线对空；③ 点「实地砌石墙」后点地图空地筑墙挡路；④ 点「强行扎营」体验风险代价篝火/夜袭。';
+      controlsBox.appendChild(tip);
+    } else if (activeTab === 'risk') {
+      const s = modules.risk.state;
+      addSeg(controlsBox, '动作类型', [
+        ['march', '强行军'], ['attack', '疲劳强攻'], ['loot', '带伤搜刮'], ['flee', '险境撤退'],
+      ], s.actionType, (v) => { s.actionType = v; });
+      addSlider(controlsBox, '当前体力 (硬禁阈值 <35)', 0, 100, 1, s.stamina, '', (v) => { s.stamina = v; });
+      addSlider(controlsBox, '篷车负重 (硬禁阈值 >100%)', 50, 150, 1, s.cargoWeight, '%', (v) => { s.cargoWeight = v; });
+      addSlider(controlsBox, '森林夜袭威胁等级', 1, 5, 1, s.enemyThreat, ' 级', (v) => { s.enemyThreat = v; });
+    } else if (activeTab === 'armor') {
+      const s = modules.armor.state;
+      addSeg(controlsBox, '骑士主手武器（即时换装并载入穿/破甲预设）', [
+        ['sword', '长剑·轻斩'], ['mace', '战锤·破甲'], ['crossbow', '重弩·穿甲'],
+      ], s.weaponType, (v) => modules.armor.syncPreset(v, null));
+      addSeg(controlsBox, '骑士纸娃娃护甲/盾牌（Z0–Z9 外显）', [
+        ['plate_s', '板甲+盾'], ['plate', '纯板甲'], ['leather', '轻皮甲'],
+      ], s.heroArmor === 'leather' ? 'leather' : (s.heroShield ? 'plate_s' : 'plate'), (v) => {
+        s.heroArmor = v === 'leather' ? 'leather' : 'plate';
+        s.heroShield = v === 'plate_s';
+      });
+      addSeg(controlsBox, '兽人目标护甲', [
+        ['plate', '重型板甲'], ['chain', '锁子链甲'], ['leather', '轻皮甲'],
+      ], s.armorLayer, (v) => modules.armor.syncPreset(null, v));
+      addSlider(controlsBox, '护甲穿透率 Pen', 0, 95, 1, s.penOverride, '%', (v) => { s.penOverride = v; s.lastBreakdown = modules.armor.computeFormula(); });
+      addSlider(controlsBox, '护甲破坏率 Shred', 10, 120, 1, s.shredOverride, '%', (v) => { s.shredOverride = v; s.lastBreakdown = modules.armor.computeFormula(); });
+    } else if (activeTab === 'ai') {
+      const s = modules.ai.state;
+      addSlider(controlsBox, '战场确定性种子 Seed', 100, 9999, 1, s.seed, '', (v) => { s.seed = v; modules.ai.reset(); });
+      addSlider(controlsBox, '游侠并发分组规模', 1, 4, 1, s.archerCount, ' 名', (v) => { s.archerCount = v; modules.ai.reset(); });
+      addSlider(controlsBox, '中央石柱掩体数', 0, 2, 1, s.terrainCover, ' 座', (v) => { s.terrainCover = v; });
+    } else if (activeTab === 'rng') {
+      const s = modules.rng.state;
+      addSlider(controlsBox, '对局逻辑种子 Seed', 100, 9999, 1, s.seed, '', (v) => { s.seed = v; modules.rng.simulate(); });
+      addSlider(controlsBox, '特效火花与血迹倍率 (仅走 rng_fx)', 0, 60, 1, s.extraSparks, 'x', (v) => { s.extraSparks = v; modules.rng.simulate(); });
+      addSlider(controlsBox, '受击震屏幅度 (仅走 rng_fx)', 0, 100, 5, s.cameraShake, '%', (v) => { s.cameraShake = v; modules.rng.simulate(); });
+    } else if (activeTab === 'worldEco') {
+      const s = modules.worldEco.state;
+      addSeg(controlsBox, '中后期金币水槽策略', [
+        ['tiered', '阶梯维护费（推荐）'], ['flat', '固定低维护（易通胀）'],
+      ], s.upkeepTier, (v) => { s.upkeepTier = v; modules.worldEco.compute(); });
+      addSlider(controlsBox, '商店回收卖价比例 P_sell', 40, 120, 1, s.sellRatio, '%', (v) => { s.sellRatio = v; modules.worldEco.compute(); });
+      addSlider(controlsBox, '城镇交易税率 Tax', 0, 30, 1, s.buyTax, '%', (v) => { s.buyTax = v; modules.worldEco.compute(); });
+      addSlider(controlsBox, '每日粮草消耗', 10, 80, 1, s.dailyFoodCost, ' G', (v) => { s.dailyFoodCost = v; modules.worldEco.compute(); });
+    } else if (activeTab === 'rubric') {
+      const s = modules.rubric.state;
+      const grid = document.createElement('div');
+      grid.className = 'rubric-grid';
+      Sim.RUBRIC_DIMS.forEach((d, idx) => {
+        addSlider(grid, `${d.id} ${d.name}`, 1.0, 5.0, 0.1, s.scores[idx], '', (v) => { s.scores[idx] = v; });
+      });
+      controlsBox.appendChild(grid);
+    }
+  }
+
+  function setTab(tab) {
+    if (!modules[tab]) return;
+    activeTab = tab;
+    tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    stageTitle.textContent = TAB_META[tab].title;
+    guardrailNote.textContent = TAB_META[tab].note;
+    buildStageActions();
+    buildControls();
+    updateMetrics();
+    renderNow();
+  }
+
+  function setTheme(nextTheme) {
+    theme = nextTheme === 'light' ? 'light' : 'dark';
+    document.body.className = theme;
+    themeToggle.textContent = theme === 'light' ? '🌙 深色主题' : '☀ 浅色主题';
+    renderNow();
+  }
+
+  function toggleSfx(forceVal) {
+    const next = forceVal !== undefined ? !!forceVal : !Sim.SfxSynth.isEnabled();
+    Sim.SfxSynth.setEnabled(next);
+    sfxToggle.textContent = next ? '🔊 音效: 开' : '🔇 音效: 关';
+    sfxToggle.classList.toggle('on', next);
+    if (next) Sim.SfxSynth.play('turn');
+  }
+
+  function renderNow() {
+    modules[activeTab].render(ctx, cv.width, cv.height, theme);
+  }
+
+  function stepFixed(dt) {
+    modules[activeTab].step(dt);
+  }
+
+  tabButtons.forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  themeToggle.addEventListener('click', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
+  sfxToggle.addEventListener('click', () => toggleSfx());
+
+  const KEY_TO_TAB = {
+    '1': 'playable', '2': 'risk', '3': 'armor', '4': 'ai', '5': 'rng', '6': 'worldEco', '7': 'rubric',
+  };
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (KEY_TO_TAB[e.key]) {
+      setTab(KEY_TO_TAB[e.key]);
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      if (activeTab === 'playable') modules.playable.endTurn();
+      else if (activeTab === 'risk') modules.risk.trigger();
+      else if (activeTab === 'armor') modules.armor.strike();
+      else if (activeTab === 'ai') modules.ai.stepTurn();
+      else if (activeTab === 'rng') modules.rng.replay();
+      else if (activeTab === 'worldEco') modules.worldEco.simulate();
+      updateMetrics(); renderNow();
+    }
+  });
+
+  window.GAMEDEV_LAB = {
+    modules,
+    setTab,
+    setTheme,
+    toggleSfx,
+    stepFixed,
+    renderNow,
+    updateMetrics,
+    getActiveTab: () => activeTab,
+    getTheme: () => theme,
+  };
+
+  setTab('playable');
+
+  let lastTs = performance.now();
+  let acc = 0;
+  function raf(ts) {
+    const dt = Math.min(0.1, (ts - lastTs) / 1000);
+    lastTs = ts;
+    acc += dt;
+    while (acc >= 1 / 60) {
+      stepFixed(1 / 60);
+      acc -= 1 / 60;
+    }
+    renderNow();
+    requestAnimationFrame(raf);
+  }
+  requestAnimationFrame(raf);
+})();
+</script>
+</body>
+</html>

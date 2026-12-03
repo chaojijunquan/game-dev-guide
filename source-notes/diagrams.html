@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Game Dev Guide · 12 组浅/深双主题高清架构图解</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; }
+  body.light { background: #ffffff; color: #161c2f; }
+  body.dark { background: #0c101b; color: #f2f5ff; }
+  #fig {
+    width: 960px; border-radius: 12px; padding: 22px 26px 20px;
+    border: 2px solid var(--line); background: var(--bg);
+  }
+  .light #fig {
+    --bg: #fbfcff; --card: #f1f5fc; --card2: #e6edf8; --line: #c5d1e6;
+    --text: #151b2e; --muted: #4f607e; --gold: #b37200; --goldBg: #fff4d4;
+    --cyan: #097791; --cyanBg: #dff6fc; --red: #c62b42; --redBg: #ffe5ea;
+    --green: #1a7a3e; --greenBg: #e1f8e9; --purple: #643eb8; --purpleBg: #efe8ff;
+  }
+  .dark #fig {
+    --bg: #111524; --card: #181f34; --card2: #222b47; --line: #34416b;
+    --text: #f3f6ff; --muted: #9db1d4; --gold: #f4c867; --goldBg: #2f2616;
+    --cyan: #5ce1e6; --cyanBg: #132c3b; --red: #ff6b7a; --redBg: #341923;
+    --green: #79f09c; --greenBg: #142f24; --purple: #b894ff; --purpleBg: #271e42;
+  }
+  .title { font-size: 20px; font-weight: 900; margin: 0 0 4px; color: var(--text); letter-spacing: 0.2px; }
+  .sub { font-size: 13px; color: var(--muted); margin: 0 0 14px; line-height: 1.45; }
+  svg { display: block; width: 100%; height: auto; }
+  text { font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif; }
+</style>
+</head>
+<body class="dark">
+<div id="fig"></div>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const figId = params.get('fig') || 'fig01';
+  const theme = params.get('theme') === 'light' ? 'light' : 'dark';
+  document.body.className = theme;
+  const isLight = theme === 'light';
+
+  const C = isLight ? {
+    bg: '#fbfcff', card: '#f1f5fc', card2: '#e5ecf8', line: '#c5d1e6',
+    text: '#151b2e', muted: '#4f607e', gold: '#b37200', goldBg: '#fff4d4',
+    cyan: '#097791', cyanBg: '#dff6fc', red: '#c62b42', redBg: '#ffe5ea',
+    green: '#1a7a3e', greenBg: '#e1f8e9', purple: '#643eb8', purpleBg: '#efe8ff',
+    orange: '#c65d10', orangeBg: '#fff0e2', axis: '#8393b3', grid: '#dbe3f2',
+    onAccent: '#ffffff', onGold: '#151b2e'
+  } : {
+    bg: '#111524', card: '#181f34', card2: '#222b47', line: '#35436e',
+    text: '#f3f6ff', muted: '#9db1d4', gold: '#f4c867', goldBg: '#2f2616',
+    cyan: '#5ce1e6', cyanBg: '#132c3b', red: '#ff6b7a', redBg: '#341923',
+    green: '#79f09c', greenBg: '#142f24', purple: '#b894ff', purpleBg: '#271e42',
+    orange: '#ff9f5a', orangeBg: '#352214', axis: '#6d7ea3', grid: '#232c48',
+    onAccent: '#0d111d', onGold: '#141726'
+  };
+
+  function header(title, sub) {
+    return `<div class="title">${title}</div><div class="sub">${sub}</div>`;
+  }
+
+  function arrow(x1, y1, x2, y2, col, w = 2.2, dash = '') {
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const len = 8.5;
+    const ax1 = x2 - len * Math.cos(ang - 0.44);
+    const ay1 = y2 - len * Math.sin(ang - 0.44);
+    const ax2 = x2 - len * Math.cos(ang + 0.44);
+    const ay2 = y2 - len * Math.sin(ang + 0.44);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`
+         + `<polygon points="${x2.toFixed(1)},${y2.toFixed(1)} ${ax1.toFixed(1)},${ay1.toFixed(1)} ${ax2.toFixed(1)},${ay2.toFixed(1)}" fill="${col}"/>`;
+  }
+
+  function badge(x, y, w, text, col, bg) {
+    return `<rect x="${x}" y="${y}" width="${w}" height="22" rx="4" fill="${bg}" stroke="${col}" stroke-width="1.3"/>`
+         + `<text x="${x + w / 2}" y="${y + 15}" text-anchor="middle" fill="${col}" font-size="11" font-weight="900">${text}</text>`;
+  }
+
+  const builders = {
+    /* ==================== FIG 01 ==================== */
+    fig01() {
+      let s = `<svg viewBox="0 0 908 420">`;
+      // Top: game-dev-guide (12 skills)
+      s += `<rect x="8" y="8" width="892" height="222" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2.2"/>`;
+      s += `<text x="24" y="34" fill="${C.gold}" font-size="15" font-weight="900">主仓 · game-dev-guide（12 大研发方法论 Skill · 1,730 条实战经验 · 8 个 CLI 审计脚本）</text>`;
+      const skills = [
+        ['01 game-dev-principles', '总纲/风险代价/路由', C.gold],
+        ['02 game-combat-rules', '命中/三层护甲/拆项', C.red],
+        ['03 game-combat-ai', '效用AI/分组并发', C.cyan],
+        ['04 game-turnbased-vfx', '回合顿帧/血迹/rng_fx', C.purple],
+        ['05 game-strategy-ui', '高密分栏/灰显/镜头', C.cyan],
+        ['06 game-gear-paperdoll', '克制矩阵/Z0-Z9纸娃娃', C.gold],
+        ['07 game-progression', '正交成长/零死锁向导', C.green],
+        ['08 game-world-exploration', '三层尺度/种子接边', C.green],
+        ['09 game-economy-survival', '防套利/阶梯水槽', C.orange],
+        ['10 game-building-domain', '逐格建造/同源推演', C.orange],
+        ['11 game-quests-narrative', '事件冷却/失败演进', C.purple],
+        ['12 game-dev-process', '回归流水线/4.5门禁', C.red],
+      ];
+      skills.forEach(([nm, ds, col], i) => {
+        const r = Math.floor(i / 4);
+        const c = i % 4;
+        const x = 22 + c * 218;
+        const y = 48 + r * 56;
+        s += `<rect x="${x}" y="${y}" width="208" height="46" rx="6" fill="${C.card2}" stroke="${col}" stroke-width="1.5"/>`;
+        s += `<text x="${x + 10}" y="${y + 20}" fill="${C.text}" font-size="11.5" font-weight="900">${nm}</text>`;
+        s += `<text x="${x + 10}" y="${y + 37}" fill="${C.muted}" font-size="10.5">${ds}</text>`;
+      });
+
+      // Bidirectional bridge arrows
+      s += arrow(240, 230, 240, 274, C.cyan, 2.4);
+      s += arrow(260, 274, 260, 230, C.cyan, 1.8, '4,3');
+      s += arrow(660, 230, 660, 274, C.red, 2.4);
+      s += arrow(680, 274, 680, 230, C.red, 1.8, '4,3');
+
+      s += badge(130, 242, 240, '通用布局/样式/U1–U10 委托给 UI 仓', C.cyan, C.cyanBg);
+      s += badge(548, 242, 244, '通用七通道打击感/E1–E8 委托给打击感仓', C.red, C.redBg);
+
+      // Bottom Left: game-ui-guide
+      s += `<rect x="8" y="278" width="436" height="132" rx="10" fill="${C.cyanBg}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="24" y="304" fill="${C.cyan}" font-size="14.5" font-weight="900">姊妹仓 A · game-ui-guide（4 Skills）</text>`;
+      s += `<text x="24" y="328" fill="${C.text}" font-size="12" font-weight="800">game-ui-brief · game-ui-layout · game-ui-add · game-ui-eval</text>`;
+      s += `<text x="24" y="352" fill="${C.muted}" font-size="11.5">• 16 大品类 × 8 大美术风格 × Steam / Deck / iOS / Poki 全平台布局</text>`;
+      s += `<text x="24" y="373" fill="${C.muted}" font-size="11.5">• 安全区、WCAG ≥4.5:1、焦点闭环、弹簧动效与 U1–U10 自动取证</text>`;
+      s += `<text x="24" y="394" fill="${C.cyan}" font-size="11" font-weight="800">↔ 与 05 game-strategy-ui 互补：策略高密信息结构归本仓，通用 UI 实现归 UI 仓</text>`;
+
+      // Bottom Right: game-hit-feel-guide
+      s += `<rect x="464" y="278" width="436" height="132" rx="10" fill="${C.redBg}" stroke="${C.red}" stroke-width="2"/>`;
+      s += `<text x="480" y="304" fill="${C.red}" font-size="14.5" font-weight="900">姊妹仓 B · game-hit-feel-guide（3 Skills）</text>`;
+      s += `<text x="480" y="328" fill="${C.text}" font-size="12" font-weight="800">game-hit-feel-brief · game-hit-feel-add · game-hit-feel-eval</text>`;
+      s += `<text x="480" y="352" fill="${C.muted}" font-size="10.8">• FeedbackDirector 四档打击反馈：闪白、顿帧、击退、Trauma 震屏、分层音效</text>`;
+      s += `<text x="480" y="373" fill="${C.muted}" font-size="10.8">• 60fps 带声录屏 frame_probe.py 逐帧取证与 E1–E8 五分制打分</text>`;
+      s += `<text x="480" y="394" fill="${C.red}" font-size="10.6" font-weight="800">↔ 与 04 game-turnbased-vfx 互补：回合顿帧预算/血迹层级/rng_fx 归本仓</text>`;
+
+      s += `</svg>`;
+      return header('图 1 · 三大指南仓协同全景（19-Skill 正交分工架构）', 'game-dev-guide（12 研发核心 Skill）× game-ui-guide（4 UI Skill）× game-hit-feel-guide（3 打击感 Skill）零重叠协作') + s;
+    },
+
+    /* ==================== FIG 02 ==================== */
+    fig02() {
+      let s = `<svg viewBox="0 0 908 355">`;
+      // Top Left: Anti-pattern Hard Ban
+      s += `<rect x="8" y="10" width="420" height="335" rx="10" fill="${C.redBg}" stroke="${C.red}" stroke-width="2"/>`;
+      s += `<text x="26" y="38" fill="${C.red}" font-size="15" font-weight="900">反模式 · 单层硬禁止（Hard Ban）</text>`;
+      s += `<rect x="26" y="56" width="384" height="54" rx="7" fill="${C.card}" stroke="${C.line}" stroke-width="1.4"/>`;
+      s += `<text x="40" y="79" fill="${C.text}" font-size="12.5" font-weight="800">玩家发起：强行军 / 疲劳出击 / 带伤搜刮 / 险境撤退</text>`;
+      s += `<text x="40" y="99" fill="${C.muted}" font-size="11">当前状态：体力 24 (<35) 或 负重 118% (>100%)</text>`;
+      s += arrow(218, 110, 218, 146, C.red, 2.5);
+      s += `<rect x="26" y="148" width="384" height="64" rx="7" fill="${C.card}" stroke="${C.red}" stroke-width="2"/>`;
+      s += `<text x="40" y="173" fill="${C.red}" font-size="13.5" font-weight="900">⛔ if (stamina < 35) return REJECT;</text>`;
+      s += `<text x="40" y="197" fill="${C.text}" font-size="11.5">弹窗提示「体力不足，无法操作！」—— 按钮置灰锁死</text>`;
+      s += arrow(218, 212, 218, 246, C.red, 2.2);
+      s += `<rect x="26" y="248" width="384" height="82" rx="7" fill="${C.card2}" stroke="${C.line}" stroke-width="1.3"/>`;
+      s += `<text x="40" y="272" fill="${C.red}" font-size="12.5" font-weight="900">后果：决策剥夺与潜在软锁</text>`;
+      s += `<text x="40" y="294" fill="${C.muted}" font-size="11.5">✗ 玩家无法拼死一搏，规则替玩家做决定</text>`;
+      s += `<text x="40" y="315" fill="${C.muted}" font-size="11.5">✗ 多重条件叠加时极易出现「无动作可点」死锁</text>`;
+
+      // Right: Recommended Two-Layer Gate
+      s += `<rect x="448" y="10" width="452" height="335" rx="10" fill="${C.greenBg}" stroke="${C.green}" stroke-width="2"/>`;
+      s += `<text x="466" y="38" fill="${C.green}" font-size="15" font-weight="900">正模式 · can_do() + risk_of() 双层风险代价架构</text>`;
+
+      s += `<rect x="466" y="56" width="416" height="62" rx="7" fill="${C.card}" stroke="${C.cyan}" stroke-width="1.8"/>`;
+      s += `<text x="480" y="80" fill="${C.cyan}" font-size="13" font-weight="900">第 1 层 · can_do(actor, action) -> bool</text>`;
+      s += `<text x="480" y="102" fill="${C.text}" font-size="11.5">仅校验物理合法性（目标存在/格子可达/未死亡），绝不因低体力硬禁</text>`;
+
+      s += arrow(674, 118, 674, 146, C.green, 2.4);
+
+      s += `<rect x="466" y="148" width="416" height="84" rx="7" fill="${C.card}" stroke="${C.gold}" stroke-width="1.8"/>`;
+      s += `<text x="480" y="172" fill="${C.gold}" font-size="13" font-weight="900">第 2 层 · risk_of(actor, action) -> RiskBreakdown</text>`;
+      s += `<text x="480" y="194" fill="${C.text}" font-size="11.5">悬停/确认前实时量化揭示全部代价，由玩家知情抉择：</text>`;
+      s += badge(480, 203, 118, '力竭概率 +58%', C.gold, C.goldBg);
+      s += badge(608, 203, 118, '遭伏风险 +42%', C.orange, C.orangeBg);
+      s += badge(736, 203, 132, '士气代价 -14%', C.red, C.redBg);
+
+      s += arrow(674, 232, 674, 258, C.green, 2.4);
+
+      s += `<rect x="466" y="260" width="416" height="70" rx="7" fill="${C.card2}" stroke="${C.green}" stroke-width="1.6"/>`;
+      s += `<text x="480" y="284" fill="${C.green}" font-size="12.5" font-weight="900">玩家确认执行 -> 确定性结算后果并记录战报</text>`;
+      s += `<text x="480" y="307" fill="${C.muted}" font-size="11.5">✓ 保留背水一战的策略张力 · 彻底消除灰按钮软锁 · 风险一目了然</text>`;
+      s += `</svg>`;
+      return header('图 2 · can_do() + risk_of() 双层判定替代硬禁止架构', '物理可行即放行，把「不让做」改造成「可强行执行，但事先把风险与代价明码标价」') + s;
+    },
+
+    /* ==================== FIG 03 ==================== */
+    fig03() {
+      let s = `<svg viewBox="0 0 908 370">`;
+      // Pipeline 4 stages across top
+      const stages = [
+        { x: 10, w: 196, col: C.cyan, bg: C.cyanBg, h: '1. 命中/闪避判定', l1: 'Hit = clamp(70+ATK-EVA)', l2: '约束区间 [5%, 95%]', l3: '单次 rng_rule 掷骰' },
+        { x: 238, w: 204, col: C.gold, bg: C.goldBg, h: '2. 外层刚性护甲', l1: '轻斩遭重甲大幅减免', l2: '钝器高破甲削外甲耐久', l3: '残余耐久线性决定减伤' },
+        { x: 474, w: 204, col: C.purple, bg: C.purpleBg, h: '3. 中层缓冲内衬', l1: '直穿伤害 Pen% 绕过外甲', l2: '内衬缓冲穿透震伤', l3: '外甲破损后内衬承压' },
+        { x: 710, w: 188, col: C.red, bg: C.redBg, h: '4. 核心 HP 结算', l1: 'HP = 直穿 + 溢出伤害', l2: '伤残阈值触发部位debuff', l3: '同步写逐项拆解日志' },
+      ];
+      stages.forEach((st, idx) => {
+        s += `<rect x="${st.x}" y="14" width="${st.w}" height="122" rx="9" fill="${st.bg}" stroke="${st.col}" stroke-width="2"/>`;
+        s += `<text x="${st.x + 12}" y="40" fill="${st.col}" font-size="13.5" font-weight="900">${st.h}</text>`;
+        s += `<text x="${st.x + 12}" y="66" fill="${C.text}" font-size="11.5" font-weight="700">${st.l1}</text>`;
+        s += `<text x="${st.x + 12}" y="89" fill="${C.muted}" font-size="11">${st.l2}</text>`;
+        s += `<text x="${st.x + 12}" y="112" fill="${C.muted}" font-size="11">${st.l3}</text>`;
+        if (idx < 3) {
+          s += arrow(st.x + st.w + 2, 75, stages[idx + 1].x - 4, 75, C.text, 2.2);
+        }
+      });
+
+      // Bottom left: Weapon vs Armor Matrix
+      s += `<rect x="10" y="160" width="446" height="198" rx="10" fill="${C.card}" stroke="${C.line}" stroke-width="1.8"/>`;
+      s += `<text x="26" y="186" fill="${C.gold}" font-size="14" font-weight="900">武器 × 护甲强弱点克制对照（拒绝数值均质化）</text>`;
+      const rows = [
+        ['武器类型', '穿甲 Pen', '破甲 Shred', '对重板甲表现'],
+        ['长剑（轻斩）', '15%', '25%', '刮痧（需先破甲）'],
+        ['战锤（钝击）', '45%', '85%', '强克制（快速碎甲+震伤）'],
+        ['重弩（穿刺）', '65%', '35%', '高直伤（无视大部分外甲）'],
+        ['长矛（突刺）', '35%', '40%', '高命中（克制高闪避轻甲）'],
+      ];
+      rows.forEach((r, ri) => {
+        const y = 200 + ri * 29;
+        s += `<rect x="24" y="${y}" width="418" height="25" rx="4" fill="${ri === 0 ? C.card2 : 'transparent'}" stroke="${C.grid}" stroke-width="1"/>`;
+        const xs = [32, 146, 214, 294];
+        r.forEach((cell, ci) => {
+          const col = ri === 0 ? C.cyan : (ci === 3 && ri === 1 ? C.red : ci === 3 && (ri === 2 || ri === 3) ? C.green : C.text);
+          s += `<text x="${xs[ci]}" y="${y + 17}" fill="${col}" font-size="11.5" font-weight="${ri === 0 || ci === 0 ? '800' : '600'}">${cell}</text>`;
+        });
+      });
+
+      // Bottom right: Source-by-Source Breakdown Card
+      s += `<rect x="472" y="160" width="426" height="198" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="488" y="186" fill="${C.cyan}" font-size="14" font-weight="900">逐来源公式拆项卡（悬停可审计，禁止黑盒扣血）</text>`;
+      const lines = [
+        ['Base Raw Damage (战锤面板)', '+32', C.text],
+        ['Penetration Direct (45% × 缓冲衰减)', '+12 HP', C.purple],
+        ['Outer Plate Mitigation (板甲阻挡)', '-11', C.cyan],
+        ['Overflow After Padding (溢出转伤)', '+5 HP', C.orange],
+        ['Armor Durability Shred (外甲破坏)', '-24 耐久', C.gold],
+        ['Final Verified Sum (拆项严格相等)', '-17 HP', C.red],
+      ];
+      lines.forEach(([k, v, col], i) => {
+        const y = 202 + i * 24;
+        s += `<text x="488" y="${y + 13}" fill="${C.muted}" font-size="11.5">${k}</text>`;
+        s += `<text x="880" y="${y + 13}" text-anchor="end" fill="${col}" font-size="12" font-weight="900">${v}</text>`;
+        if (i < 5) s += `<line x1="488" y1="${y + 20}" x2="880" y2="${y + 20}" stroke="${C.grid}" stroke-width="1"/>`;
+      });
+      s += `</svg>`;
+      return header('图 3 · 命中闪避 × 三层护甲穿透破甲 × 逐来源公式拆项管线', '每次攻击同时结算耐久破坏与穿透直伤，并把每个加减来源完整暴露给玩家与审计脚本') + s;
+    },
+
+    /* ==================== FIG 04 ==================== */
+    fig04() {
+      let s = `<svg viewBox="0 0 908 365">`;
+      // Top: Utility AI 4-step Decision Loop
+      s += `<rect x="10" y="10" width="888" height="156" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.cyan}" font-size="14.5" font-weight="900">战术效用 AI 决策循环（Utility Scoring · 先消劣势再输出）</text>`;
+      const steps = [
+        ['① 态势感知', '扫描射界遮挡/掩体\n友军背线/敌残血位', C.cyan, C.cyanBg],
+        ['② 候选动作评分', 'U = 射界清线 + 掩体\n+ 集火权重 - 受击威胁', C.gold, C.goldBg],
+        ['③ 远程消劣势位移', '被友军/石柱遮挡时\n优先侧移 1 格清线', C.green, C.greenBg],
+        ['④ 锁定最优提案', '生成确定性 ActionPlan\n进入逻辑提交队列', C.purple, C.purpleBg],
+      ];
+      steps.forEach(([h, d, col, bg], i) => {
+        const x = 24 + i * 220;
+        s += `<rect x="${x}" y="52" width="198" height="98" rx="8" fill="${bg}" stroke="${col}" stroke-width="1.8"/>`;
+        s += `<text x="${x + 12}" y="76" fill="${col}" font-size="13" font-weight="900">${h}</text>`;
+        d.split('\n').forEach((ln, li) => {
+          s += `<text x="${x + 12}" y="${102 + li * 20}" fill="${C.text}" font-size="11.5">${ln}</text>`;
+        });
+        if (i < 3) s += arrow(x + 200, 101, x + 218, 101, C.text, 2);
+      });
+
+      // Bottom: Batch Concurrency Zero-Drift Protocol
+      s += `<rect x="10" y="186" width="888" height="168" rx="10" fill="${C.card}" stroke="${C.green}" stroke-width="2"/>`;
+      s += `<text x="26" y="212" fill="${C.green}" font-size="14.5" font-weight="900">群战提速铁律：分组并发播动画（Batch Play）≠ 乱序改逻辑（Serial Commit）</text>`;
+
+      // Serial lane
+      s += `<text x="28" y="244" fill="${C.muted}" font-size="11.5" font-weight="800">逐个串行基线 (2.48s)：</text>`;
+      ['单位 A1 移动+攻击', '单位 A2 移动+攻击', '单位 A3 移动+攻击', '单位 A4 移动+攻击'].forEach((t, i) => {
+        const x = 186 + i * 168;
+        s += `<rect x="${x}" y="228" width="158" height="24" rx="4" fill="${C.card2}" stroke="${C.line}" stroke-width="1.2"/>`;
+        s += `<text x="${x + 79}" y="244" text-anchor="middle" fill="${C.text}" font-size="11">${t}</text>`;
+      });
+
+      // Batch lane
+      s += `<text x="28" y="286" fill="${C.green}" font-size="11.5" font-weight="900">分组并发加速 (0.89s)：</text>`;
+      s += `<rect x="186" y="264" width="290" height="40" rx="6" fill="${C.greenBg}" stroke="${C.green}" stroke-width="1.8"/>`;
+      s += `<text x="331" y="282" text-anchor="middle" fill="${C.green}" font-size="11.5" font-weight="900">A1~A4 无冲突动作并发播放动画 (2.8× 提速)</text>`;
+      s += `<text x="331" y="298" text-anchor="middle" fill="${C.text}" font-size="10.5">逻辑结算仍严格按 [A1 → A2 → A3 → A4] 顺序消费 rng_rule</text>`;
+
+      s += arrow(478, 284, 520, 284, C.gold, 2.4);
+
+      s += `<rect x="524" y="264" width="356" height="40" rx="6" fill="${C.goldBg}" stroke="${C.gold}" stroke-width="1.8"/>`;
+      s += `<text x="702" y="281" text-anchor="middle" fill="${C.gold}" font-size="12" font-weight="900">同种子强不变式校验：Serial Hash === Batch Hash</text>`;
+      s += `<text x="702" y="298" text-anchor="middle" fill="${C.text}" font-size="11">任意切换「快速并发 / 逐个播放」，战损与掉落 100% 零误差</text>`;
+
+      s += `<text x="28" y="336" fill="${C.muted}" font-size="11.5">• 冲突检测：若两个单位目标格重叠或触发连锁反应，自动拆入下一微批次（Micro-Batch），绝不竞态覆盖</text>`;
+      s += `</svg>`;
+      return header('图 4 · 战术效用 AI 决策循环与分组并发不改结果协议', '用效用评分消灭「遮挡硬射」傻瓜行为，用「并发表现 + 顺序提交」解决大规模回合战等待拖沓') + s;
+    },
+
+    /* ==================== FIG 05 ==================== */
+    fig05() {
+      let s = `<svg viewBox="0 0 908 355">`;
+      // Top: Bad Single RNG
+      s += `<rect x="10" y="10" width="888" height="128" rx="10" fill="${C.redBg}" stroke="${C.red}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.red}" font-size="14.5" font-weight="900">反模式 · 混用全局单一 RNG（开高特效 / 改粒子数 -> 战斗暴击与掉落全盘漂移）</text>`;
+      s += `<rect x="26" y="54" width="146" height="62" rx="7" fill="${C.card}" stroke="${C.red}" stroke-width="1.6"/>`;
+      s += `<text x="99" y="80" text-anchor="middle" fill="${C.text}" font-size="12.5" font-weight="900">Global RNG</text>`;
+      s += `<text x="99" y="100" text-anchor="middle" fill="${C.muted}" font-size="11">Seed = 1337</text>`;
+      s += arrow(172, 85, 224, 85, C.red, 2.2);
+
+      const badCalls = [
+        ['1. 命中判定', C.cyan], ['2. 火花角度(污染!)', C.red], ['3. 震屏偏移(污染!)', C.red], ['4. 伤害骰子(已错位!)', C.red]
+      ];
+      badCalls.forEach(([lbl, col], i) => {
+        const x = 228 + i * 164;
+        s += `<rect x="${x}" y="60" width="152" height="50" rx="6" fill="${C.card}" stroke="${col}" stroke-width="1.6"/>`;
+        s += `<text x="${x + 76}" y="89" text-anchor="middle" fill="${col}" font-size="11.5" font-weight="800">${lbl}</text>`;
+      });
+
+      // Bottom: Good Dual-Stream RNG
+      s += `<rect x="10" y="156" width="888" height="188" rx="10" fill="${C.greenBg}" stroke="${C.green}" stroke-width="2"/>`;
+      s += `<text x="26" y="182" fill="${C.green}" font-size="14.5" font-weight="900">正模式 · 双流随机数严格隔离（rng_rule 逻辑确定性 vs rng_fx 表现分流）</text>`;
+
+      // Seed root
+      s += `<rect x="26" y="218" width="136" height="72" rx="8" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="94" y="248" text-anchor="middle" fill="${C.gold}" font-size="13" font-weight="900">Match Seed</text>`;
+      s += `<text x="94" y="270" text-anchor="middle" fill="${C.muted}" font-size="11">确定性派生双种子</text>`;
+
+      s += arrow(162, 238, 226, 220, C.green, 2.4);
+      s += arrow(162, 270, 226, 294, C.purple, 2.4);
+
+      // Stream A: rng_rule
+      s += `<rect x="230" y="198" width="648" height="58" rx="7" fill="${C.card}" stroke="${C.green}" stroke-width="1.8"/>`;
+      s += `<text x="246" y="222" fill="${C.green}" font-size="13" font-weight="900">流 A · rng_rule（纯规则逻辑流 · 可存档/回放/联机校验）</text>`;
+      s += `<text x="246" y="243" fill="${C.text}" font-size="11.5">专供：命中闪避 · 暴击浮动 · AI 抽签 · 战利品表 · 地图生成（严禁被任何 UI/粒子/音效调用）</text>`;
+
+      // Stream B: rng_fx
+      s += `<rect x="230" y="268" width="648" height="58" rx="7" fill="${C.card}" stroke="${C.purple}" stroke-width="1.8"/>`;
+      s += `<text x="246" y="292" fill="${C.purple}" font-size="13" font-weight="900">流 B · rng_fx（纯视听表现流 · 可随画质档位任意增减）</text>`;
+      s += `<text x="246" y="313" fill="${C.text}" font-size="11.5">专供：火花散射 · 血迹形状 · 镜头微震 · 音效音高微扰 · 飘字偏移（禁用时不改变任何战斗数值）</text>`;
+      s += `</svg>`;
+      return header('图 5 · 双流随机数隔离架构（rng_rule vs rng_fx）', '把逻辑随机与视听表现随机彻底物理解耦，实现「低画质/高特效/无头回放 100% 比特级一致」') + s;
+    },
+
+    /* ==================== FIG 06 ==================== */
+    fig06() {
+      let s = `<svg viewBox="0 0 908 370">`;
+      // Wireframe of High-Density Strategy Panel (Left) + Manual Grid Camera (Right)
+      s += `<rect x="10" y="10" width="540" height="348" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="26" y="35" fill="${C.cyan}" font-size="14" font-weight="900">高密度策略面板 · 一屏三栏零折行布局规范</text>`;
+
+      // Sub-panels inside wireframe
+      s += `<rect x="24" y="48" width="150" height="238" rx="7" fill="${C.card2}" stroke="${C.gold}" stroke-width="1.5"/>`;
+      s += `<text x="36" y="70" fill="${C.gold}" font-size="12" font-weight="900">左栏 · 单位/纸娃娃</text>`;
+      s += `<text x="36" y="92" fill="${C.muted}" font-size="11">• 实时装备与伤残外显</text>`;
+      s += `<text x="36" y="112" fill="${C.muted}" font-size="11">• 三维状态条 (HP/甲/体)</text>`;
+      s += `<text x="36" y="132" fill="${C.muted}" font-size="11">• 角色切换不跳出界面</text>`;
+
+      s += `<rect x="184" y="48" width="178" height="238" rx="7" fill="${C.card2}" stroke="${C.green}" stroke-width="1.5"/>`;
+      s += `<text x="196" y="70" fill="${C.green}" font-size="12" font-weight="900">中栏 · 核心数值与行动</text>`;
+      s += `<text x="196" y="92" fill="${C.muted}" font-size="11">• 关键数字置顶对齐</text>`;
+      s += `<text x="196" y="112" fill="${C.muted}" font-size="11">• 悬停任一数值出拆项卡</text>`;
+      s += `<rect x="196" y="132" width="154" height="54" rx="5" fill="${C.redBg}" stroke="${C.red}" stroke-width="1.3"/>`;
+      s += `<text x="204" y="152" fill="${C.red}" font-size="11" font-weight="900">灰显写因（绝不哑巴灰）</text>`;
+      s += `<text x="204" y="172" fill="${C.text}" font-size="10.5">需行动点 4（当前 2）</text>`;
+      s += `<rect x="196" y="198" width="154" height="74" rx="5" fill="${C.goldBg}" stroke="${C.gold}" stroke-width="1.3"/>`;
+      s += `<text x="204" y="218" fill="${C.gold}" font-size="11" font-weight="900">悬停公式拆项浮窗</text>`;
+      s += `<text x="204" y="238" fill="${C.text}" font-size="10.5">基础 70 + 专精 12 - 雾 -8</text>`;
+      s += `<text x="204" y="256" fill="${C.green}" font-size="10.5" font-weight="800">= 最终命中 74%</text>`;
+
+      s += `<rect x="372" y="48" width="164" height="238" rx="7" fill="${C.card2}" stroke="${C.purple}" stroke-width="1.5"/>`;
+      s += `<text x="384" y="70" fill="${C.purple}" font-size="12" font-weight="900">右栏 · 背包/战报对比</text>`;
+      s += `<text x="384" y="92" fill="${C.muted}" font-size="11">• 装备差值绿升红降</text>`;
+      s += `<text x="384" y="112" fill="${C.muted}" font-size="11">• 折叠历史明细</text>`;
+      s += `<text x="384" y="132" fill="${C.muted}" font-size="11">• 同屏对比零二次弹窗</text>`;
+
+      s += `<rect x="24" y="296" width="512" height="48" rx="7" fill="${C.cyanBg}" stroke="${C.cyan}" stroke-width="1.3"/>`;
+      s += `<text x="38" y="317" fill="${C.cyan}" font-size="11.5" font-weight="900">底栏 · 快捷键提示 + 行动确认 / Esc 一键返回（零深层嵌套菜单）</text>`;
+      s += `<text x="38" y="335" fill="${C.muted}" font-size="10.5">注：通用安全区、九宫工艺与 U1–U10 自动审计与姊妹仓 game-ui-guide 联动</text>`;
+
+      // Right: Full-Manual Grid Camera Rules
+      s += `<rect x="568" y="10" width="330" height="348" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="584" y="35" fill="${C.gold}" font-size="14" font-weight="900">全手动格点镜头规则（拒绝强抢控制权）</text>`;
+
+      const camRules = [
+        ['1. 禁止强拉相机', 'AI 回合默认不剧烈甩镜；\n仅在目标出画时柔和提示或可选跟随', C.red, C.redBg],
+        ['2. 格点整数缩放', '离散像素/战术缩放档位 (1×/1.5×/2×)\n避免半像素抖动与文字发虚', C.cyan, C.cyanBg],
+        ['3. WASD + 中键拖拽', '边缘滚屏默认可关；支持空格回主控\n地图边界硬钳位绝不露出黑虚空', C.green, C.greenBg],
+        ['4. 缩放中心锚定鼠标', '滚轮缩放以光标指向格点为锚\n指哪放哪，不丢失视线焦点', C.purple, C.purpleBg],
+      ];
+      camRules.forEach(([h, d, col, bg], i) => {
+        const y = 50 + i * 74;
+        s += `<rect x="582" y="${y}" width="302" height="64" rx="7" fill="${bg}" stroke="${col}" stroke-width="1.5"/>`;
+        s += `<text x="594" y="${y + 21}" fill="${col}" font-size="12.5" font-weight="900">${h}</text>`;
+        d.split('\n').forEach((ln, li) => {
+          s += `<text x="594" y="${y + 40 + li * 16}" fill="${C.text}" font-size="10.8">${ln}</text>`;
+        });
+      });
+      s += `</svg>`;
+      return header('图 6 · 高密度策略面板一屏分栏与全手动格点镜头规范', '让复杂策略数据「一屏读全、灰显写因、悬停见公式」，并把相机控制权 100% 交还玩家') + s;
+    },
+
+    /* ==================== FIG 07 ==================== */
+    fig07() {
+      let s = `<svg viewBox="0 0 908 380">`;
+      // Left: Z0-Z9 Layered Paperdoll Stack
+      s += `<rect x="10" y="10" width="468" height="360" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.gold}" font-size="14.5" font-weight="900">Z0–Z9 部位分层与伤残换图纸娃娃管线</text>`;
+      const zlayers = [
+        ['Z9', '前景武器/挥砍刀光/法术光效', C.red],
+        ['Z8', '头盔/面甲（支持战斗中隐藏或破损换图）', C.gold],
+        ['Z7', '副手盾牌/格挡裂纹叠层', C.cyan],
+        ['Z6', '主手武器（按类型挂接统一握点锚）', C.gold],
+        ['Z5', '胸甲/外甲（按耐久 100%/50%/破损 切 3 态）', C.purple],
+        ['Z4', '护肩/披风前摆/饰品徽记', C.cyan],
+        ['Z3', '内衬/布甲/皮甲底层服饰', C.green],
+        ['Z2', '伤残与绷带叠层（断臂/流血/灼伤外显）', C.red],
+        ['Z1', '角色裸模躯干与头脸（统一原点与身高基线）', C.text],
+        ['Z0', '脚底投影/血迹液面/披风后摆', C.muted],
+      ];
+      zlayers.forEach(([z, desc, col], i) => {
+        const y = 50 + i * 31;
+        s += `<rect x="24" y="${y}" width="440" height="26" rx="5" fill="${C.card2}" stroke="${C.line}" stroke-width="1"/>`;
+        s += `<rect x="30" y="${y + 4}" width="36" height="18" rx="3" fill="${col}"/>`;
+        s += `<text x="48" y="${y + 17}" text-anchor="middle" fill="${col === C.gold ? C.onGold : C.onAccent}" font-size="10.5" font-weight="900">${z}</text>`;
+        s += `<text x="76" y="${y + 17}" fill="${C.text}" font-size="11.5" font-weight="700">${desc}</text>`;
+      });
+
+      // Right: Visual Silhouette & Counter-Match Readability
+      s += `<rect x="494" y="10" width="404" height="360" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="510" y="36" fill="${C.cyan}" font-size="14.5" font-weight="900">「看轮廓即知配装与弱点」美术-数值绑定原则</text>`;
+
+      const cards = [
+        ['统一锚点与像素密度', ['所有装备图素共享同一脚底原点 (Pivot) 与 1:1 像素尺度，', '换装绝不漂移或穿模'], C.cyan, C.cyanBg],
+        ['耐久与伤残可视反馈', ['外甲耐久 <50% 自动叠加裂纹/缺口贴图；重伤触发 Z2', '绷带/血迹，不用看数字也知残血'], C.red, C.redBg],
+        ['强弱点轮廓一眼识别', ['重甲大盾（圆厚轮廓）→ 提示换战锤破甲；', '轻甲长弓（瘦长轮廓）→ 提示突进贴脸'], C.gold, C.goldBg],
+        ['阵营色与可读性底线', ['阵营主色仅占披风/盾徽 20% 面积，主躯干保留高对比轮廓，', '确保多人混战零糊脸'], C.green, C.greenBg],
+      ];
+      cards.forEach(([h, lines, col, bg], i) => {
+        const y = 52 + i * 78;
+        s += `<rect x="510" y="${y}" width="372" height="68" rx="8" fill="${bg}" stroke="${col}" stroke-width="1.6"/>`;
+        s += `<text x="524" y="${y + 22}" fill="${col}" font-size="12.5" font-weight="900">${h}</text>`;
+        s += `<text x="524" y="${y + 42}" fill="${C.text}" font-size="11">${lines[0]}</text>`;
+        s += `<text x="524" y="${y + 58}" fill="${C.text}" font-size="11">${lines[1]}</text>`;
+      });
+      s += `</svg>`;
+      return header('图 7 · 装备克制辨识与 Z0–Z9 分层纸娃娃美术管线', '通过 Z0–Z9 固定渲染层级与耐久/伤残贴图联动，实现「换装即外显、看图识强弱」') + s;
+    },
+
+    /* ==================== FIG 08 ==================== */
+    fig08() {
+      let s = `<svg viewBox="0 0 908 360">`;
+      // Top: Orthogonal Progression Axes
+      s += `<rect x="10" y="10" width="888" height="148" rx="10" fill="${C.card}" stroke="${C.green}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.green}" font-size="14.5" font-weight="900">多维正交成长轴（禁止单轴堆属性膨胀，每条轴改变不同维度体验）</text>`;
+      const axes = [
+        ['轴 1 · 基础属性', '改变数值底盘与命中阈值\n每级有限点数，强迫取舍', C.cyan, C.cyanBg],
+        ['轴 2 · 专精天赋', '解锁机制质变与动作变体\n而非简单 +5% 攻击力', C.gold, C.goldBg],
+        ['轴 3 · 装备/词条', '提供可替换的战术克制工具\n随对手切换配装方案', C.purple, C.purpleBg],
+        ['轴 4 · 伤痕/特质', '战斗经历沉淀为长期性格\n有增益也伴随鲜明代价', C.red, C.redBg],
+      ];
+      axes.forEach(([h, d, col, bg], i) => {
+        const x = 24 + i * 218;
+        s += `<rect x="${x}" y="52" width="206" height="92" rx="8" fill="${bg}" stroke="${col}" stroke-width="1.6"/>`;
+        s += `<text x="${x + 12}" y="76" fill="${col}" font-size="13" font-weight="900">${h}</text>`;
+        d.split('\n').forEach((ln, li) => {
+          s += `<text x="${x + 12}" y="${102 + li * 20}" fill="${C.text}" font-size="11.2">${ln}</text>`;
+        });
+      });
+
+      // Bottom: Zero-Deadlock Upgrade Wizard State Machine
+      s += `<rect x="10" y="176" width="888" height="174" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="202" fill="${C.gold}" font-size="14.5" font-weight="900">零死锁升级向导状态机（Upgrade Wizard FSM · 任意步骤可回退/延迟，绝不卡死结算）</text>`;
+
+      const nodes = [
+        { x: 26, w: 146, txt: 'Step 1\n分配属性点', col: C.cyan },
+        { x: 206, w: 146, txt: 'Step 2\n选择专精天赋', col: C.gold },
+        { x: 386, w: 158, txt: 'Step 3\n预览最终面板差值', col: C.purple },
+        { x: 578, w: 142, txt: '原子提交\n写入存档', col: C.green },
+        { x: 752, w: 130, txt: '安全跳过/暂存\n保留未用点数', col: C.orange },
+      ];
+      nodes.forEach((n, i) => {
+        s += `<rect x="${n.x}" y="224" width="${n.w}" height="64" rx="8" fill="${C.card2}" stroke="${n.col}" stroke-width="1.8"/>`;
+        n.txt.split('\n').forEach((ln, li) => {
+          s += `<text x="${n.x + n.w / 2}" y="${250 + li * 19}" text-anchor="middle" fill="${li === 0 ? n.col : C.text}" font-size="12" font-weight="${li === 0 ? '900' : '700'}">${ln}</text>`;
+        });
+        if (i < 3) s += arrow(n.x + n.w + 2, 256, nodes[i + 1].x - 3, 256, C.text, 2);
+      });
+      // Back arrows & defer arrow
+      s += arrow(386, 274, 354, 274, C.muted, 1.6, '3,2');
+      s += arrow(206, 274, 174, 274, C.muted, 1.6, '3,2');
+      s += `<path d="M 99 288 L 99 314 L 817 314 L 817 290" fill="none" stroke="${C.orange}" stroke-width="1.8" stroke-dasharray="5,3"/>`;
+      s += `<text x="458" y="334" text-anchor="middle" fill="${C.orange}" font-size="11.5" font-weight="800">硬护栏：若前置天赋未解锁或无可选节点 -> 自动允许「暂存点数稍后分配」，100% 消灭升级弹窗死锁</text>`;
+      s += `</svg>`;
+      return header('图 8 · 多维正交成长轴与零死锁升级向导状态机', '拆开数值成长与机制成长，并确保升级向导具备回退、校验、无可选节点降级与原子提交能力') + s;
+    },
+
+    /* ==================== FIG 09 ==================== */
+    fig09() {
+      let s = `<svg viewBox="0 0 908 375">`;
+      // Left: 3-Layer World Scales
+      s += `<rect x="10" y="10" width="388" height="354" rx="10" fill="${C.card}" stroke="${C.green}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.green}" font-size="14" font-weight="900">三层地图空间与时间尺度映射</text>`;
+      const scales = [
+        ['L1 战略大地图（World Map）', '时间：小时 / 天（驱动粮草与势力迁移）\n空间：区域节点、道路网、气候带', C.gold, C.goldBg],
+        ['L2 区域探索图（Region Chunk）', '时间：分钟（昼夜光照、巡逻与遭遇）\n空间：64×64 块级拼接，跨图无缝接边', C.cyan, C.cyanBg],
+        ['L3 战术战斗图（Tactical Grid）', '时间：回合（6 秒/轮，冻结大世界时钟）\n空间：高精格点、掩体、高低差与地形效果', C.red, C.redBg],
+      ];
+      scales.forEach(([h, d, col, bg], i) => {
+        const y = 52 + i * 100;
+        s += `<rect x="24" y="${y}" width="360" height="86" rx="8" fill="${bg}" stroke="${col}" stroke-width="1.8"/>`;
+        s += `<text x="38" y="${y + 24}" fill="${col}" font-size="13" font-weight="900">${h}</text>`;
+        d.split('\n').forEach((ln, li) => {
+          s += `<text x="38" y="${y + 48 + li * 20}" fill="${C.text}" font-size="11.2">${ln}</text>`;
+        });
+        if (i < 2) s += arrow(204, y + 86, 204, y + 99, C.text, 2);
+      });
+
+      // Right Top: 6-step deterministic scene gen
+      s += `<rect x="414" y="10" width="484" height="190" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="430" y="36" fill="${C.cyan}" font-size="14" font-weight="900">6 步确定性场景生成流水线（同种子 100% 复现）</text>`;
+      const gSteps = [
+        '1. 边界种子继承', '2. 高度与水系', '3. 主干道连通',
+        '4. 兴趣点/营地', '5. 掩体与植被', '6. 可达性洪泛验证'
+      ];
+      gSteps.forEach((gs, i) => {
+        const r = Math.floor(i / 3), c = i % 3;
+        const x = 428 + c * 156;
+        const y = 52 + r * 66;
+        s += `<rect x="${x}" y="${y}" width="144" height="50" rx="7" fill="${C.card2}" stroke="${i === 5 ? C.green : C.line}" stroke-width="1.5"/>`;
+        s += `<text x="${x + 72}" y="${y + 30}" text-anchor="middle" fill="${i === 5 ? C.green : C.text}" font-size="11.5" font-weight="800">${gs}</text>`;
+        if (c < 2) s += arrow(x + 144, y + 25, x + 155, y + 25, C.cyan, 1.8);
+      });
+      s += `<text x="430" y="186" fill="${C.muted}" font-size="11">• 第 6 步自动执行 BFS 连通校验：任意出入口不可达时回退重抽掩体，绝不生成死图</text>`;
+
+      // Right Bottom: Shared Edge Seed Seam Diagram
+      s += `<rect x="414" y="214" width="484" height="150" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="430" y="240" fill="${C.gold}" font-size="14" font-weight="900">共享边界种子无缝接边协议（Chunk Seam Alignment）</text>`;
+
+      s += `<rect x="430" y="254" width="218" height="84" rx="6" fill="${C.card2}" stroke="${C.line}" stroke-width="1.4"/>`;
+      s += `<rect x="664" y="254" width="218" height="84" rx="6" fill="${C.card2}" stroke="${C.line}" stroke-width="1.4"/>`;
+      s += `<path d="M 436 280 Q 560 296 656 282 T 876 286" fill="none" stroke="${C.cyan}" stroke-width="7" stroke-linecap="round"/>`;
+      s += `<path d="M 436 318 Q 550 302 656 316 T 876 310" fill="none" stroke="${C.gold}" stroke-width="5" stroke-linecap="round"/>`;
+      s += `<line x1="656" y1="250" x2="656" y2="344" stroke="${C.green}" stroke-width="2.2" stroke-dasharray="4,3"/>`;
+      s += `<text x="444" y="272" fill="${C.muted}" font-size="10.5" font-weight="800">Chunk (12, 4)</text>`;
+      s += `<text x="868" y="272" text-anchor="end" fill="${C.muted}" font-size="10.5" font-weight="800">Chunk (13, 4)</text>`;
+      s += badge(578, 336, 156, 'edge_seed 共享 · 错位 0px', C.green, C.greenBg);
+      s += `</svg>`;
+      return header('图 9 · 三层地图尺度、6 步确定性生成与共享种子无缝接边', '统一大世界/探索/战斗三层时间流速，通过共享 edge_seed 消除跨图道路与河流断层') + s;
+    },
+
+    /* ==================== FIG 10 ==================== */
+    fig10() {
+      let s = `<svg viewBox="0 0 908 365">`;
+      // Left: Faucet -> Pool -> Sink Loop
+      s += `<rect x="10" y="10" width="526" height="345" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.gold}" font-size="14.5" font-weight="900">产出（Faucet）↔ 现金池 ↔ 阶梯水槽（Sink）动态平衡</text>`;
+
+      // Faucets
+      s += `<rect x="26" y="56" width="142" height="176" rx="8" fill="${C.greenBg}" stroke="${C.green}" stroke-width="1.8"/>`;
+      s += `<text x="97" y="80" text-anchor="middle" fill="${C.green}" font-size="13" font-weight="900">产出龙头 Faucet</text>`;
+      ['• 契约赏金', '• 战利品折价卖', '• 探索遗迹宝箱', '• 领地基础税收'].forEach((t, i) => {
+        s += `<text x="38" y="${108 + i * 26}" fill="${C.text}" font-size="11.5">${t}</text>`;
+      });
+
+      s += arrow(168, 144, 206, 144, C.green, 2.5);
+
+      // Player Treasury Pool
+      s += `<rect x="210" y="88" width="128" height="112" rx="10" fill="${C.goldBg}" stroke="${C.gold}" stroke-width="2.2"/>`;
+      s += `<text x="274" y="124" text-anchor="middle" fill="${C.gold}" font-size="13.5" font-weight="900">玩家现金池</text>`;
+      s += `<text x="274" y="148" text-anchor="middle" fill="${C.text}" font-size="11">健康走廊</text>`;
+      s += `<text x="274" y="168" text-anchor="middle" fill="${C.green}" font-size="11.5" font-weight="900">600 ~ 2,400 G</text>`;
+
+      s += arrow(338, 144, 376, 144, C.red, 2.5);
+
+      // Sinks
+      s += `<rect x="380" y="56" width="142" height="176" rx="8" fill="${C.redBg}" stroke="${C.red}" stroke-width="1.8"/>`;
+      s += `<text x="451" y="80" text-anchor="middle" fill="${C.red}" font-size="13" font-weight="900">阶梯水槽 Sink</text>`;
+      ['• 每日粮草/腐败', '• 武器护甲维修', '• 雇佣兵日薪', '• 高阶维护税阶梯'].forEach((t, i) => {
+        s += `<text x="392" y="${108 + i * 26}" fill="${C.text}" font-size="11.5">${t}</text>`;
+      });
+
+      // Anti-Arbitrage Inequality Card
+      s += `<rect x="26" y="250" width="496" height="90" rx="8" fill="${C.card2}" stroke="${C.cyan}" stroke-width="1.8"/>`;
+      s += `<text x="42" y="276" fill="${C.cyan}" font-size="13" font-weight="900">防套利定价铁律（机检不等式 · 禁止无风险原地刷钱）</text>`;
+      s += `<text x="42" y="302" fill="${C.gold}" font-size="11.2" font-weight="900">P_sell(item) &lt; P_buy(item) × (1 + Tax)   且   P_sell(craft) &lt; Σ P_buy(materials)</text>`;
+      s += `<text x="42" y="326" fill="${C.muted}" font-size="11">配套脚本 economy_arbitrage_check.py 自动扫描全商品与配方闭环，发现正套利直接报错</text>`;
+
+      // Right: 60-Day Cashflow Curve Sketch
+      s += `<rect x="552" y="10" width="346" height="345" rx="10" fill="${C.card}" stroke="${C.line}" stroke-width="1.8"/>`;
+      s += `<text x="568" y="36" fill="${C.cyan}" font-size="14" font-weight="900">60 天生存现金流对比示意</text>`;
+      // Chart axes
+      const cx = 576, cy = 60, cw = 298, ch = 200;
+      s += `<rect x="${cx}" y="${cy}" width="${cw}" height="${ch}" rx="6" fill="${C.card2}" stroke="${C.line}" stroke-width="1"/>`;
+      // Target corridor
+      s += `<rect x="${cx + 1}" y="${cy + 90}" width="${cw - 2}" height="56" fill="${C.greenBg}" opacity="0.9"/>`;
+      s += `<text x="${cx + 8}" y="${cy + 106}" fill="${C.green}" font-size="10.5" font-weight="800">健康目标现金流走廊</text>`;
+      // Red runaway inflation path
+      s += `<path d="M ${cx + 8} ${cy + 160} Q ${cx + 120} ${cy + 130} ${cx + 290} ${cy + 18}" fill="none" stroke="${C.red}" stroke-width="2.5" stroke-dasharray="6,4"/>`;
+      // Cyan healthy oscillating path
+      s += `<path d="M ${cx + 8} ${cy + 160} C ${cx + 60} ${cy + 120}, ${cx + 100} ${cy + 145}, ${cx + 150} ${cy + 114} S ${cx + 230} ${cy + 130}, ${cx + 290} ${cy + 108}" fill="none" stroke="${C.cyan}" stroke-width="3"/>`;
+      s += `<text x="${cx + 286}" y="${cy + 34}" text-anchor="end" fill="${C.red}" font-size="10.5" font-weight="900">无水槽/套利崩盘</text>`;
+      s += `<text x="${cx + 286}" y="${cy + 100}" text-anchor="end" fill="${C.cyan}" font-size="10.5" font-weight="900">阶梯水槽健康波动</text>`;
+
+      // Bottom summary notes
+      s += `<text x="568" y="286" fill="${C.text}" font-size="11.5" font-weight="800">• 前期 (D1–D15)：靠粮草衰减制造紧迫感</text>`;
+      s += `<text x="568" y="310" fill="${C.text}" font-size="11.5" font-weight="800">• 中期 (D16–D40)：修甲与日薪消化战利品</text>`;
+      s += `<text x="568" y="334" fill="${C.text}" font-size="11.5" font-weight="800">• 后期 (D41–D60)：领地阶梯维护防通胀</text>`;
+      s += `</svg>`;
+      return header('图 10 · 生存消耗衰减、防套利不等式与中后期阶梯金币水槽', '用数学不等式堵死套利刷钱，用阶梯维护费与资源腐败维持 60 天经济张力') + s;
+    },
+
+    /* ==================== FIG 11 ==================== */
+    fig11() {
+      let s = `<svg viewBox="0 0 908 365">`;
+      // Left: Tile-by-Tile Building + Off-screen Same-Source Sim
+      s += `<rect x="10" y="10" width="440" height="345" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.gold}" font-size="14" font-weight="900">逐格实体建造 × 同源离屏攻防推演</text>`;
+
+      s += `<rect x="24" y="52" width="412" height="122" rx="8" fill="${C.card2}" stroke="${C.line}" stroke-width="1.4"/>`;
+      s += `<text x="38" y="74" fill="${C.cyan}" font-size="12.5" font-weight="900">① 逐格实体建造（每一块墙/塔都是真实碰撞与血量实体）</text>`;
+      s += `<text x="38" y="96" fill="${C.text}" font-size="11.2">• 禁止纯 UI 数值贴图升级领地；放下的城墙直接改写战斗地形</text>`;
+      s += `<text x="38" y="117" fill="${C.text}" font-size="11.2">• 建筑损毁留存残骸与维修工单，衔接经济水槽</text>`;
+      s += `<text x="38" y="138" fill="${C.muted}" font-size="11">• 同一份 TileMap 数据同时服务「在场实打」与「离屏推演」</text>`;
+      s += `<text x="38" y="159" fill="${C.green}" font-size="11" font-weight="800">✓ 玩家修的每一段缺口与箭塔，离屏防守时照样生效</text>`;
+
+      s += arrow(230, 174, 230, 202, C.gold, 2.2);
+
+      s += `<rect x="24" y="204" width="412" height="136" rx="8" fill="${C.greenBg}" stroke="${C.green}" stroke-width="1.8"/>`;
+      s += `<text x="38" y="228" fill="${C.green}" font-size="12.5" font-weight="900">② 同源离屏攻防（Shared Combat Kernel）</text>`;
+      s += `<rect x="38" y="242" width="176" height="54" rx="6" fill="${C.card}" stroke="${C.cyan}" stroke-width="1.4"/>`;
+      s += `<text x="126" y="264" text-anchor="middle" fill="${C.cyan}" font-size="11.5" font-weight="900">在场实机战斗</text>`;
+      s += `<text x="126" y="284" text-anchor="middle" fill="${C.muted}" font-size="10.5">渲染 + 动画 + Kernel</text>`;
+
+      s += `<rect x="246" y="242" width="176" height="54" rx="6" fill="${C.card}" stroke="${C.purple}" stroke-width="1.4"/>`;
+      s += `<text x="334" y="264" text-anchor="middle" fill="${C.purple}" font-size="11.5" font-weight="900">离屏自动推演</text>`;
+      s += `<text x="334" y="284" text-anchor="middle" fill="${C.muted}" font-size="10.5">无头快进 + 同源 Kernel</text>`;
+
+      s += `<text x="230" y="322" text-anchor="middle" fill="${C.green}" font-size="11.5" font-weight="900">严禁双套公式导致「在场必胜、离屏暴毙」</text>`;
+
+      // Right: Narrative Event Cooldown & Failure-Forward World Web
+      s += `<rect x="466" y="10" width="432" height="345" rx="10" fill="${C.card}" stroke="${C.purple}" stroke-width="2"/>`;
+      s += `<text x="482" y="36" fill="${C.purple}" font-size="14" font-weight="900">事件冷却节拍 × 失败演进叙事世界网</text>`;
+
+      s += `<rect x="482" y="54" width="400" height="84" rx="8" fill="${C.purpleBg}" stroke="${C.purple}" stroke-width="1.6"/>`;
+      s += `<text x="496" y="76" fill="${C.purple}" font-size="12.5" font-weight="900">事件导演冷却器（Event Pacing Director）</text>`;
+      s += `<text x="496" y="98" fill="${C.text}" font-size="11.2">• 大地图+场景日合计 ≤ 1 次 · 间隔 ≥ 12h · 连 2 天负面强制非负面</text>`;
+      s += `<text x="496" y="119" fill="${C.text}" font-size="11.2">• 禁止「连环坏消息轰炸」，高压后自动插入喘息/奖励窗口</text>`;
+
+      // Failure-Forward Branching Web
+      s += `<rect x="482" y="156" width="400" height="184" rx="8" fill="${C.card2}" stroke="${C.line}" stroke-width="1.4"/>`;
+      s += `<text x="496" y="180" fill="${C.gold}" font-size="12.5" font-weight="900">失败演进状态网（Fail-Forward · 失败不弹 Game Over）</text>`;
+
+      s += `<rect x="496" y="196" width="116" height="44" rx="6" fill="${C.card}" stroke="${C.cyan}" stroke-width="1.5"/>`;
+      s += `<text x="554" y="216" text-anchor="middle" fill="${C.cyan}" font-size="11" font-weight="900">护送商队任务</text>`;
+      s += `<text x="554" y="232" text-anchor="middle" fill="${C.muted}" font-size="10">危机触发</text>`;
+
+      s += arrow(612, 208, 668, 198, C.green, 2);
+      s += arrow(612, 228, 668, 266, C.red, 2);
+
+      s += `<rect x="672" y="180" width="196" height="44" rx="6" fill="${C.greenBg}" stroke="${C.green}" stroke-width="1.4"/>`;
+      s += `<text x="684" y="199" fill="${C.green}" font-size="11" font-weight="900">成功 → 商路繁荣 / 价格优惠</text>`;
+      s += `<text x="684" y="215" fill="${C.text}" font-size="10">解锁稀有装备进货线</text>`;
+
+      s += `<rect x="672" y="246" width="196" height="58" rx="6" fill="${C.redBg}" stroke="${C.red}" stroke-width="1.4"/>`;
+      s += `<text x="684" y="266" fill="${C.red}" font-size="11" font-weight="900">失败 → 匪帮做大 / 城镇涨价</text>`;
+      s += `<text x="684" y="283" fill="${C.text}" font-size="10">演化出「清剿山寨悬赏」新支线</text>`;
+      s += `<text x="684" y="297" fill="${C.gold}" font-size="10" font-weight="800">世界继续演进，绝不强制读档</text>`;
+
+      s += `<text x="496" y="328" fill="${C.muted}" font-size="10.8">配套脚本 event_pacing_auditor.py 自动审计冷却违例与死胡同任务</text>`;
+      s += `</svg>`;
+      return header('图 11 · 逐格实体建造、同源离屏攻防与失败演进叙事网', '把建筑实操、离屏推演与叙事后果统一到可审计的世界状态机，消灭黑盒与任务死路') + s;
+    },
+
+    /* ==================== FIG 12 ==================== */
+    fig12() {
+      let s = `<svg viewBox="0 0 908 380">`;
+      // Top: Single-Version Regression Pipeline
+      s += `<rect x="10" y="10" width="888" height="128" rx="10" fill="${C.card}" stroke="${C.cyan}" stroke-width="2"/>`;
+      s += `<text x="26" y="36" fill="${C.cyan}" font-size="14.5" font-weight="900">单版本研发回归流水线（现行规则 GDD 为唯一真源 · 严禁代码与文档分叉）</text>`;
+
+      const pipe = [
+        ['1. 更新现行 GDD', '改规则先改单真源\n删除过时历史草稿', C.cyan],
+        ['2. 落地代码实现', '遵循双流RNG与拆项\n禁止新增硬禁止', C.gold],
+        ['3. 自动化回归套件', '8 个审计脚本全绿\n同种子回放 0 漂移', C.green],
+        ['4. 方案 A 4.5 门禁', 'D1–D12 打分 + 美术闸\n不达标直接打回', C.red],
+      ];
+      pipe.forEach(([h, d, col], i) => {
+        const x = 24 + i * 220;
+        s += `<rect x="${x}" y="52" width="198" height="72" rx="7" fill="${C.card2}" stroke="${col}" stroke-width="1.8"/>`;
+        s += `<text x="${x + 12}" y="74" fill="${col}" font-size="12.5" font-weight="900">${h}</text>`;
+        d.split('\n').forEach((ln, li) => {
+          s += `<text x="${x + 12}" y="${95 + li * 17}" fill="${C.text}" font-size="11">${ln}</text>`;
+        });
+        if (i < 3) s += arrow(x + 200, 88, x + 218, 88, C.text, 2.2);
+      });
+
+      // Bottom: Plan A D1-D12 Rubric + Art Gate
+      s += `<rect x="10" y="156" width="888" height="214" rx="10" fill="${C.card}" stroke="${C.gold}" stroke-width="2.2"/>`;
+      s += `<text x="26" y="182" fill="${C.gold}" font-size="14" font-weight="900">D1–D12 方案 A 十三维加权评测（总分 ≥ 4.50 且 D11A ≥ 4.2 须真人校准方可正式发售）</text>`;
+
+      const groups = [
+        ['美术组 · 权重 38%（美术闸门前置）', C.gold, C.goldBg, [
+          'D11A 美术品质 (30% · 主观 Bot ≤4.0)',
+          'A1–A6 概念四项均 ≥ 4.0 方可开工',
+          'D3 打击感/反馈 (8% · 主观 Bot ≤4.0)',
+          '实机较概念掉分 ≥0.5 判实现掉色 P1',
+        ], '底线：D11A ≥4.2 发售 / ≥4.0 Demo'],
+        ['玩法组 · 权重 30%', C.cyan, C.cyanBg, [
+          'D1 上手与前30秒钩子 (6%)',
+          'D5 挑战与紧张 (6%) · D6 决策深度 (6%)',
+          'D7 内容多样性 (5%) · D8 构筑选择 (4%)',
+          'D9 节奏与时长 (3%)',
+        ], 'S2 发售：玩法组小计 ≥4.4 · 全维 ≥4.0'],
+        ['体验技术组 · 权重 32%', C.purple, C.purpleBg, [
+          'D12 稳定与技术 (10% · 0 报错否决)',
+          'D2 操控响应 (6%) · D4 预警可读 (5%)',
+          'D10 长期动机 (6% · 主观 Bot ≤4.0)',
+          'D11B 声音与题材文字 (5% · 主观 ≤4.0)',
+        ], '主观49% AI≤4.0(上限4.51) · 须真人'],
+      ];
+      groups.forEach(([h, col, bg, items, foot], i) => {
+        const x = 24 + i * 292;
+        s += `<rect x="${x}" y="196" width="278" height="160" rx="8" fill="${bg}" stroke="${col}" stroke-width="1.8"/>`;
+        s += `<text x="${x + 12}" y="220" fill="${col}" font-size="12.5" font-weight="900">${h}</text>`;
+        items.forEach((it, idx) => {
+          s += `<text x="${x + 12}" y="${244 + idx * 19}" fill="${C.text}" font-size="10.8" font-weight="700">• ${it}</text>`;
+        });
+        s += `<rect x="${x + 10}" y="324" width="258" height="24" rx="4" fill="${C.card}" stroke="${col}" stroke-width="1"/>`;
+        s += `<text x="${x + 139}" y="340" text-anchor="middle" fill="${col}" font-size="10.2" font-weight="900">${foot}</text>`;
+      });
+      s += `</svg>`;
+      return header('图 12 · 单版本研发回归流水线、现行 GDD 与方案 A 4.5 分门禁', '用可机检回归脚本 + 美术 38% 硬闸门守护每个迭代版本的品质底线') + s;
+    },
+  };
+
+  const renderFn = builders[figId] || builders.fig01;
+  document.getElementById('fig').innerHTML = renderFn();
+  window.FIG_READY = true;
+})();
+</script>
+</body>
+</html>

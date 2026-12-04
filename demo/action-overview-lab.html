@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>《动作经验概述》Three.js 斜 45° 像素五阶段动作调校台 · Game Dev Guide</title>
+<title>《动作经验概述》纯 2D 像素斜 45° 五阶段动作调校台 · Game Dev Guide</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230d111e'/%3E%3Cpath d='M3 12L12 3M9 3h4v4' stroke='%23f4c867' stroke-width='1.8' fill='none'/%3E%3Ccircle cx='5' cy='11' r='1.6' fill='%235ce1e6'/%3E%3C/svg%3E" />
 <style>
   :root {
@@ -58,7 +58,20 @@
   }
   .seg-btn.active { border-color:var(--gold); color:var(--gold); }
 
-  canvas#stage {
+  .stage-wrap { display:block; }
+  .stage-wrap.compare { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .pane { position:relative; display:flex; flex-direction:column; gap:4px; }
+  .pane-off { display:none; }
+  .stage-wrap.compare .pane-off { display:flex; }
+  .pane-cap {
+    display:none; font-size:11px; font-weight:800; padding:3px 7px; border-radius:5px;
+    background:var(--panel2); border:1px solid var(--line);
+  }
+  .stage-wrap.compare .pane-cap { display:block; }
+  .pane-cap.bad { color:var(--red); border-color:#5a2a36; }
+  .pane-cap.good { color:var(--green); border-color:#26563b; }
+
+  canvas#stage, canvas#stageOff {
     display:block; width:100%; height:auto; border-radius:6px; border:1.5px solid var(--line);
     background:#0c0f1a; image-rendering:pixelated; image-rendering:crisp-edges;
   }
@@ -109,7 +122,7 @@
 <body>
 <header>
   <div>
-    <h1>《动作经验概述》Three.js 斜 45° 像素五阶段动作调校台 <small>384×216 法线深度 1px 描边 × 21 关节两骨 IK × 脚→腰→手动力链</small></h1>
+    <h1>《动作经验概述》纯 2D 像素斜 45° 五阶段动作调校台 <small>288×162 纯软件帧缓冲 4× 放大 × 1px 外轮廓 × 脚→腰→手动力链</small></h1>
     <div class="links">
       <a class="nav-pill" href="./gamedev-lab.html">🏰 战棋·领地 2D 台</a>
       <a class="nav-pill" href="./action-fantasy-lab.html">⚔️ 怪猎巨剑 2D 台</a>
@@ -118,13 +131,14 @@
       <a class="nav-pill" href="./action-wicked-light.html">🗡️ 恶意不息·双匕</a>
       <a class="nav-pill" href="./action-wicked-medium.html">🛡️ 恶意不息·剑盾</a>
       <a class="nav-pill" href="./action-wicked-heavy.html">🔨 恶意不息·巨锤</a>
-      <a class="nav-pill cur" href="./action-overview-lab.html">🎯 动作概述 3D转像素台</a>
+      <a class="nav-pill cur" href="./action-overview-lab.html">🎯 动作总纲·2D像素台</a>
     </div>
   </div>
   <div class="h-ctrls">
     <button class="pill-btn on" id="btnAuto">▶ 自动演武: 开</button>
     <button class="pill-btn" id="btnSlow">🐢 0.25× 慢放: 关</button>
     <button class="pill-btn" id="btnStep1">+1f 单帧步进</button>
+    <button class="pill-btn" id="btnCompare">⚖ 双屏对比: 关</button>
     <button class="pill-btn on" id="btnHitfeel">💥 打击感: 开</button>
     <button class="pill-btn" id="btnMute">🔇 音效: 关</button>
     <button class="pill-btn" id="btnReset">↺ 重置</button>
@@ -135,7 +149,7 @@
   <section class="stage-card">
     <div class="stage-top">
       <div class="stage-title">
-        🎯 实时 3D-to-Pixel 正交斜 45° 偏侧面舞台（1152×648 = 384×216 × 3）
+        🎯 纯 2D 像素正交斜 45° 偏侧面舞台（1152×648 = 288×162 × 4）
         <span class="mode-badge" id="modeBadge">自动演武中 · 按任意键/按钮接管</span>
       </div>
       <div class="view-bar">
@@ -145,7 +159,16 @@
       </div>
     </div>
 
-    <canvas id="stage" width="1152" height="648"></canvas>
+    <div class="stage-wrap" id="stageWrap">
+      <div class="pane pane-off">
+        <div class="pane-cap bad">✗ 反例 OFF（只动胳膊匀速挥击 · 零腰胯动力链 · 零顿帧刀光）</div>
+        <canvas id="stageOff" width="576" height="324"></canvas>
+      </div>
+      <div class="pane">
+        <div class="pane-cap good">✓ 正例 ON（脚→腰→手动力链 · P1–P5 重量惯性 · 七通道打击感）</div>
+        <canvas id="stage" width="1152" height="648"></canvas>
+      </div>
+    </div>
 
     <div class="p5-box">
       <div class="p5-head">
@@ -274,9 +297,10 @@
         </div>
       </div>
       <div class="card">
-        <h2>武器偏斜 7向 + 技巧/力量对抗 + 偏斜反击(跳P1)</h2>
+        <h2>武器偏斜 7向 + 技巧/力量对抗 + 偏斜反击(跳P1) / B2 互偏对拆</h2>
         <div class="btn-grid">
-          <button class="act-btn" data-spec='{"kind":"parry_counter_demo","dir":"left"}'>⚡ 偏斜反击(跳P1直入P2)</button>
+          <button class="act-btn" data-spec='{"kind":"parry_counter_demo","dir":"left"}'>⚡ 偏斜反击(B1必中跳P1)</button>
+          <button class="act-btn" data-spec='{"kind":"parry_b2_duel_demo","dir":"left"}'>⚔️ 偏斜反击 vs 对手 B2 偏斜反化解互拆</button>
           <button class="act-btn" data-spec='{"kind":"deflect","dir":"up_left","withEnemyAttack":true,"enemyDir":"up_left","enemySkill":40}'>左上偏斜化解</button>
           <button class="act-btn" data-spec='{"kind":"deflect","dir":"right","withEnemyAttack":true,"enemyDir":"right","enemySkill":75,"enemyPower":45}'>技巧压制→进D3硬直</button>
           <button class="act-btn" data-spec='{"kind":"deflect","dir":"left","withEnemyAttack":true,"enemyDir":"left","enemySkill":85,"enemyPower":95}'>巨力碾压→无防备受击</button>
@@ -299,9 +323,8 @@
   </aside>
 </main>
 
-<script src="./vendor/three.min.js"></script>
 <script src="./engine/pixel_action_core.js"></script>
-<script src="./engine/three_pixel_rig.js"></script>
+<script src="./engine/pixel_overview_stage.js"></script>
 <script src="./engine/action_overview_sim.js"></script>
 </body>
 </html>

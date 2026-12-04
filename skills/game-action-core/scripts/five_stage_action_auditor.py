@@ -7,8 +7,9 @@ Statically audits a 60fps action specification JSON against all 14 core rules:
 3. FIVE_STAGE_LIFECYCLE_VIOLATION (P0): Missing P1..P5, cancelable P4 inertia lock, or heavy P5 allowing normal attacks.
 4. KINETIC_CHAIN_ARM_ONLY (P0): P3 release missing foot -> hip -> lumbar -> shoulder -> wrist propagation.
 5. DIRECTION_END_AND_THRUST_VIOLATION (P0): 7-slash diagonal end mismatch, top slash P4 < 1.25x, or thrust not swapping side.
-6. DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION (P0): Illegal G1/G3/D2/D4/B2/E1/E2(AOE)/E4/Unguarded-Hit rules.
+6. DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION (P0): Illegal G1/G3/D2/D4/B1-B2 mutual re-deflect/E1/E2(AOE)/E4/Unguarded-Hit rules.
 7. HITSTOP_AND_VFX_GUARDRAIL_VIOLATION (P0): Rolling hitstop > 18f/60f, knockback during hitstop, VFX > 10%, or fullscreen flash.
+8. PIXEL_PIPELINE_GUARDRAIL_VIOLATION (P0): Non-2D-pixel render pipeline (legacy mesh/GPU scene pipeline), blurry smoothing, or missing 1px outline.
 
 Zero external dependencies (Python 3.9+ stdlib only).
 """
@@ -172,6 +173,10 @@ def audit_spec(data: Dict[str, Any]) -> Dict[str, Any]:
         b2_allowed = set(rules.get("b2_allowed_cancels", []))
         if b2_allowed != {"deflect"}:
             findings.append(AuditFinding("DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION", "P0", "deflected.B2", f"被化解 B2 恢复派生错误：{sorted(b2_allowed)}", "B2 禁闪避禁防御，唯可接偏斜自救"))
+        if "b1_deflect_counter_guaranteed" in rules and not bool(rules["b1_deflect_counter_guaranteed"]):
+            findings.append(AuditFinding("DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION", "P0", "deflected.B1_counter", "对手在被化解 B1 硬直期未被偏斜反击必中", "对手尚在 B1 踉跄硬直时，跳过 P1 的偏斜反击应必中"))
+        if "b2_allows_redeflect_counter" in rules and not bool(rules["b2_allows_redeflect_counter"]):
+            findings.append(AuditFinding("DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION", "P0", "deflected.B2_mutual", "对手在 B2 恢复期无法用偏斜反化解我方反击", "开放 B2 偏斜自救，实现双方高手连续互偏对拆"))
 
         if bool(rules.get("e1_invulnerable", False)) or not bool(rules.get("e2_aoe_penetrates", False)):
             findings.append(AuditFinding("DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION", "P0", "dodge.E1_E2", "闪避 E1 误设无敌或 E2 屏蔽了火球术/闪电链等范围效果 AOE", "E1 非无敌被打进无防备受击；E2 仅避物理攻击，AOE 照常命中"))
@@ -191,6 +196,23 @@ def audit_spec(data: Dict[str, Any]) -> Dict[str, Any]:
             findings.append(AuditFinding("HITSTOP_AND_VFX_GUARDRAIL_VIOLATION", "P0", "hitfeel.knockback", "击退与顿帧同步位移", "击退必须严格在顿帧结束后的第一帧释放"))
         if float(hf.get("vfx_screen_coverage_pct", 0.0)) > 10.0 or bool(hf.get("fullscreen_white_flash", False)):
             findings.append(AuditFinding("HITSTOP_AND_VFX_GUARDRAIL_VIOLATION", "P0", "hitfeel.vfx", "特效屏占比 > 10% 或启用了全屏白闪", "高亮 VFX <= 10% 屏占比，零全屏白闪，采用局部 1–2f 闪白与 Bayer 半透刀轨"))
+
+    # 8. Pure 2D pixel software pipeline guardrail (ban 3D/Three.js/.glb/.gltf drift)
+    render = data.get("render", {})
+    if render:
+        pipe = str(render.get("pipeline", "software_2d_pixel")).lower()
+        if any(tok in pipe for tok in ("three", "webgl", "3d", "glb", "gltf")) or bool(render.get("uses_external_glb", False)):
+            findings.append(AuditFinding(
+                "PIXEL_PIPELINE_GUARDRAIL_VIOLATION", "P0", "render.pipeline",
+                f"渲染管线违背纯 2D 像素定位（pipeline='{pipe}', uses_external_glb={render.get('uses_external_glb')}）",
+                "统一采用纯软件 2D 像素帧缓冲（如 288x162 整数 4x 放大 + Mask 3 阶明暗与 1px 外轮廓）",
+            ))
+        if bool(render.get("image_smoothing_enabled", False)) or ("has_pixel_outline" in render and not bool(render["has_pixel_outline"])):
+            findings.append(AuditFinding(
+                "PIXEL_PIPELINE_GUARDRAIL_VIOLATION", "P0", "render.pixel_crispness",
+                "未关闭像素平滑或缺少 1px 外轮廓，导致像素画面模糊糊边",
+                "强制 imageSmoothingEnabled=false，并开启 1px 深色外轮廓与前景肢体内部分离暗边",
+            ))
 
     p0 = sum(1 for f in findings if f.severity == "P0")
     p1 = sum(1 for f in findings if f.severity == "P1")
@@ -231,12 +253,17 @@ def build_compliant_sample() -> Dict[str, Any]:
             "deflect_directions": 7, "deflect_counter_skips_p1": True, "deflect_crush_enters_unguarded": True,
             "d4_allowed_cancels": ["dodge", "deflect"],
             "b2_allowed_cancels": ["deflect"],
+            "b1_deflect_counter_guaranteed": True, "b2_allows_redeflect_counter": True,
             "e1_invulnerable": False, "e2_aoe_penetrates": True, "e4_allowed_cancels": ["deflect", "attack_light"],
             "unguarded_stagger_steps": 2, "unguarded_rehit_resets": True,
         },
         "hitfeel": {
             "rolling_1s_hitstop_frames": 16, "knockback_during_hitstop": False,
             "vfx_screen_coverage_pct": 7.5, "fullscreen_white_flash": False,
+        },
+        "render": {
+            "pipeline": "software_2d_pixel", "uses_external_glb": False,
+            "image_smoothing_enabled": False, "has_pixel_outline": True,
         },
     }
 
@@ -263,12 +290,17 @@ def build_defective_sample() -> Dict[str, Any]:
             "deflect_directions": 3, "deflect_counter_skips_p1": False, "deflect_crush_enters_unguarded": False,
             "d4_allowed_cancels": ["guard"],
             "b2_allowed_cancels": ["dodge"],
+            "b1_deflect_counter_guaranteed": False, "b2_allows_redeflect_counter": False,
             "e1_invulnerable": True, "e2_aoe_penetrates": False, "e4_allowed_cancels": ["attack_heavy", "guard"],
             "unguarded_stagger_steps": 1, "unguarded_rehit_resets": False,
         },
         "hitfeel": {
             "rolling_1s_hitstop_frames": 30, "knockback_during_hitstop": True,
             "vfx_screen_coverage_pct": 25.0, "fullscreen_white_flash": True,
+        },
+        "render": {
+            "pipeline": "legacy_mesh_render", "uses_external_glb": True,
+            "image_smoothing_enabled": True, "has_pixel_outline": False,
         },
     }
 
@@ -285,6 +317,7 @@ def run_self_test() -> Dict[str, Any]:
         "DIRECTION_END_AND_THRUST_VIOLATION",
         "DEFENSE_DEFLECT_DODGE_DERIVATION_VIOLATION",
         "HITSTOP_AND_VFX_GUARDRAIL_VIOLATION",
+        "PIXEL_PIPELINE_GUARDRAIL_VIOLATION",
     }
     passed = ok_res["status"] == "PASS" and len(ok_res["findings"]) == 0 and expected_codes.issubset(bad_codes)
     return {
@@ -302,7 +335,7 @@ def render_markdown(report: Dict[str, Any], is_self_test: bool) -> str:
             f"# five_stage_action_auditor 自测报告（{report['self_test']}）\n\n"
             f"- 合规五阶段动力学规范检出问题：**{report['compliant_findings']}**（期望 `0`）\n"
             f"- 缺陷样例检出问题：**{report['defective_findings']}**\n"
-            f"- 已命中缺陷码（7/7）：`{', '.join(report['defective_codes_detected'])}`\n"
+            f"- 已命中缺陷码（8/8）：`{', '.join(report['defective_codes_detected'])}`\n"
         )
     lines = [
         f"# 五阶段动作动力学审计报告（{report['status']}）",

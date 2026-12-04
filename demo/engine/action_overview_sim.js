@@ -22,12 +22,11 @@
 (function (root) {
   'use strict';
 
-  const THREE = root.THREE;
-  const Rig = root.ThreePixelRig;
+  const StageNS = root.PixelOverviewStage;
   const Core = root.PixelActionCore;
-  if (!THREE || !Rig || !Core) throw new Error('action_overview_sim.js 需要先加载 three.min.js、pixel_action_core.js 与 three_pixel_rig.js');
+  if (!StageNS || !Core) throw new Error('action_overview_sim.js 需要先加载 pixel_action_core.js 与 pixel_overview_stage.js');
 
-  const { PixelStage, WEAPONS, VIEW_PRESETS, clamp, lerp, lerpAngle } = Rig;
+  const { PixelOverviewStage, WEAPONS, VIEW_PRESETS, clamp, lerp, lerpAngle } = StageNS;
   const { PixelAudio } = Core;
 
   const SLASH_DIRS = {
@@ -98,6 +97,7 @@
       kind, dirKey, p1, p2, p3, p4, p5,
       total: p1 + p2 + p3 + p4 + p5,
       stancePenalty,
+      stanceShift: stancePenalty > 0,
       skipP1: !!skipP1,
       isHeavy,
       isThrust,
@@ -156,7 +156,8 @@
 
   class ActionOverviewSim {
     constructor(canvas, onUiSync) {
-      this.stage = new PixelStage(canvas);
+      const offCanvas = root.document ? root.document.getElementById('stageOff') : null;
+      this.stage = new PixelOverviewStage(canvas, offCanvas);
       this.audio = new PixelAudio();
       this.audio.setMuted(true);
       this.onUiSync = onUiSync || (() => {});
@@ -168,6 +169,10 @@
       this.compare = false;
       this.inertiaScale = 1.0;
       this.hitstopScale = 1.0;
+      this.lockNotice = '';
+      this.lockNoticeT = 0;
+      this.pendingCounterAfterDeflect = false;
+      this.pendingB2MutualDuel = false;
 
       this.frame = 0;
       this.hitstop = 0;
@@ -213,15 +218,15 @@
       this.enemy.forceLevel = eForce;
       this.syncStanceFeet(this.enemy);
 
-      this.stage.playerRig.setWeapon(this.player.weaponId);
-      this.stage.enemyRig.setWeapon(this.enemy.weaponId);
-      this.stage.playerTrail.clear();
-      this.stage.enemyTrail.clear();
-      this.stage.vfx.clear();
+      this.stage.clearVfx();
+      this.lockNotice = '';
+      this.lockNoticeT = 0;
+      this.pendingCounterAfterDeflect = false;
+      this.pendingB2MutualDuel = false;
 
       this.autoTimer = 0;
       this.autoIdx = 0;
-      this.logEvent('调校台已重置 · 已加载《动作经验概述》14项核心规则与 21 关节两骨 IK 骨架');
+      this.logEvent('调校台已重置 · 已加载《动作经验概述》14项核心规则与纯 2D 分层像素双骨 IK 骨架');
       this._renderNow(1 / 60);
     }
 
@@ -257,8 +262,34 @@
     setWeapon(id) {
       if (!WEAPONS[id]) return;
       this.player.weaponId = id;
-      this.stage.playerRig.setWeapon(id);
       this.logEvent(`切换武器：${WEAPONS[id].name}（重量 ${WEAPONS[id].weight}× · 触达 ${WEAPONS[id].reach.toFixed(2)}m）`);
+    }
+
+    setCompare(on) {
+      this.compare = !!on;
+      this.stage.compare = this.compare;
+      const doc = root.document;
+      if (doc) {
+        const wrap = doc.getElementById('stageWrap');
+        const cMain = doc.getElementById('stage');
+        const cOff = doc.getElementById('stageOff');
+        if (wrap) wrap.classList.toggle('compare', this.compare);
+        if (cMain) {
+          cMain.width = this.compare ? 576 : 1152;
+          cMain.height = this.compare ? 324 : 648;
+        }
+        if (cOff && this.compare) {
+          cOff.width = 576;
+          cOff.height = 324;
+        }
+        const btn = doc.getElementById('btnCompare');
+        if (btn) {
+          btn.classList.toggle('on', this.compare);
+          btn.textContent = this.compare ? '⚖ 双屏对比: 开' : '⚖ 双屏对比: 关';
+        }
+      }
+      this.logEvent(this.compare ? '开启双屏对比：左屏 OFF（只动胳膊线性挥砍）vs 右屏 ON（五阶段动力链）' : '切回单屏 4× 像素实战画布 (1152×648)');
+      this._renderNow(1 / 60);
     }
 
     setStance(leadFoot, guardStance) {
@@ -332,15 +363,24 @@
         if (p.state === 'attack' && p.spec) {
           const s = p.spec;
           const t = p.stateT;
-          const p4End = s.p1 + s.p2 + s.p3 + s.p4;
+          const p3End = s.p1 + s.p2 + s.p3;
+          const p4End = p3End + s.p4;
           if (t < p4End) {
             // P1..P4 阶段：必杀也不可取消 P4 惯性硬直，进入 12f 输入缓冲！
             this.inputBuffer.push({ f: this.frame, kind: 'attack', opts: o });
+            if (t >= p3End) {
+              this.lockNotice = '[P4 惯性硬锁·禁取消]';
+              this.lockNoticeT = 42;
+              this.stage.spawnTag([p.x, 2.05, p.z], 'P4 LOCKED', '#ff6b7a');
+            }
             this.logEvent(`P1–P4 不可取消！输入已进 12f 缓冲 (${atkKind})`);
             return;
           }
           // P5 硬直恢复阶段
           if (s.isHeavy && atkKind !== 'ultimate') {
+            this.lockNotice = '[重攻 P5 禁普攻·仅 U 必杀可取消]';
+            this.lockNoticeT = 42;
+            this.stage.spawnTag([p.x, 2.05, p.z], 'ONLY U-ULT', '#ff9c47');
             this.logEvent('重攻 P5 硬直恢复禁止接普通攻击（仅必杀大招可强行取消 P5）');
             this.inputBuffer.push({ f: this.frame, kind: 'attack', opts: o });
             return;
@@ -394,6 +434,13 @@
 
       if (kind === 'dodge') {
         const dd = o.dir || 'back_left';
+        if (p.state === 'attack' && p.spec && p.stateT < p.spec.p1 + p.spec.p2 + p.spec.p3 + p.spec.p4) {
+          this.lockNotice = '[P4 惯性硬锁·禁取消]';
+          this.lockNoticeT = 42;
+          this.stage.spawnTag([p.x, 2.05, p.z], 'P4 LOCKED', '#ff6b7a');
+          this.logEvent('P1–P4 惯性期间禁止闪避取消！');
+          return;
+        }
         if (p.state === 'stagger_parried') {
           this.logEvent('被化解期间 B1/B2 禁止闪避与防御（唯可偏斜自救！）');
           return;
@@ -411,10 +458,10 @@
       if (kind === 'enemy_aoe') {
         const aoeType = o.aoeType || 'fireball'; // fireball | lightning
         if (aoeType === 'fireball') {
-          this.stage.vfx.spawnFireball(e.x, e.z, p.x, p.z);
+          this.stage.spawnFireball(e.x, e.z, p.x, p.z);
           this.logEvent('陪练施放【火球术 AOE】！（E2 无敌闪避物理，但范围效果照常命中！）');
         } else {
-          this.stage.vfx.spawnLightning(new THREE.Vector3(e.x, 1.2, e.z), new THREE.Vector3(p.x, 1.0, p.z));
+          this.stage.spawnLightning([e.x, 1.2, e.z], [p.x, 1.0, p.z]);
           this._applyAoeHit(p.x, p.z, 2.0);
           this.logEvent('陪练施放【闪电链 AOE】！（E2 无敌闪避无法豁免范围效果）');
         }
@@ -434,6 +481,19 @@
         this.triggerSpec('deflect', { dir: o.dir || 'left', withEnemyAttack: true, enemyPower: 40, enemySkill: 35 });
         e.stateT = 5; // 敌刃已在半途，于玩家 D2 中段撞击触发偏斜！
         this.pendingCounterAfterDeflect = true;
+        this.pendingB2MutualDuel = false;
+        return;
+      }
+
+      if (kind === 'parry_b2_duel_demo') {
+        // 高手互偏对拆：玩家偏斜跳 P1 直出重压反击 → 对手于 B2 恢复期按偏斜反化解！
+        p.x = -0.82; p.z = 0; p.yaw = 0; this.syncStanceFeet(p);
+        e.x = 0.82; e.z = 0; e.yaw = Math.PI; this.syncStanceFeet(e);
+        this.triggerSpec('deflect', { dir: o.dir || 'left', withEnemyAttack: true, enemyPower: 40, enemySkill: 45 });
+        e.stateT = 5;
+        this.pendingCounterAfterDeflect = true;
+        this.pendingB2MutualDuel = true;
+        this.logEvent('⚔️ 开启 B2 互偏对拆演练：我方偏斜跳 P1 反击 → 敌方在 B2 恢复期强行偏斜自救！');
         return;
       }
 
@@ -454,8 +514,11 @@
       if (a === this.player) {
         a.yaw = Math.atan2(-(this.enemy.z - a.z), this.enemy.x - a.x);
       }
+      if (spec.stanceShift && a === this.player) {
+        this.stage.spawnTag([a.x, 2.02, a.z], 'STANCE SHIFT', '#5ce1e6');
+      }
       const dirLabel = spec.isThrust ? (atkKind === 'thrust_left' ? '左侧突刺' : '右侧突刺') : (SLASH_DIRS[dirKey] ? SLASH_DIRS[dirKey].label : dirKey);
-      this.logEvent(`7. 五阶段攻击【${dirLabel}】${skipP1 ? '⚡跳过P1直入P2!' : ''} (P1:${spec.p1} P2:${spec.p2} P3:${spec.p3} P4:${spec.p4} P5:${spec.p5})`);
+      this.logEvent(`7. 五阶段攻击【${dirLabel}】${skipP1 ? '⚡跳过P1直入P2!' : ''}${spec.stanceShift ? ' [逆架变架+' + spec.stancePenalty + 'f]' : ''} (P1:${spec.p1} P2:${spec.p2} P3:${spec.p3} P4:${spec.p4} P5:${spec.p5})`);
     }
 
     _spawnEnemyAttackForGuardTest(dir3, crush) {
@@ -540,6 +603,11 @@
         a.squashY = clamp(a.squashY + a.squashV, 0.80, 1.20);
       }
 
+      if (this.lockNoticeT > 0) {
+        this.lockNoticeT--;
+        if (this.lockNoticeT === 0) this.lockNotice = '';
+      }
+
       if (frozen) {
         this.hitstop--;
         if (this.hitstop === 0 && this.pendingKb) {
@@ -549,9 +617,7 @@
           kb.target.vz += kb.vz;
         }
         // 顿帧不冻粒子/火球/披风！
-        this.stage.playerTrail.decay(1 / 60 * 0.25);
-        this.stage.enemyTrail.decay(1 / 60 * 0.25);
-        this.stage.vfx.update(1 / 60 * 0.25);
+        this.stage.updateVfx(1 / 60, true, (fx, fz, rad) => this._applyAoeHit(fx, fz, rad));
         return;
       }
 
@@ -559,9 +625,7 @@
       this._updateActor(this.enemy, this.player);
       this._separateActors();
 
-      this.stage.playerTrail.decay(1 / 60);
-      this.stage.enemyTrail.decay(1 / 60);
-      this.stage.vfx.update(1 / 60, (fx, fz, rad) => this._applyAoeHit(fx, fz, rad));
+      this.stage.updateVfx(1 / 60, false, (fx, fz, rad) => this._applyAoeHit(fx, fz, rad));
 
       // 记录偏航角历史供波形图显示
       const degYaw = ((this.player.yaw * 180 / Math.PI) % 360 + 360) % 360;
@@ -655,9 +719,9 @@
             const delta = Math.min(a.turnStepDeg, a.turnTotalDeg - a.turnAppliedDeg);
             a.turnAppliedDeg += delta;
             a.yaw += a.turnDir * (delta * Math.PI / 180);
-            this.stage.vfx.spawnFootprint(a.x, a.z, true);
+            this.stage.spawnFootprint(a.x, a.z, a.yaw, a.swingFoot, true);
           } else if (stIdx > 0) {
-            this.stage.vfx.spawnFootprint(a.x, a.z, false);
+            this.stage.spawnFootprint(a.x, a.z, a.yaw, a.swingFoot, false);
           }
         }
 
@@ -715,13 +779,17 @@
         else if (t <= p4End) a.subPhase = 'P4_惯性硬直';
         else a.subPhase = 'P5_恢复';
 
-        // 子帧采样 Bayer 刀轨（先同步当前骨架世界坐标，确保离线 step(N) 同样画出锋利刀弧）
+        // 脚蹬灰尘 & 重上劈砸地崩石
+        if (t === p2End + 1) {
+          this.stage.burstSparks([a.x, 0.06, a.z], 5, '#9aa4bc', 2.2);
+        }
+        if (t === p3End + 1 && s.isHeavy && s.dirKey === 'up') {
+          this.stage.spawnCrack(a.x + Math.cos(a.yaw) * 0.72, a.z - Math.sin(a.yaw) * 0.72);
+        }
+
+        // 子帧采样 Bayer 刀轨（纯 2D 像素舞台真实剑身轨迹）
         if (t >= p2End && t <= p3End + 2) {
-          const rig = a === this.player ? this.stage.playerRig : this.stage.enemyRig;
-          const trail = a === this.player ? this.stage.playerTrail : this.stage.enemyTrail;
-          const wCfg = WEAPONS[a.weaponId] || WEAPONS.greatsword;
-          rig.applyPose(this._buildActorPose(a), 1 / 60);
-          trail.push(rig.joints.weaponBase, rig.joints.weaponTip, a === this.player ? wCfg.trailColor : 0xff5a5a);
+          this.stage.recordTrailSample(a === this.player ? 'player' : 'enemy', this._buildActorPose(a, false));
         }
 
         // P3 释放段命中检测
@@ -788,7 +856,8 @@
           a.deflectPhase = 'D2'; a.subPhase = 'D2_迎击化解';
           if (this.pendingCounterAfterDeflect && a.deflectResult === 'parried' && a.stateT >= d1 + 6) {
             this.pendingCounterAfterDeflect = false;
-            this._startAttack(a, 'light', 'up_right', true); // 跳过 P1 直入 P2 反击！
+            const useHeavyCounter = !!this.pendingB2MutualDuel;
+            this._startAttack(a, useHeavyCounter ? 'heavy' : 'light', 'up_right', true); // 跳过 P1 直入 P2 反击！
             return;
           }
         } else if (a.stateT <= d3) {
@@ -808,12 +877,23 @@
         return;
       }
 
-      // 10. 被化解（2 阶段：B1 顺向踉跄 18f / B2 恢复 16f）
+      // 10. 被化解（2 阶段：B1 顺向踉跄 14f / B2 恢复 20f，B2 唯可偏斜自救）
       if (a.state === 'stagger_parried') {
-        if (a.stateT <= 18) {
+        if (a.stateT <= 14) {
           a.parriedPhase = 'B1'; a.subPhase = 'B1_顺向踉跄';
         } else if (a.stateT <= 34) {
           a.parriedPhase = 'B2'; a.subPhase = 'B2_恢复(唯可偏斜自救)';
+          if (a === this.enemy && this.pendingB2MutualDuel && a.stateT === 20) {
+            this.pendingB2MutualDuel = false;
+            a.state = 'deflect';
+            a.stateT = 0;
+            a.deflectDir = 'right';
+            a.deflectPhase = 'D1';
+            a.deflectResult = 'none';
+            a.subPhase = 'B2→D1_反偏斜自救';
+            this.stage.spawnTag([a.x, 2.02, a.z], 'B2 DEFLECT!', '#ff9c47');
+            this.logEvent('⚔️ 陪练在 B2 恢复期按出偏斜自救（D1→D2 迎击我方反击斩）！');
+          }
         } else {
           a.state = 'idle'; a.subPhase = 'IDLE';
           this.syncStanceFeet(a);
@@ -952,7 +1032,8 @@
         if (this.hitfeel) {
           this.requestHitstop(6);
           this.trauma = Math.min(1, this.trauma + 0.45);
-          this.stage.vfx.burstSparks(new THREE.Vector3((att.x + def.x) * 0.5, 1.15, (att.z + def.z) * 0.5), 10, 0xffdf72, 4.2);
+          this.stage.burstSparks([(att.x + def.x) * 0.5, 1.15, (att.z + def.z) * 0.5], 12, '#ffdf72', 4.2);
+          this.stage.spawnTag([(att.x + def.x) * 0.5, 1.92, (att.z + def.z) * 0.5], def === this.enemy ? 'MUTUAL PARRY!' : 'PARRY!', '#ffd95e');
           this.audio.playParry(2);
         }
         this.logEvent('9. 偏斜化解成功！敌入 B1 顺向踉跄，接轻攻可跳过 P1 直入 P2 反击！');
@@ -971,7 +1052,7 @@
           if (this.hitfeel) {
             this.requestHitstop(3);
             this.trauma = Math.min(1, this.trauma + 0.25);
-            this.stage.vfx.burstSparks(new THREE.Vector3((att.x + def.x) * 0.5, 1.15, (att.z + def.z) * 0.5), 7, 0xffe49c, 3.2);
+            this.stage.burstSparks([(att.x + def.x) * 0.5, 1.15, (att.z + def.z) * 0.5], 7, '#ffe49c', 3.2);
             this.audio.playClash();
           }
           this.logEvent('13. 格挡成功！上半身泄力后立即恢复，零硬直！');
@@ -992,7 +1073,7 @@
         def.flashT = 2;
         if (s.isHeavy) this.dimTimer = 8;
         this.trauma = Math.min(1, this.trauma + (s.isHeavy ? 0.58 : 0.28));
-        this.stage.vfx.burstSparks(new THREE.Vector3(def.x, 1.15, def.z), s.isHeavy ? 9 : 5, 0xffb347, 4.0);
+        this.stage.burstSparks([def.x, 1.15, def.z], s.isHeavy ? 10 : 6, '#ffb347', 4.0);
         this.audio.playSlash(s.isHeavy ? 'heavy' : 'medium');
         const kbDirX = Math.cos(att.yaw);
         const kbDirZ = -Math.sin(att.yaw);
@@ -1052,14 +1133,15 @@
     }
 
     // ---------------- 将角色逻辑状态转化为 21 关节生物力学姿势（严格从脚→腰→手动力链） ----------------
-    _buildActorPose(a) {
+    _buildActorPose(a, isOffMode) {
       const t = a.stateT;
-      const wCfg = WEAPONS[a.weaponId] || WEAPONS.greatsword;
       const breath = Math.sin(this.frame * 0.06 + (a === this.player ? 0 : 1.8)) * 0.015;
       const isHigh = a.guardStance === 'high';
 
       const pose = {
-        x: a.x, z: a.z, yaw: a.yaw, squashY: a.squashY,
+        weaponId: a.weaponId,
+        rawDt: 1 / 60,
+        x: a.x, z: a.z, yaw: a.yaw, squashY: isOffMode ? 1.0 : a.squashY,
         pelvisDrop: 0.04 + breath, pelvisFwd: 0, pelvisSide: 0, pelvisTwist: 0,
         lumbarFlex: 0.08, thoracicFlex: 0.06, torsoTwist: 0, torsoSideBend: 0, headYaw: 0,
         footLWorld: a.footLWorld, footRWorld: a.footRWorld,
@@ -1072,6 +1154,22 @@
         weaponReachBonus: a.leadFoot === 'L' ? 0.08 : 0.0,
       };
 
+      // 反例 OFF 模式：只动胳膊匀速挥砍，零腰胯弯曲/扭转与零脚→腰→手动力链
+      if (isOffMode && a.state === 'attack' && a.spec) {
+        const s = a.spec;
+        const dSpec = SLASH_DIRS[s.dirKey] || SLASH_DIRS.up;
+        const fDir = s.isThrust ? [0.15, 0, 0.1] : dSpec.start;
+        const sDir = s.isThrust ? [0.98, 0, 0.04] : dSpec.stop;
+        const u = clamp(t / Math.max(1, s.total), 0, 1);
+        pose.pelvisDrop = 0.04;
+        pose.lumbarFlex = 0.0;
+        pose.thoracicFlex = 0.0;
+        pose.torsoTwist = 0.0;
+        pose.weaponAnchorLocal = [lerp(0.32, 0.44, u), lerp(fDir[1] * 0.22, sDir[1] * 0.22, u), lerp(0.18 + fDir[2] * 0.18, 0.12 + sDir[2] * 0.18, u)];
+        pose.weaponDirLocal = [lerp(0.35, sDir[0] + 0.35, u), lerp(fDir[1], sDir[1], u), lerp(fDir[2], sDir[2], u)];
+        return pose;
+      }
+
       // 五阶段全身动力链（脚蹬→腰弯扭→肩肘→腕刃！）
       if (a.state === 'attack' && a.spec) {
         const s = a.spec;
@@ -1079,45 +1177,57 @@
         const dSpec = SLASH_DIRS[s.dirKey] || SLASH_DIRS.up;
         const fDir = s.isThrust ? [0.15, 0, 0.1] : dSpec.start;
         const sDir = s.isThrust ? [0.98, 0, 0.04] : dSpec.stop;
+        const initAnchor = [0.32, a.leadFoot === 'L' ? -0.14 : 0.14, isHigh ? 0.34 : -0.10];
+        const initDir = isHigh ? [0.55, a.leadFoot === 'L' ? 0.18 : -0.18, 0.80] : [0.65, a.leadFoot === 'L' ? -0.22 : 0.22, -0.52];
 
         if (t <= p1End) {
+          // P1 准备阶段：若逆架起手则先明显变架抬/降武器再进 P2
           const u = t / Math.max(1, s.p1);
-          pose.pelvisDrop = 0.06 + u * 0.04;
-          pose.weaponAnchorLocal = [0.28, fDir[1] * 0.22, 0.15 + fDir[2] * 0.28];
-          pose.weaponDirLocal = [0.35, fDir[1], fDir[2]];
+          const uShift = s.stanceShift ? clamp(u * 1.15, 0, 1) : 1.0;
+          pose.pelvisDrop = 0.06 + u * 0.06;
+          pose.weaponAnchorLocal = [
+            lerp(initAnchor[0], 0.26, uShift),
+            lerp(initAnchor[1], fDir[1] * 0.24, uShift),
+            lerp(initAnchor[2], 0.16 + fDir[2] * 0.28, uShift),
+          ];
+          pose.weaponDirLocal = [
+            lerp(initDir[0], 0.32, uShift),
+            lerp(initDir[1], fDir[1], uShift),
+            lerp(initDir[2], fDir[2], uShift),
+          ];
         } else if (t <= p2End) {
-          // P2 向攻击反方向拉伸蓄力（脚蹬准备、腰背反向拧紧）
+          // P2 深蹲拧腰向反方向拉伸蓄力（脚蹬准备、腰背反向拧紧）
           const u = (t - p1End) / Math.max(1, s.p2);
-          pose.pelvisDrop = 0.10 + u * 0.07;
-          pose.pelvisFwd = -0.08 * u;
-          pose.lumbarFlex = -0.12 * u; // 后仰拉弓
-          pose.torsoTwist = -fDir[1] * 0.45 * u;
-          pose.weaponAnchorLocal = [0.14 - u * 0.10, fDir[1] * 0.28, 0.22 + fDir[2] * 0.32];
-          pose.weaponDirLocal = [-0.25, fDir[1], fDir[2] + 0.15];
+          pose.pelvisDrop = 0.12 + u * 0.09;
+          pose.pelvisFwd = -0.10 * u;
+          pose.lumbarFlex = -0.18 * u; // 后仰拉弓
+          pose.torsoTwist = -fDir[1] * 0.54 * u;
+          pose.weaponAnchorLocal = [0.14 - u * 0.12, fDir[1] * 0.30, 0.22 + fDir[2] * 0.34];
+          pose.weaponDirLocal = [-0.28, fDir[1], fDir[2] + 0.18];
         } else if (t <= p3End) {
           // P3 极速释放：严格的【脚→膝髋+2f→腰背前屈扭转+4f→肩肘+6f→腕刃】动力链！
           const u = (t - p2End) / Math.max(1, s.p3);
           const uLeg = clamp(u * 1.4, 0, 1);
           const uWaist = clamp((u - 0.12) * 1.35, 0, 1);
           const uBlade = clamp((u - 0.22) * 1.45, 0, 1);
-          pose.pelvisDrop = lerp(0.17, 0.10, uLeg);
-          pose.pelvisFwd = lerp(-0.08, 0.14, uLeg);
-          pose.lumbarFlex = lerp(-0.12, 0.44 * (s.isHeavy ? 1.25 : 0.9), uWaist); // 显著弯腰发力！
-          pose.thoracicFlex = lerp(0.0, 0.28, uWaist);
-          pose.torsoTwist = lerp(-fDir[1] * 0.45, -sDir[1] * 0.48, uWaist);
-          pose.weaponAnchorLocal = [lerp(0.10, 0.56, uBlade), lerp(fDir[1] * 0.24, sDir[1] * 0.26, uBlade), lerp(0.28, 0.06 + sDir[2] * 0.22, uBlade)];
-          pose.weaponDirLocal = [lerp(-0.15, sDir[0] + 0.45, uBlade), lerp(fDir[1], sDir[1], uBlade), lerp(fDir[2], sDir[2], uBlade)];
+          pose.pelvisDrop = lerp(0.22, 0.12, uLeg);
+          pose.pelvisFwd = lerp(-0.10, 0.20, uLeg);
+          pose.lumbarFlex = lerp(-0.18, 0.54 * (s.isHeavy ? 1.25 : 0.92), uWaist); // 显著弯腰发力！
+          pose.thoracicFlex = lerp(0.0, 0.30, uWaist);
+          pose.torsoTwist = lerp(-fDir[1] * 0.54, -sDir[1] * 0.52, uWaist);
+          pose.weaponAnchorLocal = [lerp(0.08, 0.58, uBlade), lerp(fDir[1] * 0.24, sDir[1] * 0.26, uBlade), lerp(0.28, 0.06 + sDir[2] * 0.22, uBlade)];
+          pose.weaponDirLocal = [lerp(-0.18, sDir[0] + 0.48, uBlade), lerp(fDir[1], sDir[1], uBlade), lerp(fDir[2], sDir[2], uBlade)];
           a.powerChainStage = u < 0.2 ? '1.脚蹬发力' : u < 0.45 ? '2.腰背弯扭' : '3.肩臂腕爆发';
         } else if (t <= p4End) {
-          // P4 惯性随势硬直（停在对角方向，上劈最大！）
+          // P4 惯性随势硬直（停在对角方向，上劈 1.35× 最大且前俯拖重心！）
           const u = (t - p3End) / Math.max(1, s.p4);
-          pose.pelvisDrop = 0.13 + (1 - u) * 0.04;
-          pose.pelvisFwd = 0.14 * (1 - u * 0.3);
-          pose.lumbarFlex = 0.42 * (s.dirKey === 'up' ? 1.25 : 1.0) * (1 - u * 0.25);
-          pose.thoracicFlex = 0.24;
-          pose.torsoTwist = -sDir[1] * 0.48;
-          pose.weaponAnchorLocal = [0.54, sDir[1] * 0.26, 0.04 + sDir[2] * 0.24];
-          pose.weaponDirLocal = [sDir[0] + 0.45, sDir[1], sDir[2]];
+          pose.pelvisDrop = 0.15 + (1 - u) * 0.05;
+          pose.pelvisFwd = 0.16 * (1 - u * 0.28);
+          pose.lumbarFlex = 0.46 * (s.dirKey === 'up' ? 1.28 : 1.0) * (1 - u * 0.22);
+          pose.thoracicFlex = 0.26;
+          pose.torsoTwist = -sDir[1] * 0.50;
+          pose.weaponAnchorLocal = [0.56, sDir[1] * 0.26, 0.04 + sDir[2] * 0.24];
+          pose.weaponDirLocal = [sDir[0] + 0.46, sDir[1], sDir[2]];
         } else {
           // P5 硬直恢复
           const u = (t - p4End) / Math.max(1, s.p5);
@@ -1179,24 +1289,36 @@
 
     _renderNow(rawDt) {
       const p = this.player, e = this.enemy;
-      this.stage.playerRig.applyPose(this._buildActorPose(p), rawDt);
-      this.stage.enemyRig.applyPose(this._buildActorPose(e), rawDt);
-
-      this.stage.playerRig.setRimOrFlash(p.flashT > 0 && this.hitfeel ? 0.55 : 0, 0xff6b6b);
-      this.stage.enemyRig.setRimOrFlash(e.flashT > 0 && this.hitfeel ? 0.58 : 0, 0xffe099);
-
-      this.stage.compassGroup.position.set(p.x, 0.012, p.z);
-      this.stage.compassGroup.rotation.y = p.yaw;
-
       const sq = this.trauma * this.trauma;
-      const sx = this.hitfeel ? Math.sin(this.frame * 1.9) * 0.055 * sq : 0;
-      const sy = this.hitfeel ? Math.cos(this.frame * 2.4) * 0.045 * sq : 0;
+      const sx = this.hitfeel ? Math.round(Math.sin(this.frame * 1.9) * 3.2 * sq) : 0;
+      const sy = this.hitfeel ? Math.round(Math.cos(this.frame * 2.4) * 2.5 * sq) : 0;
       const midX = lerp(p.x, e.x, 0.35);
       const midZ = lerp(p.z, e.z, 0.35);
-      this.stage.updateCamera(midX, midZ, sx, sy);
-
       const dim = (this.hitfeel && this.dimTimer > 0) ? 0.80 : 1.0;
-      this.stage.render(dim, 0.0);
+
+      const playerPose = this._buildActorPose(p, false);
+      const enemyPose = this._buildActorPose(e, false);
+      playerPose.rawDt = rawDt || (1 / 60);
+      enemyPose.rawDt = rawDt || (1 / 60);
+
+      const offPlayerPose = this.compare ? this._buildActorPose(p, true) : playerPose;
+      const offEnemyPose = this.compare ? this._buildActorPose(e, true) : enemyPose;
+
+      this.stage.render({
+        focusX: midX,
+        focusZ: midZ,
+        shakeX: sx,
+        shakeY: sy,
+        dimBg: dim,
+        tick: this.frame,
+        playerPose,
+        enemyPose,
+        offPlayerPose,
+        offEnemyPose,
+        playerFlash: p.flashT > 0 && this.hitfeel,
+        enemyFlash: e.flashT > 0 && this.hitfeel,
+        playerRim: p.state === 'deflect' && p.deflectPhase === 'D2',
+      });
     }
 
     getState() {
@@ -1221,6 +1343,7 @@
         stateT: p.stateT,
         spec: p.spec,
         powerChainStage: p.powerChainStage || '—',
+        lockNotice: this.lockNotice,
         aoeHitInE2: p.aoeHitInE2,
         yawDeg: Math.round(((p.yaw * 180 / Math.PI) % 360 + 360) % 360),
         yawHistory: this.yawHistory.slice(-60),
@@ -1270,10 +1393,13 @@
         }
         cur.style.left = Math.min(99, (st.stateT / sum) * 100).toFixed(1) + '%';
         const dMeta = SLASH_DIRS[s.dirKey];
-        lbl.textContent = `帧 ${st.stateT}/${s.total} · ${st.subPhase}${dMeta ? ' · ' + dMeta.diag : ''}`;
+        const lockTxt = st.lockNotice ? ` · ${st.lockNotice}` : '';
+        lbl.textContent = `帧 ${st.stateT}/${s.total} · ${st.subPhase}${dMeta ? ' · ' + dMeta.diag : ''}${lockTxt}`;
+        lbl.style.color = st.lockNotice ? '#ff6b7a' : '';
       } else {
         cur.style.left = '0%';
-        lbl.textContent = `状态：${st.subPhase}`;
+        lbl.textContent = st.lockNotice ? `${st.subPhase} · ${st.lockNotice}` : `状态：${st.subPhase}`;
+        lbl.style.color = st.lockNotice ? '#ff6b7a' : '';
       }
     }
 
@@ -1337,6 +1463,7 @@
   const onBtn = (id, fn) => { const el = doc.getElementById(id); if (el) el.addEventListener('click', fn); };
   onBtn('btnAuto', () => { sim.autoDemo = !sim.autoDemo; const el = doc.getElementById('btnAuto'); if (el) { el.classList.toggle('on', sim.autoDemo); el.textContent = sim.autoDemo ? '▶ 自动演武: 开' : '▶ 自动演武: 关'; } syncUI(sim.getState()); });
   onBtn('btnSlow', () => { sim.slowMo = !sim.slowMo; const el = doc.getElementById('btnSlow'); if (el) { el.classList.toggle('on', sim.slowMo); el.textContent = sim.slowMo ? '🐢 0.25× 慢放: 开' : '🐢 0.25× 慢放: 关'; } });
+  onBtn('btnCompare', () => { sim.setCompare(!sim.compare); });
   onBtn('btnHitfeel', () => { sim.hitfeel = !sim.hitfeel; const el = doc.getElementById('btnHitfeel'); if (el) { el.classList.toggle('on', sim.hitfeel); el.textContent = sim.hitfeel ? '💥 打击感: 开' : '💥 打击感: 关'; } });
   onBtn('btnStep1', () => { sim.autoDemo = false; sim.step(1); });
   onBtn('btnMute', () => { const m = !sim.audio.muted; sim.audio.setMuted(m); if (!m) sim.audio.unlock(); const el = doc.getElementById('btnMute'); if (el) el.textContent = m ? '🔇 音效: 关' : '🔊 音效: 开'; });
@@ -1406,7 +1533,7 @@
     setMode(tab) { setMode(tab); },
     triggerSpec(kind, opts) { sim.autoDemo = false; sim.triggerSpec(kind, opts); sim._renderNow(1 / 60); syncUI(sim.getState()); },
     setHitfeel(on) { sim.hitfeel = !!on; },
-    setCompare(on) { sim.compare = !!on; },
+    setCompare(on) { sim.setCompare(on); syncUI(sim.getState()); },
     setView(preset) { const r = sim.stage.setViewPreset(preset); sim._renderNow(1 / 60); return r; },
     setSlowMo(on) { sim.slowMo = !!on; },
     setAuto(on) { sim.autoDemo = !!on; },

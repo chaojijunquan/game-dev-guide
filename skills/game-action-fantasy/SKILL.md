@@ -19,9 +19,9 @@ description: >-
 
 ## 施工步骤
 
-1. **落地 2D 像素剪影、细锐半透刀光与防光污染工艺**
-   按 [`references/frame-data-poise-and-spellblade.md`](references/frame-data-poise-and-spellblade.md) 锁定整数倍缩放（`3×–4×`，`imageSmoothingEnabled = false`）：3 阶定向明暗 + 单次扫描 `1px` 纯黑像素外轮廓；新月刀光收敛为 **`4–10px` 细锐弧**（仅外缘 `1–2px` 实色领航，中尾段 `4×4 Bayer` 半透、寿命 `3–5f`，绝不遮挡人物剪影）；配非对称重量缓动（`0.68× → 1.68× → 0.76×`）、顿帧不冻 5 节点 Verlet 披风与收刀卸力缓冲。
-   完成标准：单帧高亮 VFX 屏占比 `<= 10%`；慢放可见清晰剪影、拉弓蓄力与收刀卸力。
+1. **落地 2D 像素剪影、五阶段动力链与防光污染工艺**
+   按 [`references/frame-data-poise-and-spellblade.md`](references/frame-data-poise-and-spellblade.md) 锁定整数倍缩放（`3×–4×`，`imageSmoothingEnabled = false`）：3 阶定向明暗 + `1px` 纯黑像素外轮廓；严格遵循 `game-action-core` 五阶段（`P1 准备/变架 → P2 反拉蓄力 → P3 脚-腰-手动力链释放 → P4 不可取消惯性硬直 → P5 恢复`）与足部锁地转向；新月刀光收敛为 **`4–10px` 细锐弧**（仅外缘 `1–2px` 实色领航，中尾段 `4×4 Bayer` 半透、寿命 `3–5f`），配非对称重量缓动（`0.68× → 1.68× → 0.76×`）与顿帧不冻 5 节点 Verlet 披风。
+   完成标准：单帧高亮 VFX 屏占比 `<= 10%`；慢放可见脚→腰→手传递、`P4` 惯性锁死与收刀卸力。
 
 2. **实现《怪物猎人：荒野》巨剑五核心机制与 60fps 帧承诺**
    - **三段真蓄力斩**：纵斩 → 强蓄 → 360° 翻身下劈真蓄，`10–12f` **肉质拖刀多段卡肉**（第 `2/5/8` 真实帧喷 `3` 颗 `1px` 细火星 + `1` 碎屑与 `1–2px` 躯干微颤）。

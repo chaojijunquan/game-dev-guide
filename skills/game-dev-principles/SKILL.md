@@ -24,7 +24,7 @@ description: >-
 | 战术效用 AI/分组并发 | `game-combat-ai` | 城建/领地/攻防破坏 | `game-building-domain` |
 | 回合制打击感与读图层级 | `game-turnbased-vfx` | 任务/叙事/多线危机 | `game-quests-narrative` |
 | 策略战棋信息 UI 与面板 | `game-strategy-ui` | 研发流程/模拟/D1-D12 门禁 | `game-dev-process` |
-| 纸娃娃/装备槽/武器档次 | `game-gear-paperdoll` | **五阶段惯性核心动作动力学** | `game-action-core` |
+| 纸娃娃/装备槽/武器档次 | `game-gear-paperdoll` | **纯 2D 像素五阶段惯性/步法偏斜总纲** | `game-action-core` |
 | 成长/属性/专长/生命曲线 | `game-progression` | **剑与魔法 2D 像素动作/韧性** | `game-action-fantasy` |
 | 世界探索/区域定级/扎营 | `game-world-exploration` | **东方武侠弹反/太极振刀** | `game-action-wuxia` |
 | **斜俯视魂类 ARPG 动作/负重** | `game-action-iso-arpg` | **修仙御剑剑阵/渡劫神通** | `game-action-xianxia` |

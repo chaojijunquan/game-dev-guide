@@ -118,20 +118,23 @@ TARGETS_ACTION = {
     "overview": {
         "html": ROOT / "demo" / "action-overview-lab.html",
         "query": "?autoscene=1",
-        "out": "gif14-action-overview-3d-pixel.gif",
+        "out": "gif14-action-overview-pixel.gif",
         "selector": "#stage",
-        "webgl": True,
         "compare": False,
         "view": "oblique_side",
-        "warmup_steps": 8,     # Auto-demo: Greatsword slash + P1-P5 overhead -> 7-way deflect counter -> E2 vs Fireball AOE -> Run snap turn -> Dual daggers
-        "gif_frames": 136,     # 136 * 3 = 408 logic frames (6.8s @ 20fps, exact 576x324, < 2 MB)
+        "warmup_steps": 8,     # Pure 2D 288x162: Greatsword P1-P5 overhead -> 7-way deflect -> B2 mutual deflect -> E2 Fireball AOE -> Run snap -> Dual daggers
+        "gif_frames": 144,     # 144 * 3 = 432 logic frames (7.2s @ 20fps, exact 2x 576x324, < 2 MB)
         "step_per_frame": 3,
         "fps": 20,
-        "scale_w": 576,        # Clean 1.5x of 384x216 (576x324) from 1152x648 canvas
+        "scale_w": 576,        # Exact 2x integer scale of 288x162 logical pixel framebuffer
         "max_colors": 80,
         "script_hooks": {
-            114: "window.ACTION_DEMO.setWeapon('dual_daggers'); window.ACTION_DEMO.triggerSpec('attack', { atkKind: 'light', dirKey: 'up_left' });",
-            124: "window.ACTION_DEMO.triggerSpec('attack', { atkKind: 'light', dirKey: 'up_right' });",
+            69: "window.ACTION_DEMO.triggerSpec('parry_b2_duel_demo', { dir: 'left' });",
+            94: "window.ACTION_DEMO.triggerSpec('dodge', { dir: 'back_left' });",
+            96: "window.ACTION_DEMO.triggerSpec('enemy_aoe', { aoeType: 'fireball' });",
+            114: "window.ACTION_DEMO.triggerSpec('locomotion', { mode: 'run', turnDeg: 90, turnDir: 'left' });",
+            126: "window.ACTION_DEMO.setWeapon('dual_daggers'); window.ACTION_DEMO.triggerSpec('attack', { atkKind: 'light', dirKey: 'up_left' });",
+            135: "window.ACTION_DEMO.triggerSpec('attack', { atkKind: 'light', dirKey: 'up_right' });",
         },
     },
 }
@@ -167,19 +170,14 @@ def find_chromium() -> str | None:
     return None
 
 
-def launch_browser(p, enable_webgl: bool = False):
-    args = (
-        ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
-        if enable_webgl
-        else []
-    )
+def launch_browser(p):
     try:
-        return p.chromium.launch(args=args)
+        return p.chromium.launch()
     except Exception:
         exe = find_chromium()
         if not exe:
             raise
-        return p.chromium.launch(executable_path=exe, args=args)
+        return p.chromium.launch(executable_path=exe)
 
 
 def encode_gif(
@@ -336,9 +334,8 @@ def record(names: list[str], with_lab: bool = True) -> None:
     names_2d = [n for n in names if n in TARGETS_2D]
     names_action = [n for n in names if n in TARGETS_ACTION]
 
-    need_webgl = any(TARGETS_ACTION[n].get("webgl", False) for n in names_action)
     with sync_playwright() as p:
-        browser = launch_browser(p, enable_webgl=need_webgl)
+        browser = launch_browser(p)
         if names_2d:
             page = browser.new_page(viewport={"width": 1100, "height": 720}, device_scale_factor=1)
             for name in names_2d:
